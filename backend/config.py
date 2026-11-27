@@ -10,7 +10,7 @@ load_dotenv(BASE_DIR / ".env")
 class Settings(BaseSettings):
     database_url: str = os.getenv(
         "DATABASE_URL",
-        "postgresql://postgres.isatsybreksmsliwmipj:Siddarth890@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres"
+        "postgresql://postgres.isatsybreksmsliwmipj:Siddarth890@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres"
     )
     api_port: int = int(os.getenv("PORT", os.getenv("API_PORT", 8000)))
     api_host: str = os.getenv("API_HOST", "0.0.0.0")
@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     @property
     def sqlalchemy_database_url(self) -> str:
         url = self.database_url
-        if ":6543/" in url:
-            url = url.replace(":6543/", ":5432/")
+        if "pooler.supabase.com:5432/" in url:
+            url = url.replace("pooler.supabase.com:5432/", "pooler.supabase.com:6543/")
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql+psycopg2://", 1)
         elif url.startswith("postgresql://") and not url.startswith("postgresql+"):

@@ -110,11 +110,17 @@ async def supabase_request_logger(request: Request, call_next):
         raise
     finally:
         path = request.url.path
-        if path.startswith("/api") and not path.startswith("/api/dev/logs") and not path.startswith("/api/v1/dev/logs"):
+        if (
+            path.startswith("/api")
+            and path not in ("/api/health", "/api/v1/health")
+            and not path.startswith("/api/dev/logs")
+            and not path.startswith("/api/v1/dev/logs")
+        ):
             duration_ms = (time.perf_counter() - start) * 1000.0
             level = "ERROR" if status_code >= 500 else ("WARN" if status_code >= 400 else "INFO")
-            log_db = SessionLocal()
+            log_db = None
             try:
+                log_db = SessionLocal()
                 persist_server_log(
                     log_db,
                     level=level,
@@ -127,8 +133,11 @@ async def supabase_request_logger(request: Request, call_next):
                     user_role=getattr(request.state, "auth_user_role", None),
                     message=err_message or getattr(request.state, "log_message", None),
                 )
+            except Exception:
+                pass
             finally:
-                log_db.close()
+                if log_db is not None:
+                    log_db.close()
 
 
 # Include Routers under /api, /api/v1, and direct root compatibility prefix
