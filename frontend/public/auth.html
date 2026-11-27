@@ -240,6 +240,10 @@
 
   <script>
     const API_BASE_URL = window.location.origin;
+    const authUrlParams = new URLSearchParams(window.location.search);
+    const rawNextUrl = (authUrlParams.get('next') || '').trim();
+    const safeNextUrl = (rawNextUrl.startsWith('/') && !rawNextUrl.startsWith('//')) ? rawNextUrl : '';
+    const requestedAuthTab = (authUrlParams.get('tab') || '').trim().toLowerCase();
 
     function showAlert(msg, type = "info") {
       const alertBox = document.getElementById('authAlert');
@@ -322,6 +326,7 @@
         const res = await fetch(`${API_BASE_URL}/api/auth/signup`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify(payload)
         });
         const data = await res.json();
@@ -362,6 +367,7 @@
         const res = await fetch(`${API_BASE_URL}/api/auth/verify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify(payload)
         });
         const data = await res.json();
@@ -373,6 +379,9 @@
 
         showLoggedInState(data.user);
         showAlert(data.message, "success");
+        if (safeNextUrl) {
+          setTimeout(() => { window.location.href = safeNextUrl; }, 500);
+        }
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -399,6 +408,7 @@
         const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify(payload)
         });
         const data = await res.json();
@@ -420,6 +430,9 @@
 
         showLoggedInState(data.user);
         showAlert(data.message, "success");
+        if (safeNextUrl) {
+          setTimeout(() => { window.location.href = safeNextUrl; }, 500);
+        }
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -435,6 +448,10 @@
       document.getElementById('verifyForm').classList.add('hidden');
 
       const loggedInCard = document.getElementById('loggedInCard');
+      const mapLink = loggedInCard.querySelector('a[href="/"]');
+      if (mapLink && safeNextUrl) {
+        mapLink.href = safeNextUrl;
+      }
       document.getElementById('loggedInUserName').innerText = user.full_name || "Driver";
       document.getElementById('loggedInUserEmail').innerText = user.email;
       document.getElementById('loggedInVehicle').innerText = user.vehicle_number ? `Vehicle: ${user.vehicle_number}` : "Vehicle: Not Registered";
@@ -445,25 +462,38 @@
       lucide.createIcons();
     }
 
-    function handleLogout() {
+    async function handleLogout() {
+      try {
+        await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include' });
+      } catch (_) {}
       localStorage.removeItem('parkkaro_token');
       localStorage.removeItem('parkkaro_user');
       switchAuthTab('login');
       showAlert("You have been signed out.", "info");
     }
 
-    // Auto-check stored session on page load
-    window.addEventListener('DOMContentLoaded', () => {
+    // Auto-check active server session on page load
+    window.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
-      const savedUserStr = localStorage.getItem('parkkaro_user');
-      if (savedUserStr) {
-        try {
-          const user = JSON.parse(savedUserStr);
+      if (requestedAuthTab === 'login' || requestedAuthTab === 'signup' || requestedAuthTab === 'verify') {
+        switchAuthTab(requestedAuthTab);
+      }
+      try {
+        const savedToken = localStorage.getItem('parkkaro_token');
+        const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
+        const res = await fetch(`${API_BASE_URL}/api/auth/me`, { credentials: 'include', headers });
+        if (res.ok) {
+          const data = await res.json();
+          const user = data.user || data;
           if (user && user.is_verified) {
+            if (safeNextUrl) {
+              window.location.href = safeNextUrl;
+              return;
+            }
             showLoggedInState(user);
           }
-        } catch (_) {}
-      }
+        }
+      } catch (_) {}
     });
   </script>
 </body>

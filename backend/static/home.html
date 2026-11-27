@@ -1694,14 +1694,37 @@
       if (input) input.value = city;
     }
 
-    function launchParkingSearch() {
+    async function launchParkingSearch() {
       const city = document.getElementById('cityInput').value.trim();
       const landmark = document.getElementById('landmarkInput').value.trim();
       const params = new URLSearchParams();
       if (city) params.set('city', city);
       if (landmark) params.set('q', landmark);
       const qs = params.toString();
-      window.location.href = qs ? `/?${qs}` : '/';
+      const targetUrl = qs ? `/?${qs}` : '/';
+
+      const btn = document.getElementById('findParkingBtn');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Opening...</span>';
+      }
+
+      try {
+        const savedToken = localStorage.getItem('parkkaro_token');
+        const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
+        const res = await fetch('/api/auth/me', { credentials: 'include', headers });
+        if (res.ok) {
+          window.location.href = targetUrl;
+          return;
+        }
+      } catch (_) {}
+
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+      window.location.href = `/auth?tab=login&next=${encodeURIComponent(targetUrl)}`;
     }
 
     ['cityInput', 'landmarkInput'].forEach(id => {

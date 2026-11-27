@@ -73,9 +73,16 @@
 
   <script>
     let authMode = 'login';
+    const loginParams = new URLSearchParams(window.location.search);
+    const rawLoginNext = (loginParams.get('next') || '').trim();
+    const safeLoginNext = (rawLoginNext.startsWith('/') && !rawLoginNext.startsWith('//')) ? rawLoginNext : '';
 
     function redirectByRole(role) {
-      window.location.href = role === 'developer' ? '/dev-dashboard' : '/dashboard';
+      if (role === 'developer') {
+        window.location.href = '/dev-dashboard';
+        return;
+      }
+      window.location.href = safeLoginNext || '/dashboard';
     }
 
     function setMode(mode) {

@@ -459,40 +459,19 @@
         </button>
       </nav>
 
-      <!-- Live Connection Pill & Actions -->
+      <!-- Account Actions -->
       <div class="flex items-center space-x-2 sm:space-x-3">
-        <!-- Live Connection Status Pill -->
-        <div id="connectionPill" class="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <span class="relative flex h-2 w-2">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
-          </span>
-          <span id="connectionText" class="text-[11px] font-mono">PostGIS Live</span>
-        </div>
-
         <!-- Driver Auth / Verified Status Pill -->
         <a href="/auth" id="headerAuthBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-amber-50/80 hover:bg-amber-100 text-[#1C4178] border border-amber-200/80 shadow-sm" title="Verified Driver Account">
           <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
           <span id="headerAuthText" class="truncate max-w-[120px]">Driver Auth</span>
         </a>
 
-        <!-- PWA Install Button -->
-        <button id="pwaInstallBtn" onclick="installPWA()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] text-xs font-black shadow-sm transition-all">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Install App</span>
-        </button>
-
         <!-- Sign In / Account Dashboard Link -->
         <a id="navAccountLink" href="/login" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[#111827] text-xs font-bold transition-all">
           <i data-lucide="user-circle" class="w-3.5 h-3.5 text-[#1C4178]"></i>
           <span id="navAccountText">Sign In</span>
         </a>
-
-        <!-- Add Spot Button (Rapido / Home Black Pill Style) -->
-        <button onclick="openAddSpotModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-[18px_18px_5px_18px] bg-[#0D0F14] hover:bg-[#1E2330] text-white text-xs font-bold transition-all shadow-md">
-          <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
-          <span class="hidden md:inline">Add Zone</span>
-        </button>
       </div>
     </div>
   </header>
@@ -1082,90 +1061,6 @@
     </div>
   </div>
 
-  <!-- ================= ADD SPOT MODAL ================= -->
-  <div id="addSpotModal" class="hidden fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
-    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 text-[#111827]">
-      
-      <!-- Header -->
-      <div class="px-6 py-4 bg-[#1C4178] text-white flex items-center justify-between">
-        <div>
-          <span class="text-[10px] font-black text-[#FFCA20] uppercase tracking-wider">
-            PostGIS Geodatabase
-          </span>
-          <h2 class="text-base font-black text-white mt-0.5">Register Parking Zone</h2>
-        </div>
-        <button onclick="closeAddSpotModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <!-- Form -->
-      <form id="addSpotForm" onsubmit="handleAddSpotSubmit(event)" class="p-6 space-y-3.5 max-h-[80vh] overflow-y-auto">
-        <div id="addSpotError" class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Spot Name</label>
-            <input type="text" id="newSpotName" required placeholder="e.g. Phoenix Mall Lot" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">City</label>
-            <input type="text" id="newSpotCity" required placeholder="e.g. Indore" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Street Address</label>
-          <input type="text" id="newSpotAddress" placeholder="e.g. MG Road, Near Central Square" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Latitude</label>
-            <input type="number" step="any" id="newSpotLat" required placeholder="22.7196" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] font-mono focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Longitude</label>
-            <input type="number" step="any" id="newSpotLng" required placeholder="75.8577" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] font-mono focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Car Slots</label>
-            <input type="number" id="newSpotCarSlots" value="15" min="0" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Bike Slots</label>
-            <input type="number" id="newSpotBikeSlots" value="30" min="0" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Price (₹/hr)</label>
-            <input type="number" id="newSpotPrice" value="20" min="0" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827]" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Rule Type</label>
-          <select id="newSpotRuleType" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] font-semibold focus:outline-none focus:border-[#111827]">
-            <option value="PAID">🔵 PAID - Municipal / Private Lot</option>
-            <option value="ALLOWED">🟢 ALLOWED - Free Public Parking</option>
-            <option value="NO_PARKING">🔴 NO_PARKING - Tow-Away / Strict Zone</option>
-          </select>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Rule Details</label>
-          <input type="text" id="newSpotDescription" placeholder="e.g. Paid parking: ₹20/hr cars, ₹10/hr bikes" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827]" />
-        </div>
-
-        <button type="submit" class="w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-md transition-all active:scale-95">
-          Save to Supabase PostGIS
-        </button>
-      </form>
-    </div>
-  </div>
-
   <!-- ================= DIGITAL PARKING PASS MODAL (ROYAL NAVY + WHITE + YELLOW HOME THEME) ================= -->
   <div id="passModal" class="hidden fixed inset-0 z-[10010] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xl animate-fade-in">
     <div class="relative w-full max-w-sm rounded-[28px] overflow-hidden border-2 border-[#FFCA20] shadow-2xl bg-white text-[#111827]">
@@ -1388,7 +1283,6 @@
     let markerEntries = [];
     let markersLayerGroup = null;
     let streetLinesLayerGroup = null;
-    let deferredPrompt = null;
     let cameraStream = null;
     let deliveryModeActive = false;
 
@@ -1469,7 +1363,7 @@
     }
 
     function downloadPassReceipt() {
-      showToast('📲 Parking Pass downloaded to Apple Wallet / Offline Pass!', 'success');
+      showToast('📲 Digital Parking Pass saved!', 'success');
     }
 
     let lastMarkerSignature = '';
@@ -1504,16 +1398,6 @@
 
       leafletMap.on('zoomend moveend', () => {
         updateVisibleMarkers();
-      });
-
-      leafletMap.on('click', function(e) {
-        const latInput = document.getElementById('newSpotLat');
-        const lngInput = document.getElementById('newSpotLng');
-        if (latInput && lngInput && document.getElementById('addSpotModal').classList.contains('hidden') === false) {
-          latInput.value = e.latlng.lat.toFixed(6);
-          lngInput.value = e.latlng.lng.toFixed(6);
-          showToast(`Selected coordinates: ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`, 'info');
-        }
       });
     }
 
@@ -1602,10 +1486,9 @@
       if (refreshIcon) refreshIcon.classList.add('animate-spin');
 
       try {
-        const [spotsRes, bookingsRes, healthRes] = await Promise.all([
+        const [spotsRes, bookingsRes] = await Promise.all([
           fetch(`${API_BASE_URL}/spots`).catch(() => null),
-          fetch(`${API_BASE_URL}/bookings`).catch(() => null),
-          fetch(`${API_BASE_URL}/health`).catch(() => null)
+          fetch(`${API_BASE_URL}/bookings`).catch(() => null)
         ]);
 
         if (spotsRes && spotsRes.ok) {
@@ -1621,30 +1504,11 @@
             activeBookings = rawBookings;
           }
         }
-
-        if (healthRes && healthRes.ok) {
-          setConnectionStatus(true);
-        } else {
-          setConnectionStatus(false);
-        }
       } catch (err) {
         console.warn("API poll notice:", err);
-        setConnectionStatus(false);
       } finally {
         if (refreshIcon) refreshIcon.classList.remove('animate-spin');
         renderUI();
-      }
-    }
-
-    function setConnectionStatus(isConnected) {
-      const pill = document.getElementById('connectionPill');
-      const text = document.getElementById('connectionText');
-      if (isConnected) {
-        pill.className = "hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200";
-        text.innerText = "PostGIS Live";
-      } else {
-        pill.className = "hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200";
-        text.innerText = "Offline";
       }
     }
 
@@ -2665,65 +2529,6 @@
       }
     }
 
-    // Add Spot Modal Logic
-    function openAddSpotModal() {
-      if (leafletMap) leafletMap.closePopup();
-      const bottomCard = document.getElementById('spotBottomCard');
-      if (bottomCard) bottomCard.classList.add('hidden');
-      document.getElementById('addSpotModal').classList.remove('hidden');
-      document.getElementById('addSpotError').classList.add('hidden');
-      lucide.createIcons();
-    }
-
-    function closeAddSpotModal() {
-      document.getElementById('addSpotModal').classList.add('hidden');
-      if (selectedSpot) {
-        updateBottomCard(selectedSpot);
-      }
-    }
-
-    async function handleAddSpotSubmit(e) {
-      e.preventDefault();
-      const errorDiv = document.getElementById('addSpotError');
-      errorDiv.classList.add('hidden');
-
-      const payload = {
-        name: document.getElementById('newSpotName').value.trim(),
-        city: document.getElementById('newSpotCity').value.trim(),
-        address: document.getElementById('newSpotAddress').value.trim(),
-        latitude: parseFloat(document.getElementById('newSpotLat').value),
-        longitude: parseFloat(document.getElementById('newSpotLng').value),
-        total_car_slots: parseInt(document.getElementById('newSpotCarSlots').value) || 0,
-        total_bike_slots: parseInt(document.getElementById('newSpotBikeSlots').value) || 0,
-        price_per_hour: parseInt(document.getElementById('newSpotPrice').value) || 0,
-        is_paid: parseInt(document.getElementById('newSpotPrice').value) > 0,
-        rule_type: document.getElementById('newSpotRuleType').value,
-        rule_description: document.getElementById('newSpotDescription').value.trim()
-      };
-
-      try {
-        const res = await fetch(`${API_BASE_URL}/spots`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.detail || "Failed to register spot");
-        }
-
-        const newSpot = await res.json();
-        closeAddSpotModal();
-        showToast(`✅ New spot "${newSpot.name}" created in Supabase PostGIS!`, 'success');
-        await fetchData();
-        focusSpot(newSpot.id);
-      } catch (err) {
-        errorDiv.innerText = err.message;
-        errorDiv.classList.remove('hidden');
-      }
-    }
-
     // Toast Alert Generator
     function showToast(msg, type = 'info') {
       const container = document.getElementById('toastContainer');
@@ -2754,7 +2559,7 @@
       });
     }
 
-    // PWA Service Worker Registration & Install Prompt
+    // PWA Service Worker Registration
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').then(reg => {
@@ -2762,25 +2567,6 @@
         }).catch(err => {
           console.warn('[PWA] ServiceWorker registration failed:', err);
         });
-      });
-    }
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      const installBtn = document.getElementById('pwaInstallBtn');
-      if (installBtn) installBtn.classList.remove('hidden');
-    });
-
-    function installPWA() {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.then((choiceResult) => {
-        if (choiceResult.outcome === 'accepted') {
-          showToast('App installed to your device!', 'success');
-        }
-        deferredPrompt = null;
-        document.getElementById('pwaInstallBtn').classList.add('hidden');
       });
     }
 

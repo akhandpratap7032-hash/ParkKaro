@@ -2,13 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
-import { ShieldCheck, Car, Database, Sparkles, LogIn } from "lucide-react";
+import { Car, LogIn } from "lucide-react";
 
 interface NavbarProps {
   selectedCity: string;
   onSelectCity: (city: string) => void;
   availableCities: string[];
-  backendStatus: "connected" | "connecting" | "error";
+  backendStatus?: "connected" | "connecting" | "error";
   totalSpots: number;
 }
 
@@ -16,7 +16,6 @@ export default function Navbar({
   selectedCity,
   onSelectCity,
   availableCities,
-  backendStatus,
   totalSpots,
 }: NavbarProps) {
   return (
@@ -67,7 +66,7 @@ export default function Navbar({
           ))}
         </div>
 
-        {/* Supabase & Backend Status + Account */}
+        {/* Account */}
         <div className="flex items-center space-x-2">
           <Link
             href="/login"
@@ -76,33 +75,6 @@ export default function Navbar({
             <LogIn className="w-3.5 h-3.5 text-[#FFCA20]" />
             <span>Sign In</span>
           </Link>
-          <div
-            className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
-              backendStatus === "connected"
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : backendStatus === "connecting"
-                ? "bg-amber-50 text-amber-700 border-amber-200 animate-pulse"
-                : "bg-rose-50 text-rose-700 border-rose-200"
-            }`}
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span className="font-semibold">
-              {backendStatus === "connected"
-                ? "Supabase + FastAPI"
-                : backendStatus === "connecting"
-                ? "Connecting..."
-                : "Offline"}
-            </span>
-            <span
-              className={`w-2 h-2 rounded-full ${
-                backendStatus === "connected"
-                  ? "bg-emerald-500"
-                  : backendStatus === "connecting"
-                  ? "bg-amber-500"
-                  : "bg-rose-500"
-              }`}
-            />
-          </div>
         </div>
       </div>
     </header>
