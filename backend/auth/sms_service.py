@@ -55,19 +55,27 @@ def is_sms_configured() -> bool:
 
 def _send_via_webhook(cfg: dict, to_phone: str, code: str, message: str) -> None:
     payload = {"to": to_phone, "code": code, "message": message}
+    headers = {"Content-Type": "application/json", "User-Agent": "ParkKaro/2.0"}
     if cfg["webhook_secret"]:
         payload["secret"] = cfg["webhook_secret"]
+        headers["X-Webhook-Secret"] = cfg["webhook_secret"]
     req = urllib.request.Request(
         cfg["webhook_url"],
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "ParkKaro/2.0"},
+        headers=headers,
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=12.0) as resp:
+        with urllib.request.urlopen(req, timeout=15.0) as resp:
+            final_url = resp.geturl() or ""
+            raw = resp.read().decode("utf-8", errors="replace").strip()
+            if "accounts.google.com" in final_url:
+                raise SMSDeliveryError(
+                    502,
+                    "Google Apps Script webhook redirected to Google login. Redeploy the Web App with Who has access: Anyone.",
+                )
             if resp.status >= 400:
                 raise SMSDeliveryError(502, f"SMS webhook rejected request ({resp.status}).")
-            raw = resp.read().decode("utf-8", errors="replace").strip()
             if raw.startswith("{"):
                 parsed = json.loads(raw)
                 if parsed.get("ok") is False or parsed.get("status") == "error":
