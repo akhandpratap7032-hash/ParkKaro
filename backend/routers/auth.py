@@ -24,11 +24,19 @@ from auth.security import (
     create_access_token,
     dummy_password_check,
     hash_password,
+    normalize_phone_lookup,
     record_failed_login,
     set_auth_cookie,
     validate_email_format,
     validate_password_strength,
+    validate_phone_number,
     verify_password,
+)
+from auth.sms_service import (
+    UNCONFIGURED_SMS_DETAIL,
+    SMSDeliveryError,
+    is_sms_configured,
+    send_phone_verification_sms,
 )
 from config import settings
 from database import get_db
@@ -37,6 +45,9 @@ from schemas import (
     AuthResponse,
     ForgotPasswordRequest,
     LoginRequest,
+    PhoneSendOtpRequest,
+    PhoneUpdateRequest,
+    PhoneVerifyOtpRequest,
     ResendCodeRequest,
     ResetPasswordRequest,
     SignupRequest,
@@ -70,6 +81,32 @@ def _resend_wait_seconds(expires_at: Optional[datetime]) -> int:
     return max(0, remaining)
 
 
+def _build_auth_response(
+    user: User,
+    *,
+    status_value: str,
+    message: Optional[str] = None,
+    token: Optional[str] = None,
+) -> AuthResponse:
+    return AuthResponse(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone_number=user.phone_number,
+        vehicle_number=user.vehicle_number,
+        role=user.role,
+        is_active=user.is_active,
+        is_verified=bool(user.is_verified),
+        is_phone_verified=bool(getattr(user, "is_phone_verified", False)),
+        created_at=user.created_at,
+        status=status_value,
+        message=message,
+        user=UserOut.from_orm(user),
+        token=token,
+        verification_code_hint=None,
+    )
+
+
 def _send_otp_or_http_error(
     *,
     email: str,
@@ -98,9 +135,7 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
     clean_email = validate_email_format(payload.email)
     validate_password_strength(payload.password, min_length=8)
 
-    clean_phone = payload.phone_number.strip() if payload.phone_number else None
-    if clean_phone == "":
-        clean_phone = None
+    clean_phone = validate_phone_number(payload.phone_number, required=False)
     clean_vehicle = payload.vehicle_number.strip().upper() if payload.vehicle_number else None
     if clean_vehicle == "":
         clean_vehicle = None
@@ -108,10 +143,16 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
     if clean_name == "":
         clean_name = None
 
+    phone_filters = []
+    if clean_phone:
+        phone_filters.append(User.phone_number == clean_phone)
+        if clean_phone.startswith("+91"):
+            phone_filters.append(User.phone_number == clean_phone[3:])
+
     existing = db.query(User).filter(
         or_(
             User.email == clean_email,
-            (User.phone_number == clean_phone) if clean_phone else False,
+            *phone_filters,
         )
     ).first()
 
@@ -123,7 +164,7 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
                 else "An unverified account with this email already exists. Open Verify Code to enter your OTP or resend it."
             )
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
-        if clean_phone and existing.phone_number == clean_phone:
+        if clean_phone and existing.phone_number in {clean_phone, clean_phone[3:]}:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="An account with this phone number already exists.",
@@ -148,6 +189,7 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
         verification_code=otp_code,
         verification_expires_at=expires_at,
         verified_at=None,
+        is_phone_verified=False,
     )
 
     try:
@@ -219,19 +261,10 @@ def verify_account(data: UserVerify, request: Request, response: Response, db: S
         clear_login_failures(db, client_ip, verify_rate_key)
         token = create_access_token(user_id=user.id, role=user.role)
         set_auth_cookie(response, token)
-        return AuthResponse(
-            id=user.id,
-            email=user.email,
-            full_name=user.full_name,
-            phone_number=user.phone_number,
-            vehicle_number=user.vehicle_number,
-            role=user.role,
-            is_active=user.is_active,
-            is_verified=True,
-            created_at=user.created_at,
-            status="already_verified",
+        return _build_auth_response(
+            user,
+            status_value="already_verified",
             message="Your email is already verified! You can proceed to book parking slots.",
-            user=UserOut.from_orm(user),
             token=token,
         )
 
@@ -271,19 +304,10 @@ def verify_account(data: UserVerify, request: Request, response: Response, db: S
     request.state.auth_user_id = user.id
     request.state.auth_user_role = user.role
 
-    return AuthResponse(
-        id=user.id,
-        email=user.email,
-        full_name=user.full_name,
-        phone_number=user.phone_number,
-        vehicle_number=user.vehicle_number,
-        role=user.role,
-        is_active=user.is_active,
-        is_verified=True,
-        created_at=user.created_at,
-        status="verified",
+    return _build_auth_response(
+        user,
+        status_value="verified",
         message="Email verified successfully! Your ParkKaro driver account is now active.",
-        user=UserOut.from_orm(user),
         token=token,
     )
 
@@ -371,12 +395,17 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
 
     check_login_rate_limit(db, client_ip, clean_ident)
 
-    user = db.query(User).filter(
-        or_(
-            User.email == clean_ident,
-            User.phone_number == raw_ident.strip(),
-        )
-    ).first()
+    norm_phone = normalize_phone_lookup(raw_ident)
+    phone_candidates = [
+        User.email == clean_ident,
+        User.phone_number == raw_ident.strip(),
+    ]
+    if norm_phone:
+        phone_candidates.append(User.phone_number == norm_phone)
+        if norm_phone.startswith("+91"):
+            phone_candidates.append(User.phone_number == norm_phone[3:])
+
+    user = db.query(User).filter(or_(*phone_candidates)).first()
 
     if not user:
         dummy_password_check(payload.password)
@@ -450,19 +479,10 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     request.state.auth_user_id = user.id
     request.state.auth_user_role = user.role
 
-    return AuthResponse(
-        id=user.id,
-        email=user.email,
-        full_name=user.full_name,
-        phone_number=user.phone_number,
-        vehicle_number=user.vehicle_number,
-        role=user.role,
-        is_active=user.is_active,
-        is_verified=True,
-        created_at=user.created_at,
-        status="authenticated",
+    return _build_auth_response(
+        user,
+        status_value="authenticated",
         message="Welcome back to ParkKaro! Verified driver session active.",
-        user=UserOut.from_orm(user),
         token=token,
     )
 
@@ -605,6 +625,188 @@ def reset_password(payload: ResetPasswordRequest, request: Request, response: Re
     )
 
 
+@router.get("/phone/status")
+def phone_verification_status(current_user: User = Depends(auth)):
+    """Return user's current phone verification status and whether an SMS gateway is active."""
+    return {
+        "phone_number": current_user.phone_number,
+        "is_phone_verified": bool(getattr(current_user, "is_phone_verified", False)),
+        "sms_configured": is_sms_configured(),
+    }
+
+
+@router.put("/phone", response_model=AuthResponse)
+def update_phone_number(payload: PhoneUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(auth)):
+    """Validate and save a driver's Indian (+91) or E.164 phone number."""
+    clean_phone = validate_phone_number(payload.phone_number, required=True)
+    duplicate_filters = [User.phone_number == clean_phone]
+    if clean_phone.startswith("+91"):
+        duplicate_filters.append(User.phone_number == clean_phone[3:])
+    duplicate = db.query(User).filter(User.id != current_user.id, or_(*duplicate_filters)).first()
+    if duplicate:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This phone number is already linked to another ParkKaro account.",
+        )
+
+    changed = current_user.phone_number != clean_phone
+    current_user.phone_number = clean_phone
+    if changed:
+        current_user.is_phone_verified = False
+        current_user.phone_verification_code = None
+        current_user.phone_verification_expires_at = None
+        current_user.phone_verified_at = None
+    db.commit()
+    db.refresh(current_user)
+    return _build_auth_response(
+        current_user,
+        status_value="phone_updated",
+        message=f"Validated mobile number saved as {clean_phone}.",
+    )
+
+
+@router.post("/phone/send-otp", response_model=AuthResponse)
+def send_phone_otp(
+    payload: PhoneSendOtpRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(auth),
+):
+    """Send a 6-digit SMS verification OTP to the authenticated user's validated phone number."""
+    target_phone = validate_phone_number(payload.phone_number or current_user.phone_number, required=True)
+    duplicate_filters = [User.phone_number == target_phone]
+    if target_phone.startswith("+91"):
+        duplicate_filters.append(User.phone_number == target_phone[3:])
+    duplicate = db.query(User).filter(User.id != current_user.id, or_(*duplicate_filters)).first()
+    if duplicate:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This phone number is already linked to another ParkKaro account.",
+        )
+
+    if current_user.phone_number == target_phone and getattr(current_user, "is_phone_verified", False):
+        return _build_auth_response(
+            current_user,
+            status_value="phone_already_verified",
+            message=f"Phone number {target_phone} is already verified.",
+        )
+
+    client_ip = extract_client_ip(request)
+    sms_rate_key = f"sms:{current_user.id}"
+    check_login_rate_limit(db, client_ip, sms_rate_key)
+
+    if current_user.phone_number == target_phone:
+        wait_sec = _resend_wait_seconds(getattr(current_user, "phone_verification_expires_at", None))
+        if wait_sec > 0 and getattr(current_user, "phone_verification_code", None):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {wait_sec}s before requesting another SMS OTP.",
+            )
+
+    if not is_sms_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=UNCONFIGURED_SMS_DETAIL,
+        )
+
+    user_id = current_user.id
+    db.rollback()
+
+    otp_code, expires_at = _generate_otp()
+    try:
+        send_phone_verification_sms(
+            to_phone=target_phone,
+            code=otp_code,
+            expires_minutes=settings.otp_expire_minutes,
+        )
+    except SMSDeliveryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    user = db.query(User).filter(User.id == user_id).first()
+    user.phone_number = target_phone
+    user.is_phone_verified = False
+    user.phone_verification_code = otp_code
+    user.phone_verification_expires_at = expires_at
+    user.phone_verified_at = None
+    db.commit()
+    db.refresh(user)
+    record_failed_login(db, client_ip, sms_rate_key)
+
+    return _build_auth_response(
+        user,
+        status_value="phone_otp_sent",
+        message=f"We sent a 6-digit SMS verification code to {target_phone}.",
+    )
+
+
+@router.post("/phone/verify-otp", response_model=AuthResponse)
+def verify_phone_otp(
+    payload: PhoneVerifyOtpRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(auth),
+):
+    """Verify the 6-digit SMS OTP for the authenticated user's mobile number."""
+    code = (payload.otp_code or "").strip()
+    client_ip = extract_client_ip(request)
+    verify_sms_key = f"verify_sms:{current_user.id}"
+    check_login_rate_limit(db, client_ip, verify_sms_key)
+
+    if payload.phone_number:
+        requested_phone = validate_phone_number(payload.phone_number, required=True)
+        if current_user.phone_number and requested_phone != current_user.phone_number:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Entered phone number does not match the number the OTP was sent to. Request a new code.",
+            )
+
+    if len(code) != 6 or not code.isdigit():
+        record_failed_login(db, client_ip, verify_sms_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid 6-digit numeric SMS code.",
+        )
+
+    if getattr(current_user, "is_phone_verified", False) and current_user.phone_number:
+        clear_login_failures(db, client_ip, verify_sms_key)
+        return _build_auth_response(
+            current_user,
+            status_value="phone_already_verified",
+            message=f"Phone number {current_user.phone_number} is already verified.",
+        )
+
+    aware_exp = _utc_aware(getattr(current_user, "phone_verification_expires_at", None))
+    stored_code = (getattr(current_user, "phone_verification_code", None) or "").strip()
+    if not stored_code or not aware_exp or datetime.now(timezone.utc) > aware_exp:
+        record_failed_login(db, client_ip, verify_sms_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="SMS verification code has expired or was not requested. Send a new code.",
+        )
+
+    if not secrets.compare_digest(stored_code, code):
+        record_failed_login(db, client_ip, verify_sms_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid SMS verification code. Please check your messages and try again.",
+        )
+
+    clear_login_failures(db, client_ip, verify_sms_key)
+    clear_login_failures(db, client_ip, f"sms:{current_user.id}")
+    current_user.is_phone_verified = True
+    current_user.phone_verification_code = None
+    current_user.phone_verification_expires_at = None
+    current_user.phone_verified_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(current_user)
+
+    return _build_auth_response(
+        current_user,
+        status_value="phone_verified",
+        message=f"Phone number {current_user.phone_number} verified successfully!",
+    )
+
+
 @router.post("/logout")
 def logout(response: Response):
     """Clear the HttpOnly session cookie."""
@@ -615,16 +817,4 @@ def logout(response: Response):
 @router.get("/me", response_model=AuthResponse)
 def get_me(current_user: User = Depends(auth)):
     """Return the authenticated user's profile and DB-authoritative role."""
-    return AuthResponse(
-        id=current_user.id,
-        email=current_user.email,
-        full_name=current_user.full_name,
-        phone_number=current_user.phone_number,
-        vehicle_number=current_user.vehicle_number,
-        role=current_user.role,
-        is_active=current_user.is_active,
-        is_verified=current_user.is_verified,
-        created_at=current_user.created_at,
-        status="authenticated",
-        user=UserOut.from_orm(current_user),
-    )
+    return _build_auth_response(current_user, status_value="authenticated")
