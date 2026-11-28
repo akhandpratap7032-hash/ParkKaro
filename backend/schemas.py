@@ -196,6 +196,19 @@ class ResetPasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=6, max_length=128)
 
 
+class PhoneUpdateRequest(BaseModel):
+    phone_number: str = Field(..., min_length=6, max_length=30)
+
+
+class PhoneSendOtpRequest(BaseModel):
+    phone_number: Optional[str] = Field(None, max_length=30)
+
+
+class PhoneVerifyOtpRequest(BaseModel):
+    otp_code: str = Field(..., min_length=4, max_length=12)
+    phone_number: Optional[str] = Field(None, max_length=30)
+
+
 class LoginRequest(BaseModel):
     email: Optional[str] = Field(None, min_length=3, max_length=254)
     email_or_phone: Optional[str] = None
@@ -216,6 +229,7 @@ class UserOut(BaseModel):
     role: str = "user"
     is_active: bool = True
     is_verified: bool = False
+    is_phone_verified: bool = False
     created_at: Optional[datetime] = None
 
     class Config:
@@ -231,6 +245,7 @@ class AuthUserOut(BaseModel):
     role: str = "user"
     is_active: bool = True
     is_verified: bool = False
+    is_phone_verified: bool = False
     created_at: Optional[datetime] = None
 
     class Config:
@@ -246,6 +261,7 @@ class AuthResponse(BaseModel):
     role: str = "user"
     is_active: bool = True
     is_verified: bool = False
+    is_phone_verified: bool = False
     created_at: Optional[datetime] = None
     status: str = "success"
     message: Optional[str] = None

@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     mail_from_name: str = os.getenv("MAIL_FROM_NAME", "ParkKaro")
     otp_expire_minutes: int = int(os.getenv("OTP_EXPIRE_MINUTES", 10))
     otp_resend_cooldown_sec: int = int(os.getenv("OTP_RESEND_COOLDOWN_SEC", 30))
+    sms_webhook_url: str = os.getenv("SMS_WEBHOOK_URL", "")
+    sms_webhook_secret: str = os.getenv("SMS_WEBHOOK_SECRET", "")
+    twilio_account_sid: str = os.getenv("TWILIO_ACCOUNT_SID", "")
+    twilio_auth_token: str = os.getenv("TWILIO_AUTH_TOKEN", "")
+    twilio_from_number: str = os.getenv("TWILIO_FROM_NUMBER", "")
+    fast2sms_api_key: str = os.getenv("FAST2SMS_API_KEY", "")
 
     @property
     def cors_list(self):
