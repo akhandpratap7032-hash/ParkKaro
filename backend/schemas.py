@@ -186,6 +186,16 @@ class ResendCodeRequest(BaseModel):
     email: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+    reset_code: str = Field(..., min_length=4, max_length=12)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
 class LoginRequest(BaseModel):
     email: Optional[str] = Field(None, min_length=3, max_length=254)
     email_or_phone: Optional[str] = None

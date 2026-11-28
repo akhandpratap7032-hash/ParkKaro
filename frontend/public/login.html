@@ -59,7 +59,12 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Password</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Password</label>
+              <button type="button" id="forgotLoginBtn" onclick="openForgotPage()" class="text-[11px] font-bold text-[#1C4178] hover:underline">
+                Forgot password?
+              </button>
+            </div>
             <input id="passwordInput" type="password" required autocomplete="current-password" minlength="8" placeholder="Minimum 8 chars (letters + numbers)" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-[#1C4178] focus:ring-2 focus:ring-[#FFCA20]" />
           </div>
 
@@ -85,10 +90,19 @@
       window.location.href = safeLoginNext || '/dashboard';
     }
 
+    function openForgotPage() {
+      const email = document.getElementById('emailInput').value.trim();
+      const params = new URLSearchParams({ tab: 'forgot' });
+      if (email) params.set('email', email);
+      if (safeLoginNext) params.set('next', safeLoginNext);
+      window.location.href = `/auth?${params.toString()}`;
+    }
+
     function setMode(mode) {
       authMode = mode;
       const isSignup = mode === 'signup';
       document.getElementById('nameGroup').classList.toggle('hidden', !isSignup);
+      document.getElementById('forgotLoginBtn').classList.toggle('hidden', isSignup);
       document.getElementById('submitBtn').innerText = isSignup ? 'Create User Account' : 'Sign In';
       document.getElementById('passwordInput').autocomplete = isSignup ? 'new-password' : 'current-password';
       document.getElementById('tabLogin').className = !isSignup

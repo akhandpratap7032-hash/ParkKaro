@@ -40,6 +40,8 @@ def _ensure_schema_ready() -> None:
             "verification_code",
             "verification_expires_at",
             "verified_at",
+            "reset_code",
+            "reset_expires_at",
         },
     }
     if engine.dialect.name != "postgresql":
@@ -93,7 +95,9 @@ def _ensure_schema_ready() -> None:
                 "ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE, "
                 "ADD COLUMN IF NOT EXISTS verification_code VARCHAR(10), "
                 "ADD COLUMN IF NOT EXISTS verification_expires_at TIMESTAMPTZ, "
-                "ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;"
+                "ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ, "
+                "ADD COLUMN IF NOT EXISTS reset_code VARCHAR(10), "
+                "ADD COLUMN IF NOT EXISTS reset_expires_at TIMESTAMPTZ;"
             ))
 
 

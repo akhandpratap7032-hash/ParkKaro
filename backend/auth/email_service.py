@@ -67,19 +67,22 @@ def is_email_configured() -> bool:
     return has_resend or has_brevo or has_smtp
 
 
-def _build_verification_content(
+def _build_otp_content(
     *,
     full_name: Optional[str],
     code: str,
     expires_minutes: int,
+    subject: str,
+    intro_text: str,
 ) -> tuple[str, str, str]:
     display_name = (full_name or "Driver").strip() or "Driver"
     safe_name = html.escape(display_name)
     safe_code = html.escape(code)
-    subject = f"{code} is your ParkKaro verification code"
+    safe_intro = html.escape(intro_text)
     text_body = (
         f"Hi {display_name},\n\n"
-        f"Your ParkKaro verification code is: {code}\n\n"
+        f"{intro_text}\n"
+        f"Your 6-digit code is: {code}\n\n"
         f"This code expires in {expires_minutes} minutes.\n"
         "If you did not request this code, you can safely ignore this email.\n"
     )
@@ -88,8 +91,7 @@ def _build_verification_content(
         "background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;\">"
         "<div style=\"font-size:20px;font-weight:800;color:#1C4178;margin-bottom:8px;\">ParkKaro</div>"
         f"<p style=\"font-size:14px;color:#374151;\">Hi {safe_name},</p>"
-        "<p style=\"font-size:14px;color:#374151;\">Use the 6-digit code below to verify your email "
-        "and activate your ParkKaro account:</p>"
+        f"<p style=\"font-size:14px;color:#374151;\">{safe_intro}</p>"
         f"<div style=\"margin:20px 0;padding:16px;text-align:center;background:#fff8dc;"
         f"border:2px solid #FFCA20;border-radius:12px;font-family:monospace;font-size:30px;"
         f"font-weight:900;letter-spacing:8px;color:#111827;\">{safe_code}</div>"
@@ -182,25 +184,8 @@ def _send_via_smtp(cfg: dict, to_email: str, subject: str, text_body: str, html_
             server.send_message(msg)
 
 
-def send_verification_email(
-    *,
-    to_email: str,
-    code: str,
-    full_name: Optional[str] = None,
-    expires_minutes: Optional[int] = None,
-) -> str:
-    """
-    Send the 6-digit OTP verification code to the user's email address.
-    Raises EmailDeliveryError if email delivery is unconfigured or fails.
-    """
+def _dispatch_email(*, to_email: str, subject: str, text_body: str, html_body: str) -> str:
     cfg = _resolve_email_config()
-    ttl = expires_minutes or settings.otp_expire_minutes
-    subject, text_body, html_body = _build_verification_content(
-        full_name=full_name,
-        code=code,
-        expires_minutes=ttl,
-    )
-
     try:
         if cfg["resend_key"] and cfg["mail_from"]:
             _send_via_resend(cfg, to_email, subject, text_body, html_body)
@@ -216,11 +201,59 @@ def send_verification_email(
     except Exception as exc:
         raise EmailDeliveryError(
             502,
-            f"Unable to deliver verification email right now: {type(exc).__name__}",
+            f"Unable to deliver email right now: {type(exc).__name__}",
         ) from exc
 
     raise EmailDeliveryError(
         503,
         "Email verification delivery is not configured on the server yet. "
         "Please set BREVO_API_KEY + MAIL_FROM, RESEND_API_KEY + MAIL_FROM, or SMTP_USER + SMTP_PASSWORD.",
+    )
+
+
+def send_verification_email(
+    *,
+    to_email: str,
+    code: str,
+    full_name: Optional[str] = None,
+    expires_minutes: Optional[int] = None,
+) -> str:
+    """Send the 6-digit signup email verification OTP."""
+    ttl = expires_minutes or settings.otp_expire_minutes
+    subject, text_body, html_body = _build_otp_content(
+        full_name=full_name,
+        code=code,
+        expires_minutes=ttl,
+        subject=f"{code} is your ParkKaro verification code",
+        intro_text="Use the 6-digit code below to verify your email and activate your ParkKaro account:",
+    )
+    return _dispatch_email(
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+    )
+
+
+def send_password_reset_email(
+    *,
+    to_email: str,
+    code: str,
+    full_name: Optional[str] = None,
+    expires_minutes: Optional[int] = None,
+) -> str:
+    """Send a 6-digit password reset OTP to the user's email address."""
+    ttl = expires_minutes or settings.otp_expire_minutes
+    subject, text_body, html_body = _build_otp_content(
+        full_name=full_name,
+        code=code,
+        expires_minutes=ttl,
+        subject=f"{code} is your ParkKaro password reset code",
+        intro_text="Use the 6-digit code below to reset your ParkKaro account password:",
+    )
+    return _dispatch_email(
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
     )

@@ -9,7 +9,12 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from auth.dependencies import auth
-from auth.email_service import EmailDeliveryError, send_verification_email
+from auth.email_service import (
+    EmailDeliveryError,
+    is_email_configured,
+    send_password_reset_email,
+    send_verification_email,
+)
 from auth.logging_utils import extract_client_ip
 from auth.security import (
     check_login_rate_limit,
@@ -29,8 +34,10 @@ from database import get_db
 from db_models import User
 from schemas import (
     AuthResponse,
+    ForgotPasswordRequest,
     LoginRequest,
     ResendCodeRequest,
+    ResetPasswordRequest,
     SignupRequest,
     UserOut,
     UserVerify,
@@ -62,9 +69,16 @@ def _resend_wait_seconds(expires_at: Optional[datetime]) -> int:
     return max(0, remaining)
 
 
-def _send_otp_or_http_error(*, email: str, full_name: Optional[str], code: str) -> None:
+def _send_otp_or_http_error(
+    *,
+    email: str,
+    full_name: Optional[str],
+    code: str,
+    purpose: str = "verify",
+) -> None:
+    sender = send_password_reset_email if purpose == "reset" else send_verification_email
     try:
-        send_verification_email(
+        sender(
             to_email=email,
             code=code,
             full_name=full_name,
@@ -449,6 +463,136 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         message="Welcome back to ParkKaro! Verified driver session active.",
         user=UserOut.from_orm(user),
         token=token,
+    )
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    """Email a 6-digit password reset code to a registered account."""
+    clean_email = validate_email_format(payload.email)
+    client_ip = extract_client_ip(request)
+    forgot_rate_key = f"forgot:{clean_email}"
+
+    check_login_rate_limit(db, client_ip, forgot_rate_key)
+    if not is_email_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email verification delivery is not configured on the server yet. Please set BREVO_API_KEY + MAIL_FROM, RESEND_API_KEY + MAIL_FROM, or SMTP_USER + SMTP_PASSWORD.",
+        )
+
+    user = db.query(User).filter(User.email == clean_email).first()
+    generic_msg = (
+        f"If an account exists for {clean_email}, we sent a 6-digit password reset code to your email."
+    )
+
+    if not user or not user.is_active:
+        record_failed_login(db, client_ip, forgot_rate_key)
+        return {"status": "reset_requested", "message": generic_msg}
+
+    wait_sec = _resend_wait_seconds(getattr(user, "reset_expires_at", None))
+    if wait_sec > 0 and user.reset_code:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Please wait {wait_sec}s before requesting another password reset code.",
+        )
+
+    target_name = user.full_name
+    user_id = user.id
+    db.rollback()
+
+    otp_code, expires_at = _generate_otp()
+    _send_otp_or_http_error(email=clean_email, full_name=target_name, code=otp_code, purpose="reset")
+
+    user = db.query(User).filter(User.id == user_id).first()
+    user.reset_code = otp_code
+    user.reset_expires_at = expires_at
+    db.commit()
+    record_failed_login(db, client_ip, forgot_rate_key)
+
+    return {"status": "reset_requested", "message": generic_msg}
+
+
+@router.post("/reset-password", response_model=AuthResponse)
+def reset_password(payload: ResetPasswordRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Verify the emailed 6-digit password reset OTP and update the user's password."""
+    clean_email = validate_email_format(payload.email)
+    code = (payload.reset_code or "").strip()
+    validate_password_strength(payload.new_password, min_length=8)
+
+    client_ip = extract_client_ip(request)
+    reset_rate_key = f"reset:{clean_email}"
+    check_login_rate_limit(db, client_ip, reset_rate_key)
+
+    if len(code) != 6 or not code.isdigit():
+        record_failed_login(db, client_ip, reset_rate_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid 6-digit numeric reset code.",
+        )
+
+    user = db.query(User).filter(User.email == clean_email).first()
+    if not user or not user.is_active:
+        record_failed_login(db, client_ip, reset_rate_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset code.",
+        )
+
+    aware_exp = _utc_aware(getattr(user, "reset_expires_at", None))
+    stored_code = (getattr(user, "reset_code", None) or "").strip()
+    if not stored_code or not aware_exp or datetime.now(timezone.utc) > aware_exp:
+        record_failed_login(db, client_ip, reset_rate_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset code has expired or is invalid. Request a new reset code.",
+        )
+
+    if not secrets.compare_digest(stored_code, code):
+        record_failed_login(db, client_ip, reset_rate_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid password reset code. Please check your email and try again.",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    user.reset_code = None
+    user.reset_expires_at = None
+    if not user.is_verified:
+        user.is_verified = True
+        user.verification_code = None
+        user.verification_expires_at = None
+        user.verified_at = user.verified_at or datetime.now(timezone.utc)
+
+    try:
+        db.commit()
+        db.refresh(user)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update password: {str(exc)}",
+        )
+
+    clear_login_failures(db, client_ip, reset_rate_key)
+    clear_login_failures(db, client_ip, f"forgot:{clean_email}")
+    clear_login_failures(db, client_ip, clean_email)
+    clear_auth_cookie(response)
+
+    return AuthResponse(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone_number=user.phone_number,
+        vehicle_number=user.vehicle_number,
+        role=user.role,
+        is_active=user.is_active,
+        is_verified=user.is_verified,
+        created_at=user.created_at,
+        status="password_reset",
+        message="Password updated successfully! Sign in with your new password.",
+        user=UserOut.from_orm(user),
+        token=None,
+        verification_code_hint=None,
     )
 
 
