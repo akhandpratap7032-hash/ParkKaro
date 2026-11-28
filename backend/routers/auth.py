@@ -482,13 +482,18 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
         )
 
     user = db.query(User).filter(User.email == clean_email).first()
-    generic_msg = (
-        f"If an account exists for {clean_email}, we sent a 6-digit password reset code to your email."
-    )
-
-    if not user or not user.is_active:
+    if not user:
         record_failed_login(db, client_ip, forgot_rate_key)
-        return {"status": "reset_requested", "message": generic_msg}
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No account found with {clean_email}. Check your email spelling or create an account first.",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is disabled.",
+        )
 
     wait_sec = _resend_wait_seconds(getattr(user, "reset_expires_at", None))
     if wait_sec > 0 and user.reset_code:
@@ -510,7 +515,10 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
     db.commit()
     record_failed_login(db, client_ip, forgot_rate_key)
 
-    return {"status": "reset_requested", "message": generic_msg}
+    return {
+        "status": "reset_requested",
+        "message": f"We sent a 6-digit password reset code to {clean_email}. Check your inbox (and spam folder).",
+    }
 
 
 @router.post("/reset-password", response_model=AuthResponse)

@@ -418,7 +418,7 @@
       resetForm.classList.toggle('hidden', !showReset);
       if (showReset) {
         const em = document.getElementById('forgotEmail').value.trim();
-        if (em && !document.getElementById('resetEmail').value.trim()) {
+        if (em) {
           document.getElementById('resetEmail').value = em;
         }
       }
