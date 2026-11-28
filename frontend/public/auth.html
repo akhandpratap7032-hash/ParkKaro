@@ -134,14 +134,14 @@
           <label class="block text-xs font-bold text-[#374151] mb-1">Password</label>
           <div class="relative">
             <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
-            <input type="password" id="signupPassword" required minlength="6" placeholder="At least 6 characters"
+            <input type="password" id="signupPassword" required minlength="8" placeholder="At least 8 characters (letters + numbers)"
               class="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-[#111827] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFCA20] focus:border-transparent transition-all">
           </div>
         </div>
 
         <button type="submit" id="signupBtn"
           class="w-full py-3 px-4 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-xs uppercase tracking-wider rounded-xl shadow-md shadow-amber-200/50 transition-all flex items-center justify-center gap-2">
-          <span>Create Account &amp; Get Code</span>
+          <span>Create Account &amp; Email Code</span>
           <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </button>
       </form>
@@ -149,10 +149,10 @@
       <!-- 2. VERIFICATION FORM -->
       <form id="verifyForm" onsubmit="handleVerify(event)" class="space-y-4 hidden">
         <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900 flex items-start gap-2">
-          <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <i data-lucide="mail-check" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
           <div>
-            <span class="font-black">6-Digit Verification Code</span>
-            <p class="text-[11px] text-amber-800 mt-0.5" id="verifyHintText">Enter the 6-digit code shown or sent to your email to verify your driver status.</p>
+            <span class="font-black">Email Verification Required</span>
+            <p class="text-[11px] text-amber-800 mt-0.5" id="verifyHintText">Enter the 6-digit verification code sent to your email address (check Spam/Promotions if needed).</p>
           </div>
         </div>
 
@@ -166,15 +166,21 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-[#374151] mb-1">6-Digit Code</label>
-          <input type="text" id="verifyCode" required maxlength="10" placeholder="e.g. 749201"
+          <label class="block text-xs font-bold text-[#374151] mb-1">6-Digit Email Code</label>
+          <input type="text" id="verifyCode" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter 6-digit code"
             class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-center font-mono text-xl tracking-[0.3em] font-black text-[#1C4178] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFCA20] focus:border-transparent transition-all">
         </div>
 
         <button type="submit" id="verifyBtn"
           class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md shadow-emerald-200 transition-all flex items-center justify-center gap-2">
           <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-          <span>Verify &amp; Activate Driver Profile</span>
+          <span>Verify Email &amp; Activate Account</span>
+        </button>
+
+        <button type="button" id="resendBtn" onclick="handleResendCode()"
+          class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-[#1C4178] font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Resend Verification Code to Email</span>
         </button>
       </form>
 
@@ -244,18 +250,18 @@
     const rawNextUrl = (authUrlParams.get('next') || '').trim();
     const safeNextUrl = (rawNextUrl.startsWith('/') && !rawNextUrl.startsWith('//')) ? rawNextUrl : '';
     const requestedAuthTab = (authUrlParams.get('tab') || '').trim().toLowerCase();
+    const requestedEmail = (authUrlParams.get('email') || '').trim();
 
     function showAlert(msg, type = "info") {
       const alertBox = document.getElementById('authAlert');
       const alertText = document.getElementById('authAlertText');
-      const alertIcon = document.getElementById('authAlertIcon');
 
       alertBox.className = "rounded-2xl p-3.5 text-xs font-semibold mb-5 flex items-start gap-2.5 " +
         (type === "error" ? "bg-rose-50 text-rose-800 border border-rose-200" :
          type === "success" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" :
          "bg-blue-50 text-blue-800 border border-blue-200");
 
-      alertText.innerHTML = msg;
+      alertText.textContent = msg;
       alertBox.classList.remove('hidden');
       lucide.createIcons();
     }
@@ -300,8 +306,8 @@
       } else if (tab === 'verify') {
         verifyForm.classList.remove('hidden');
         tabVerify.className = "flex-1 py-2 rounded-xl bg-white text-[#111827] shadow-sm transition-all text-center";
-        title.innerText = "Verify Driver Status";
-        subtitle.innerText = "Enter the 6-digit code to activate your account in Supabase";
+        title.innerText = "Verify Your Email";
+        subtitle.innerText = "Enter the 6-digit verification code sent to your email";
       }
       lucide.createIcons();
     }
@@ -312,11 +318,11 @@
       hideAlert();
       const btn = document.getElementById('signupBtn');
       btn.disabled = true;
-      btn.innerText = "Creating account in Supabase...";
+      btn.innerText = "Sending verification code...";
 
       const payload = {
         full_name: document.getElementById('signupName').value,
-        email: document.getElementById('signupEmail').value,
+        email: document.getElementById('signupEmail').value.trim(),
         phone_number: document.getElementById('signupPhone').value || null,
         vehicle_number: document.getElementById('signupVehicle').value || null,
         password: document.getElementById('signupPassword').value
@@ -332,20 +338,22 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Sign up failed");
 
-        // Pre-fill verify form
+        localStorage.removeItem('parkkaro_token');
+        localStorage.removeItem('parkkaro_user');
+
         document.getElementById('verifyEmail').value = payload.email;
-        if (data.verification_code_hint) {
-          document.getElementById('verifyCode').value = data.verification_code_hint;
-          document.getElementById('verifyHintText').innerText = `Your 6-digit verification code is: ${data.verification_code_hint}`;
-        }
+        document.getElementById('verifyCode').value = '';
+        document.getElementById('verifyHintText').innerText =
+          `We sent a 6-digit verification code to ${payload.email}. Enter it below (check Spam/Promotions if needed).`;
 
         switchAuthTab('verify');
-        showAlert(`🎉 Account created in Supabase! Verification Code: <strong>${data.verification_code_hint || ''}</strong>. Click 'Verify & Activate' to complete.`, "success");
+        showAlert(data.message || `Verification code sent to ${payload.email}. Please check your email and enter the 6-digit code.`, "info");
+        document.getElementById('verifyCode').focus();
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<span>Create Account &amp; Get Code</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+        btn.innerHTML = `<span>Create Account &amp; Email Code</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
         lucide.createIcons();
       }
     }
@@ -356,11 +364,11 @@
       hideAlert();
       const btn = document.getElementById('verifyBtn');
       btn.disabled = true;
-      btn.innerText = "Verifying with Supabase...";
+      btn.innerText = "Verifying email code...";
 
       const payload = {
-        email: document.getElementById('verifyEmail').value,
-        verification_code: document.getElementById('verifyCode').value
+        email: document.getElementById('verifyEmail').value.trim(),
+        verification_code: document.getElementById('verifyCode').value.trim()
       };
 
       try {
@@ -373,7 +381,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Verification failed");
 
-        // Save session
+        // Save session only after email OTP passes
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
 
@@ -386,7 +394,45 @@
         showAlert(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Verify &amp; Activate Driver Profile</span>`;
+        btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Verify Email &amp; Activate Account</span>`;
+        lucide.createIcons();
+      }
+    }
+
+    async function handleResendCode() {
+      hideAlert();
+      const email = document.getElementById('verifyEmail').value.trim();
+      if (!email) {
+        showAlert("Enter your registered email address first.", "error");
+        return;
+      }
+      const btn = document.getElementById('resendBtn');
+      btn.disabled = true;
+      btn.innerText = "Sending code to email...";
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/resend-code`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not resend verification code");
+
+        document.getElementById('verifyCode').value = '';
+        if (data.status === 'already_verified') {
+          switchAuthTab('login');
+          showAlert(data.message, "info");
+          return;
+        }
+        showAlert(data.message || `A new verification code was sent to ${email}.`, "success");
+        document.getElementById('verifyCode').focus();
+      } catch (err) {
+        showAlert(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Resend Verification Code to Email</span>`;
         lucide.createIcons();
       }
     }
@@ -400,7 +446,7 @@
       btn.innerText = "Authenticating...";
 
       const payload = {
-        email_or_phone: document.getElementById('loginIdentifier').value,
+        email_or_phone: document.getElementById('loginIdentifier').value.trim(),
         password: document.getElementById('loginPassword').value
       };
 
@@ -415,12 +461,16 @@
         if (!res.ok) throw new Error(data.detail || "Login failed");
 
         if (!data.is_verified) {
-          document.getElementById('verifyEmail').value = data.user.email;
-          if (data.verification_code_hint) {
-            document.getElementById('verifyCode').value = data.verification_code_hint;
-          }
+          localStorage.removeItem('parkkaro_token');
+          localStorage.removeItem('parkkaro_user');
+          const targetEmail = (data.user && data.user.email) || payload.email_or_phone;
+          document.getElementById('verifyEmail').value = targetEmail;
+          document.getElementById('verifyCode').value = '';
+          document.getElementById('verifyHintText').innerText =
+            `Enter the 6-digit verification code sent to ${targetEmail}.`;
           switchAuthTab('verify');
-          showAlert(data.message, "info");
+          showAlert(data.message || "Email verification required before signing in.", "info");
+          document.getElementById('verifyCode').focus();
           return;
         }
 
@@ -477,6 +527,13 @@
       lucide.createIcons();
       if (requestedAuthTab === 'login' || requestedAuthTab === 'signup' || requestedAuthTab === 'verify') {
         switchAuthTab(requestedAuthTab);
+      }
+      if (requestedEmail) {
+        document.getElementById('verifyEmail').value = requestedEmail;
+        document.getElementById('loginIdentifier').value = requestedEmail;
+        if (requestedAuthTab === 'verify') {
+          showAlert(`Enter the 6-digit verification code sent to ${requestedEmail}.`, "info");
+        }
       }
       try {
         const savedToken = localStorage.getItem('parkkaro_token');

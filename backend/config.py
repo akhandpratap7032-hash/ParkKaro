@@ -26,6 +26,16 @@ class Settings(BaseSettings):
     cookie_samesite: str = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
     login_rate_limit_max: int = int(os.getenv("LOGIN_RATE_LIMIT_MAX", 5))
     login_rate_limit_window_sec: int = int(os.getenv("LOGIN_RATE_LIMIT_WINDOW_SEC", 60))
+    resend_api_key: str = os.getenv("RESEND_API_KEY", "")
+    brevo_api_key: str = os.getenv("BREVO_API_KEY", "")
+    smtp_host: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
+    smtp_port: int = int(os.getenv("SMTP_PORT", 587))
+    smtp_user: str = os.getenv("SMTP_USER", "")
+    smtp_password: str = os.getenv("SMTP_PASSWORD", "")
+    mail_from: str = os.getenv("MAIL_FROM", os.getenv("SMTP_FROM_EMAIL", ""))
+    mail_from_name: str = os.getenv("MAIL_FROM_NAME", "ParkKaro")
+    otp_expire_minutes: int = int(os.getenv("OTP_EXPIRE_MINUTES", 10))
+    otp_resend_cooldown_sec: int = int(os.getenv("OTP_RESEND_COOLDOWN_SEC", 30))
 
     @property
     def cors_list(self):

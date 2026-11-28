@@ -1,14 +1,15 @@
-"""Authentication routes: verified driver registration, 6-digit OTP verification, RBAC login, and session probe."""
+"""Authentication routes: email-verified driver registration, 6-digit OTP verification, RBAC login, and session probe."""
 
+from datetime import datetime, timedelta, timezone
 import secrets
-from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from auth.dependencies import auth
+from auth.email_service import EmailDeliveryError, send_verification_email
 from auth.logging_utils import extract_client_ip
 from auth.security import (
     check_login_rate_limit,
@@ -23,25 +24,71 @@ from auth.security import (
     validate_password_strength,
     verify_password,
 )
+from config import settings
 from database import get_db
 from db_models import User
-from schemas import AuthResponse, LoginRequest, SignupRequest, UserOut, UserVerify
+from schemas import (
+    AuthResponse,
+    LoginRequest,
+    ResendCodeRequest,
+    SignupRequest,
+    UserOut,
+    UserVerify,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _utc_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+def _generate_otp() -> Tuple[str, datetime]:
+    code = str(100000 + secrets.randbelow(900000))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.otp_expire_minutes)
+    return code, expires_at
+
+
+def _resend_wait_seconds(expires_at: Optional[datetime]) -> int:
+    aware_exp = _utc_aware(expires_at)
+    if not aware_exp:
+        return 0
+    ttl_seconds = settings.otp_expire_minutes * 60
+    issued_at = aware_exp - timedelta(seconds=ttl_seconds)
+    elapsed = (datetime.now(timezone.utc) - issued_at).total_seconds()
+    remaining = int(settings.otp_resend_cooldown_sec - elapsed)
+    return max(0, remaining)
+
+
+def _send_otp_or_http_error(*, email: str, full_name: Optional[str], code: str) -> None:
+    try:
+        send_verification_email(
+            to_email=email,
+            code=code,
+            full_name=full_name,
+            expires_minutes=settings.otp_expire_minutes,
+        )
+    except EmailDeliveryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
 @router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def signup(payload: SignupRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     """
-    Register a user account in Supabase.
-    If phone number or vehicle number is provided, sets is_verified=False and issues
-    a 6-digit verification code. Client-supplied role is always restricted to 'user'.
+    Register a user account in Supabase as unverified and email a 6-digit OTP code.
+    No auth token or session cookie is issued until /api/auth/verify confirms the email OTP.
     """
     clean_email = validate_email_format(payload.email)
     validate_password_strength(payload.password, min_length=8)
 
     clean_phone = payload.phone_number.strip() if payload.phone_number else None
+    if clean_phone == "":
+        clean_phone = None
     clean_vehicle = payload.vehicle_number.strip().upper() if payload.vehicle_number else None
+    if clean_vehicle == "":
+        clean_vehicle = None
     clean_name = payload.full_name.strip() if payload.full_name else None
     if clean_name == "":
         clean_name = None
@@ -49,27 +96,31 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
     existing = db.query(User).filter(
         or_(
             User.email == clean_email,
-            (User.phone_number == clean_phone) if clean_phone else False
+            (User.phone_number == clean_phone) if clean_phone else False,
         )
     ).first()
 
     if existing:
         if existing.email == clean_email:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with this email already exists.",
+            detail = (
+                "An account with this email already exists."
+                if existing.is_verified
+                else "An unverified account with this email already exists. Open Verify Code to enter your OTP or resend it."
             )
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
         if clean_phone and existing.phone_number == clean_phone:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="An account with this phone number already exists.",
             )
 
-    # If phone or vehicle is supplied, require 6-digit verification code
-    requires_verification = bool(clean_phone or clean_vehicle)
-    otp_code = str(100000 + secrets.randbelow(900000)) if requires_verification else None
-    pwd_hash = hash_password(payload.password)
+    # Release read transaction before making the external email delivery request.
+    db.rollback()
 
+    otp_code, expires_at = _generate_otp()
+    _send_otp_or_http_error(email=clean_email, full_name=clean_name, code=otp_code)
+
+    pwd_hash = hash_password(payload.password)
     new_user = User(
         email=clean_email,
         full_name=clean_name,
@@ -78,9 +129,10 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
         password_hash=pwd_hash,
         role="user",  # Never allow signup to escalate privileges
         is_active=True,
-        is_verified=not requires_verification,
+        is_verified=False,
         verification_code=otp_code,
-        verified_at=datetime.now(timezone.utc) if not requires_verification else None,
+        verification_expires_at=expires_at,
+        verified_at=None,
     )
 
     try:
@@ -94,19 +146,8 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
             detail=f"Database error during registration: {str(exc)}",
         )
 
-    token = create_access_token(user_id=new_user.id, role=new_user.role)
-    set_auth_cookie(response, token)
-    request.state.auth_user_id = new_user.id
-    request.state.auth_user_role = new_user.role
-
+    clear_auth_cookie(response)
     user_out = UserOut.from_orm(new_user)
-    status_str = "verification_required" if requires_verification else "success"
-    message_str = (
-        "Account created successfully in Supabase! Please enter your 6-digit verification code to activate your account."
-        if requires_verification
-        else "Account created successfully!"
-    )
-
     return AuthResponse(
         id=new_user.id,
         email=new_user.email,
@@ -115,33 +156,52 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
         vehicle_number=new_user.vehicle_number,
         role=new_user.role,
         is_active=new_user.is_active,
-        is_verified=new_user.is_verified,
+        is_verified=False,
         created_at=new_user.created_at,
-        status=status_str,
-        message=message_str,
+        status="verification_required",
+        message=f"We sent a 6-digit verification code to {clean_email}. Check your inbox and enter it to activate your account.",
         user=user_out,
-        token=token,
-        verification_code_hint=otp_code,
+        token=None,
+        verification_code_hint=None,
     )
 
 
 @router.post("/verify", response_model=AuthResponse)
-def verify_account(data: UserVerify, response: Response, db: Session = Depends(get_db)):
+def verify_account(data: UserVerify, request: Request, response: Response, db: Session = Depends(get_db)):
     """
-    Verify a user account using their 6-digit code.
-    Once verified, updates Supabase record and unlocks full booking access.
+    Verify a user's email address with the 6-digit OTP code sent to their inbox.
+    Issues the authenticated JWT cookie only after the OTP matches and has not expired.
     """
-    clean_email = data.email.strip().lower()
-    code = data.verification_code.strip()
+    clean_email = validate_email_format(data.email)
+    code = (data.verification_code or "").strip()
+    client_ip = extract_client_ip(request)
+    verify_rate_key = f"verify:{clean_email}"
+
+    check_login_rate_limit(db, client_ip, verify_rate_key)
+
+    if len(code) != 6 or not code.isdigit():
+        record_failed_login(db, client_ip, verify_rate_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid 6-digit numeric verification code.",
+        )
 
     user = db.query(User).filter(User.email == clean_email).first()
     if not user:
+        record_failed_login(db, client_ip, verify_rate_key)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User account not found with this email.",
         )
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is disabled.",
+        )
+
     if user.is_verified:
+        clear_login_failures(db, client_ip, verify_rate_key)
         token = create_access_token(user_id=user.id, role=user.role)
         set_auth_cookie(response, token)
         return AuthResponse(
@@ -155,19 +215,30 @@ def verify_account(data: UserVerify, response: Response, db: Session = Depends(g
             is_verified=True,
             created_at=user.created_at,
             status="already_verified",
-            message="Your account is already verified! You can proceed to book parking slots.",
+            message="Your email is already verified! You can proceed to book parking slots.",
             user=UserOut.from_orm(user),
             token=token,
         )
 
-    if not user.verification_code or user.verification_code.strip() != code:
+    aware_exp = _utc_aware(getattr(user, "verification_expires_at", None))
+    if aware_exp and datetime.now(timezone.utc) > aware_exp:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid verification code. Please check and enter the correct 6-digit code.",
+            detail="Verification code has expired. Click Resend Code to get a fresh code by email.",
         )
 
+    stored_code = (user.verification_code or "").strip()
+    if not stored_code or not secrets.compare_digest(stored_code, code):
+        record_failed_login(db, client_ip, verify_rate_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid verification code. Please check your email and enter the 6-digit code.",
+        )
+
+    clear_login_failures(db, client_ip, verify_rate_key)
     user.is_verified = True
     user.verification_code = None
+    user.verification_expires_at = None
     user.verified_at = datetime.now(timezone.utc)
 
     try:
@@ -182,6 +253,8 @@ def verify_account(data: UserVerify, response: Response, db: Session = Depends(g
 
     token = create_access_token(user_id=user.id, role=user.role)
     set_auth_cookie(response, token)
+    request.state.auth_user_id = user.id
+    request.state.auth_user_role = user.role
 
     return AuthResponse(
         id=user.id,
@@ -194,15 +267,89 @@ def verify_account(data: UserVerify, response: Response, db: Session = Depends(g
         is_verified=True,
         created_at=user.created_at,
         status="verified",
-        message="🎉 Account verified successfully! You are now authorized to book live parking spots.",
+        message="Email verified successfully! Your ParkKaro driver account is now active.",
         user=UserOut.from_orm(user),
         token=token,
     )
 
 
+@router.post("/resend-code", response_model=AuthResponse)
+def resend_verification_code(payload: ResendCodeRequest, request: Request, db: Session = Depends(get_db)):
+    """Generate and email a fresh 6-digit verification code for an unverified user."""
+    clean_email = validate_email_format(payload.email)
+    client_ip = extract_client_ip(request)
+    resend_rate_key = f"resend:{clean_email}"
+
+    check_login_rate_limit(db, client_ip, resend_rate_key)
+
+    user = db.query(User).filter(User.email == clean_email).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No account found with this email address.",
+        )
+
+    if user.is_verified:
+        return AuthResponse(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            phone_number=user.phone_number,
+            vehicle_number=user.vehicle_number,
+            role=user.role,
+            is_active=user.is_active,
+            is_verified=True,
+            created_at=user.created_at,
+            status="already_verified",
+            message="This email is already verified. Please sign in with your password.",
+            user=UserOut.from_orm(user),
+            token=None,
+            verification_code_hint=None,
+        )
+
+    wait_sec = _resend_wait_seconds(getattr(user, "verification_expires_at", None))
+    if wait_sec > 0 and user.verification_code:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Please wait {wait_sec}s before requesting another code.",
+        )
+
+    user_name = user.full_name
+    user_id = user.id
+    db.rollback()
+
+    otp_code, expires_at = _generate_otp()
+    _send_otp_or_http_error(email=clean_email, full_name=user_name, code=otp_code)
+
+    user = db.query(User).filter(User.id == user_id).first()
+    user.verification_code = otp_code
+    user.verification_expires_at = expires_at
+    db.commit()
+    db.refresh(user)
+
+    record_failed_login(db, client_ip, resend_rate_key)
+
+    return AuthResponse(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone_number=user.phone_number,
+        vehicle_number=user.vehicle_number,
+        role=user.role,
+        is_active=user.is_active,
+        is_verified=False,
+        created_at=user.created_at,
+        status="verification_required",
+        message=f"A new 6-digit verification code has been sent to {clean_email}. Check your inbox.",
+        user=UserOut.from_orm(user),
+        token=None,
+        verification_code_hint=None,
+    )
+
+
 @router.post("/login", response_model=AuthResponse)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
-    """Verify credentials against Supabase, enforce rate limit, and issue HttpOnly JWT cookie."""
+    """Verify credentials against Supabase, enforce rate limit & email verification, and issue HttpOnly JWT cookie."""
     raw_ident = payload.email_or_phone or payload.email or ""
     clean_ident = raw_ident.strip().lower()
     client_ip = extract_client_ip(request)
@@ -212,7 +359,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     user = db.query(User).filter(
         or_(
             User.email == clean_ident,
-            User.phone_number == raw_ident.strip()
+            User.phone_number == raw_ident.strip(),
         )
     ).first()
 
@@ -236,14 +383,34 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
             detail="Invalid credentials",
         )
 
-    # Check verification status (developer role is automatically verified)
-    if user.role == "developer":
+    # Developer accounts seeded via CLI bypass OTP verification
+    if user.role == "developer" and not user.is_verified:
         user.is_verified = True
+        db.commit()
 
     if not user.is_verified:
-        if not user.verification_code:
-            user.verification_code = str(100000 + secrets.randbelow(900000))
+        clear_auth_cookie(response)
+        aware_exp = _utc_aware(getattr(user, "verification_expires_at", None))
+        is_expired = not aware_exp or datetime.now(timezone.utc) > aware_exp
+        cooldown_active = _resend_wait_seconds(aware_exp) > 0
+
+        if not user.verification_code or is_expired or not cooldown_active:
+            target_email = user.email
+            target_name = user.full_name
+            user_id = user.id
+            db.rollback()
+
+            otp_code, expires_at = _generate_otp()
+            _send_otp_or_http_error(email=target_email, full_name=target_name, code=otp_code)
+
+            user = db.query(User).filter(User.id == user_id).first()
+            user.verification_code = otp_code
+            user.verification_expires_at = expires_at
             db.commit()
+            db.refresh(user)
+            msg = f"Your email is not verified yet. We sent a 6-digit verification code to {user.email}."
+        else:
+            msg = f"Your email is not verified yet. Enter the 6-digit code recently sent to {user.email}."
 
         return AuthResponse(
             id=user.id,
@@ -256,9 +423,10 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
             is_verified=False,
             created_at=user.created_at,
             status="unverified",
-            message="Your account is not verified yet. Please enter your verification code to continue.",
+            message=msg,
             user=UserOut.from_orm(user),
-            verification_code_hint=user.verification_code,
+            token=None,
+            verification_code_hint=None,
         )
 
     clear_login_failures(db, client_ip, clean_ident)

@@ -1,0 +1,226 @@
+"""Email delivery service for 6-digit OTP verification codes (Resend, Brevo, or SMTP)."""
+
+from email.message import EmailMessage
+from email.utils import formataddr
+import html
+import json
+import os
+import smtplib
+from typing import Optional
+import urllib.error
+import urllib.request
+
+from config import settings
+
+
+class EmailDeliveryError(Exception):
+    """Raised when verification email delivery is unconfigured or fails."""
+
+    def __init__(self, status_code: int, detail: str):
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+def _env_or_setting(env_name: str, default: str = "") -> str:
+    val = os.getenv(env_name)
+    if val is not None and val.strip():
+        return val.strip()
+    return (default or "").strip()
+
+
+def _resolve_email_config() -> dict:
+    resend_key = _env_or_setting("RESEND_API_KEY", settings.resend_api_key)
+    brevo_key = _env_or_setting("BREVO_API_KEY", settings.brevo_api_key)
+    smtp_host = _env_or_setting("SMTP_HOST", settings.smtp_host) or "smtp.gmail.com"
+    smtp_port_raw = _env_or_setting("SMTP_PORT", str(settings.smtp_port))
+    smtp_port = int(smtp_port_raw) if smtp_port_raw.isdigit() else 587
+    smtp_user = _env_or_setting("SMTP_USER", settings.smtp_user)
+    smtp_password = _env_or_setting("SMTP_PASSWORD", settings.smtp_password)
+    mail_from = (
+        _env_or_setting("MAIL_FROM")
+        or _env_or_setting("BREVO_SENDER_EMAIL")
+        or _env_or_setting("RESEND_FROM_EMAIL")
+        or _env_or_setting("SMTP_FROM_EMAIL")
+        or (settings.mail_from or "").strip()
+        or smtp_user
+    )
+    mail_from_name = _env_or_setting("MAIL_FROM_NAME", settings.mail_from_name) or "ParkKaro"
+    return {
+        "resend_key": resend_key,
+        "brevo_key": brevo_key,
+        "smtp_host": smtp_host,
+        "smtp_port": smtp_port,
+        "smtp_user": smtp_user,
+        "smtp_password": smtp_password,
+        "mail_from": mail_from,
+        "mail_from_name": mail_from_name,
+    }
+
+
+def is_email_configured() -> bool:
+    """Return True when a real outbound email transport has credentials configured."""
+    cfg = _resolve_email_config()
+    has_resend = bool(cfg["resend_key"] and cfg["mail_from"])
+    has_brevo = bool(cfg["brevo_key"] and cfg["mail_from"])
+    has_smtp = bool(cfg["smtp_host"] and cfg["smtp_user"] and cfg["smtp_password"])
+    return has_resend or has_brevo or has_smtp
+
+
+def _build_verification_content(
+    *,
+    full_name: Optional[str],
+    code: str,
+    expires_minutes: int,
+) -> tuple[str, str, str]:
+    display_name = (full_name or "Driver").strip() or "Driver"
+    safe_name = html.escape(display_name)
+    safe_code = html.escape(code)
+    subject = f"{code} is your ParkKaro verification code"
+    text_body = (
+        f"Hi {display_name},\n\n"
+        f"Your ParkKaro verification code is: {code}\n\n"
+        f"This code expires in {expires_minutes} minutes.\n"
+        "If you did not request this code, you can safely ignore this email.\n"
+    )
+    html_body = (
+        "<div style=\"font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;"
+        "background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;\">"
+        "<div style=\"font-size:20px;font-weight:800;color:#1C4178;margin-bottom:8px;\">ParkKaro</div>"
+        f"<p style=\"font-size:14px;color:#374151;\">Hi {safe_name},</p>"
+        "<p style=\"font-size:14px;color:#374151;\">Use the 6-digit code below to verify your email "
+        "and activate your ParkKaro account:</p>"
+        f"<div style=\"margin:20px 0;padding:16px;text-align:center;background:#fff8dc;"
+        f"border:2px solid #FFCA20;border-radius:12px;font-family:monospace;font-size:30px;"
+        f"font-weight:900;letter-spacing:8px;color:#111827;\">{safe_code}</div>"
+        f"<p style=\"font-size:12px;color:#6B7280;\">This code is valid for {expires_minutes} minutes. "
+        "Do not share it with anyone.</p>"
+        "</div>"
+    )
+    return subject, text_body, html_body
+
+
+def _post_json(url: str, *, headers: dict, payload: dict, timeout: float = 12.0) -> None:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status >= 400:
+                raise EmailDeliveryError(
+                    502,
+                    f"Email provider rejected the verification message ({resp.status}).",
+                )
+    except urllib.error.HTTPError as exc:
+        raise EmailDeliveryError(
+            502,
+            f"Email provider rejected the verification message ({exc.code}).",
+        ) from exc
+
+
+def _send_via_resend(cfg: dict, to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    sender = formataddr((cfg["mail_from_name"], cfg["mail_from"]))
+    _post_json(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {cfg['resend_key']}",
+            "Content-Type": "application/json",
+            "User-Agent": "ParkKaro/2.0",
+        },
+        payload={
+            "from": sender,
+            "to": [to_email],
+            "subject": subject,
+            "text": text_body,
+            "html": html_body,
+        },
+    )
+
+
+def _send_via_brevo(cfg: dict, to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    _post_json(
+        "https://api.brevo.com/v3/smtp/email",
+        headers={
+            "api-key": cfg["brevo_key"],
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "ParkKaro/2.0",
+        },
+        payload={
+            "sender": {"name": cfg["mail_from_name"], "email": cfg["mail_from"]},
+            "to": [{"email": to_email}],
+            "subject": subject,
+            "textContent": text_body,
+            "htmlContent": html_body,
+        },
+    )
+
+
+def _send_via_smtp(cfg: dict, to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr((cfg["mail_from_name"], cfg["mail_from"]))
+    msg["To"] = to_email
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+
+    host = cfg["smtp_host"]
+    port = cfg["smtp_port"]
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=12) as server:
+            server.login(cfg["smtp_user"], cfg["smtp_password"])
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=12) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(cfg["smtp_user"], cfg["smtp_password"])
+            server.send_message(msg)
+
+
+def send_verification_email(
+    *,
+    to_email: str,
+    code: str,
+    full_name: Optional[str] = None,
+    expires_minutes: Optional[int] = None,
+) -> str:
+    """
+    Send the 6-digit OTP verification code to the user's email address.
+    Raises EmailDeliveryError if email delivery is unconfigured or fails.
+    """
+    cfg = _resolve_email_config()
+    ttl = expires_minutes or settings.otp_expire_minutes
+    subject, text_body, html_body = _build_verification_content(
+        full_name=full_name,
+        code=code,
+        expires_minutes=ttl,
+    )
+
+    try:
+        if cfg["resend_key"] and cfg["mail_from"]:
+            _send_via_resend(cfg, to_email, subject, text_body, html_body)
+            return "resend"
+        if cfg["brevo_key"] and cfg["mail_from"]:
+            _send_via_brevo(cfg, to_email, subject, text_body, html_body)
+            return "brevo"
+        if cfg["smtp_host"] and cfg["smtp_user"] and cfg["smtp_password"]:
+            _send_via_smtp(cfg, to_email, subject, text_body, html_body)
+            return "smtp"
+    except EmailDeliveryError:
+        raise
+    except Exception as exc:
+        raise EmailDeliveryError(
+            502,
+            f"Unable to deliver verification email right now: {type(exc).__name__}",
+        ) from exc
+
+    raise EmailDeliveryError(
+        503,
+        "Email verification delivery is not configured on the server yet. "
+        "Please set BREVO_API_KEY + MAIL_FROM, RESEND_API_KEY + MAIL_FROM, or SMTP_USER + SMTP_PASSWORD.",
+    )

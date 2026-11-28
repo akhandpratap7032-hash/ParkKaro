@@ -1,4 +1,4 @@
-const CACHE_NAME = 'parkkaro-v2026-3';
+const CACHE_NAME = 'parkkaro-v2026-4';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',

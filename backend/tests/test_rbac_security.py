@@ -3,6 +3,7 @@
 import os
 import sys
 import unittest
+from unittest.mock import patch
 import uuid
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,6 +33,14 @@ class RBACSecurityTestSuite(unittest.TestCase):
 
         cls.created_user_ids = []
         cls.created_booking_ids = []
+        cls.sent_otps = {}
+
+        def _fake_send_otp(*, to_email, code, full_name=None, expires_minutes=None):
+            cls.sent_otps[to_email] = code
+            return "mock"
+
+        cls.email_patcher = patch("routers.auth.send_verification_email", side_effect=_fake_send_otp)
+        cls.email_patcher.start()
 
         # Run lifespan once so Supabase tables & columns exist
         cls.client = TestClient(app, base_url="https://testserver")
@@ -76,6 +85,7 @@ class RBACSecurityTestSuite(unittest.TestCase):
             db.close()
 
         cls.client.__exit__(None, None, None)
+        cls.email_patcher.stop()
 
     def _new_client(self) -> TestClient:
         return TestClient(app, base_url="https://testserver")
@@ -94,17 +104,32 @@ class RBACSecurityTestSuite(unittest.TestCase):
         self.assertEqual(res.status_code, 201, res.text)
         body = res.json()
         self.assertEqual(body["role"], "user")
+        self.assertFalse(body["is_verified"])
+        self.assertIsNone(body.get("token"))
+        self.assertIsNone(body.get("verification_code_hint"))
+        self.assertIn(self.user_a_email, self.sent_otps)
         self.created_user_ids.append(body["id"])
 
-        # Verify HttpOnly, Secure, SameSite cookie attributes
-        set_cookie = res.headers.get("set-cookie", "").lower()
+        # Reject invalid OTP and verify email with the emailed 6-digit OTP
+        bad_verify = c.post("/api/auth/verify", json={"email": self.user_a_email, "verification_code": "000000"})
+        self.assertEqual(bad_verify.status_code, 400)
+
+        ver_res = c.post(
+            "/api/auth/verify",
+            json={"email": self.user_a_email, "verification_code": self.sent_otps[self.user_a_email]},
+        )
+        self.assertEqual(ver_res.status_code, 200, ver_res.text)
+        self.assertTrue(ver_res.json()["is_verified"])
+
+        # Verify HttpOnly, Secure, SameSite cookie attributes only after OTP verification
+        set_cookie = ver_res.headers.get("set-cookie", "").lower()
         self.assertIn(f"{settings.cookie_name}=", set_cookie)
         self.assertIn("httponly", set_cookie)
         self.assertIn("samesite=lax", set_cookie)
         if settings.cookie_secure:
             self.assertIn("secure", set_cookie)
 
-        # Sign up second user normally
+        # Sign up second user and verify via emailed OTP
         res_b = c.post(
             "/api/auth/signup",
             json={
@@ -115,6 +140,11 @@ class RBACSecurityTestSuite(unittest.TestCase):
         )
         self.assertEqual(res_b.status_code, 201, res_b.text)
         self.created_user_ids.append(res_b.json()["id"])
+        ver_b = c.post(
+            "/api/auth/verify",
+            json={"email": self.user_b_email, "verification_code": self.sent_otps[self.user_b_email]},
+        )
+        self.assertEqual(ver_b.status_code, 200, ver_b.text)
 
         # Verify bcrypt hash in Supabase (not plaintext)
         db = SessionLocal()

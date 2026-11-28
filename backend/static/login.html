@@ -127,6 +127,11 @@
         if (!res.ok) {
           throw new Error(data.detail || 'Authentication failed');
         }
+        if (!data.is_verified && data.role !== 'developer') {
+          const nextSuffix = safeLoginNext ? `&next=${encodeURIComponent(safeLoginNext)}` : '';
+          window.location.href = `/auth?tab=verify&email=${encodeURIComponent(email)}${nextSuffix}`;
+          return;
+        }
         redirectByRole(data.role);
       } catch (err) {
         errBox.innerText = err.message || 'Authentication failed';

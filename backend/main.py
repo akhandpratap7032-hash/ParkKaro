@@ -33,7 +33,14 @@ def _ensure_schema_ready() -> None:
     """Verify required tables/columns with a non-locking read before running DDL."""
     required_columns = {
         "active_bookings": {"is_checked_in", "check_in_time", "user_id"},
-        "users": {"phone_number", "vehicle_number", "is_verified", "verification_code", "verified_at"},
+        "users": {
+            "phone_number",
+            "vehicle_number",
+            "is_verified",
+            "verification_code",
+            "verification_expires_at",
+            "verified_at",
+        },
     }
     if engine.dialect.name != "postgresql":
         Base.metadata.create_all(bind=engine, checkfirst=True)
@@ -85,6 +92,7 @@ def _ensure_schema_ready() -> None:
                 "ADD COLUMN IF NOT EXISTS vehicle_number VARCHAR(30), "
                 "ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE, "
                 "ADD COLUMN IF NOT EXISTS verification_code VARCHAR(10), "
+                "ADD COLUMN IF NOT EXISTS verification_expires_at TIMESTAMPTZ, "
                 "ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;"
             ))
 

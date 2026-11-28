@@ -182,6 +182,10 @@ class UserVerify(BaseModel):
     verification_code: str
 
 
+class ResendCodeRequest(BaseModel):
+    email: str
+
+
 class LoginRequest(BaseModel):
     email: Optional[str] = Field(None, min_length=3, max_length=254)
     email_or_phone: Optional[str] = None

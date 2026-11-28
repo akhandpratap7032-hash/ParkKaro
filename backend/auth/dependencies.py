@@ -29,7 +29,7 @@ def _resolve_user_from_cookie(request: Request, db: Session) -> Optional[User]:
         return None
 
     user = db.query(User).filter(User.id == user_id).first()
-    if not user or not user.is_active:
+    if not user or not user.is_active or (not user.is_verified and user.role != "developer"):
         return None
 
     request.state.auth_user_id = user.id
