@@ -85,7 +85,7 @@ def _ensure_schema_ready() -> None:
                 "ALTER TABLE active_bookings "
                 "ADD COLUMN IF NOT EXISTS is_checked_in BOOLEAN DEFAULT FALSE, "
                 "ADD COLUMN IF NOT EXISTS check_in_time TIMESTAMPTZ, "
-                "ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id);"
+                "ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;"
             ))
         if need_alter_users:
             conn.execute(text(

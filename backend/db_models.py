@@ -48,7 +48,7 @@ class ActiveBooking(Base):
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     spot_id = Column(Integer, ForeignKey("parking_spots.id"), nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     user_name = Column(String, nullable=False)
     vehicle_type = Column(String, default="car")
     start_time = Column(DateTime(timezone=True), server_default=func.now())
@@ -74,7 +74,7 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    actor_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     actor_email = Column(String(255), nullable=False)
     action = Column(String(100), nullable=False)
     target_type = Column(String(64), nullable=True)
