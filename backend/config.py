@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     twilio_account_sid: str = os.getenv("TWILIO_ACCOUNT_SID", "")
     twilio_auth_token: str = os.getenv("TWILIO_AUTH_TOKEN", "")
     twilio_from_number: str = os.getenv("TWILIO_FROM_NUMBER", "")
+    twilio_verify_service_sid: str = os.getenv("TWILIO_VERIFY_SERVICE_SID", "")
     fast2sms_api_key: str = os.getenv("FAST2SMS_API_KEY", "")
 
     @property
