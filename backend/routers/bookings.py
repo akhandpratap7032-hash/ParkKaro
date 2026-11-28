@@ -189,6 +189,7 @@ def get_active_bookings(db: Session = Depends(get_db)):
         ORDER BY b.start_time DESC;
     """
     rows = db.execute(text(query_sql)).fetchall()
+    db.rollback()
 
     results = []
     for r in rows:

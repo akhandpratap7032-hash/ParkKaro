@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import time
 
+import anyio
 from fastapi import FastAPI, Depends, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -28,18 +29,56 @@ from routers.dev import router as dev_router
 # In-memory dictionary for ML models loaded once on startup
 models = {}
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup: Ensure RBAC & observability tables and columns exist in Supabase
-    try:
+def _ensure_schema_ready() -> None:
+    """Verify required tables/columns with a non-locking read before running DDL."""
+    required_columns = {
+        "active_bookings": {"is_checked_in", "check_in_time", "user_id"},
+        "users": {"phone_number", "vehicle_number", "is_verified", "verification_code", "verified_at"},
+    }
+    if engine.dialect.name != "postgresql":
         Base.metadata.create_all(bind=engine, checkfirst=True)
-        with engine.begin() as conn:
+        return
+
+    with engine.connect() as conn:
+        existing_tables = {
+            row[0]
+            for row in conn.execute(text(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+            )).fetchall()
+        }
+        col_rows = conn.execute(text(
+            "SELECT table_name, column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name IN ('active_bookings', 'users')"
+        )).fetchall()
+        conn.rollback()
+
+    existing_cols = {"active_bookings": set(), "users": set()}
+    for tbl, col in col_rows:
+        if tbl in existing_cols:
+            existing_cols[tbl].add(col)
+
+    missing_tables = set(Base.metadata.tables.keys()) - existing_tables
+    need_alter_bookings = not required_columns["active_bookings"].issubset(existing_cols["active_bookings"])
+    need_alter_users = not required_columns["users"].issubset(existing_cols["users"])
+    if not missing_tables and not need_alter_bookings and not need_alter_users:
+        return
+
+    if missing_tables:
+        Base.metadata.create_all(bind=engine, checkfirst=True)
+    if not (need_alter_bookings or need_alter_users):
+        return
+
+    with engine.begin() as conn:
+        conn.execute(text("SET LOCAL lock_timeout = '2000ms'"))
+        conn.execute(text("SET LOCAL statement_timeout = '5000ms'"))
+        if need_alter_bookings:
             conn.execute(text(
                 "ALTER TABLE active_bookings "
                 "ADD COLUMN IF NOT EXISTS is_checked_in BOOLEAN DEFAULT FALSE, "
                 "ADD COLUMN IF NOT EXISTS check_in_time TIMESTAMPTZ, "
                 "ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id);"
             ))
+        if need_alter_users:
             conn.execute(text(
                 "ALTER TABLE users "
                 "ADD COLUMN IF NOT EXISTS phone_number VARCHAR(30), "
@@ -48,6 +87,48 @@ async def lifespan(app: FastAPI):
                 "ADD COLUMN IF NOT EXISTS verification_code VARCHAR(10), "
                 "ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;"
             ))
+
+
+def _persist_request_log_sync(
+    *,
+    level: str,
+    method: str,
+    path: str,
+    status_code: int,
+    duration_ms: float,
+    ip_address: str,
+    user_id,
+    user_role,
+    message,
+) -> None:
+    """Persist API request telemetry on a worker thread so the ASGI loop never blocks."""
+    log_db = None
+    try:
+        log_db = SessionLocal()
+        persist_server_log(
+            log_db,
+            level=level,
+            method=method,
+            path=path,
+            status_code=status_code,
+            duration_ms=duration_ms,
+            ip_address=ip_address,
+            user_id=user_id,
+            user_role=user_role,
+            message=message,
+        )
+    except Exception:
+        pass
+    finally:
+        if log_db is not None:
+            log_db.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: Ensure RBAC & observability tables and columns exist without taking unnecessary DDL locks
+    try:
+        _ensure_schema_ready()
     except Exception as e:
         print(f"Schema check warning: {e}")
 
@@ -118,11 +199,8 @@ async def supabase_request_logger(request: Request, call_next):
         ):
             duration_ms = (time.perf_counter() - start) * 1000.0
             level = "ERROR" if status_code >= 500 else ("WARN" if status_code >= 400 else "INFO")
-            log_db = None
-            try:
-                log_db = SessionLocal()
-                persist_server_log(
-                    log_db,
+            await anyio.to_thread.run_sync(
+                lambda: _persist_request_log_sync(
                     level=level,
                     method=request.method,
                     path=path,
@@ -133,11 +211,7 @@ async def supabase_request_logger(request: Request, call_next):
                     user_role=getattr(request.state, "auth_user_role", None),
                     message=err_message or getattr(request.state, "log_message", None),
                 )
-            except Exception:
-                pass
-            finally:
-                if log_db is not None:
-                    log_db.close()
+            )
 
 
 # Include Routers under /api, /api/v1, and direct root compatibility prefix
@@ -173,6 +247,7 @@ def health_check(db: Session = Depends(get_db)):
     try:
         spots_count = db.query(ParkingSpot).count()
         bookings_count = db.query(ActiveBooking).filter(ActiveBooking.status == "active").count()
+        db.rollback()
         return HealthResponse(
             status="ok",
             database="connected",
