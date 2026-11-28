@@ -1,4 +1,4 @@
-"""Email delivery service for 6-digit OTP verification codes (Resend, Brevo, or SMTP)."""
+"""Email delivery service for 6-digit OTP codes (Webhook/Apps Script, Resend, Brevo, or SMTP)."""
 
 from email.message import EmailMessage
 from email.utils import formataddr
@@ -11,6 +11,11 @@ import urllib.error
 import urllib.request
 
 from config import settings
+
+UNCONFIGURED_EMAIL_DETAIL = (
+    "Email verification delivery is not configured on the server yet. "
+    "Please set EMAIL_WEBHOOK_URL, BREVO_API_KEY + MAIL_FROM, RESEND_API_KEY + MAIL_FROM, or SMTP_USER + SMTP_PASSWORD."
+)
 
 
 class EmailDeliveryError(Exception):
@@ -32,6 +37,8 @@ def _env_or_setting(env_name: str, default: str = "") -> str:
 def _resolve_email_config() -> dict:
     resend_key = _env_or_setting("RESEND_API_KEY", settings.resend_api_key)
     brevo_key = _env_or_setting("BREVO_API_KEY", settings.brevo_api_key)
+    webhook_url = _env_or_setting("EMAIL_WEBHOOK_URL", settings.email_webhook_url)
+    webhook_secret = _env_or_setting("EMAIL_WEBHOOK_SECRET", settings.email_webhook_secret)
     smtp_host = _env_or_setting("SMTP_HOST", settings.smtp_host) or "smtp.gmail.com"
     smtp_port_raw = _env_or_setting("SMTP_PORT", str(settings.smtp_port))
     smtp_port = int(smtp_port_raw) if smtp_port_raw.isdigit() else 587
@@ -49,6 +56,8 @@ def _resolve_email_config() -> dict:
     return {
         "resend_key": resend_key,
         "brevo_key": brevo_key,
+        "webhook_url": webhook_url,
+        "webhook_secret": webhook_secret,
         "smtp_host": smtp_host,
         "smtp_port": smtp_port,
         "smtp_user": smtp_user,
@@ -61,10 +70,11 @@ def _resolve_email_config() -> dict:
 def is_email_configured() -> bool:
     """Return True when a real outbound email transport has credentials configured."""
     cfg = _resolve_email_config()
+    has_webhook = bool(cfg["webhook_url"] and cfg["webhook_url"].startswith(("https://", "http://")))
     has_resend = bool(cfg["resend_key"] and cfg["mail_from"])
     has_brevo = bool(cfg["brevo_key"] and cfg["mail_from"])
     has_smtp = bool(cfg["smtp_host"] and cfg["smtp_user"] and cfg["smtp_password"])
-    return has_resend or has_brevo or has_smtp
+    return has_webhook or has_resend or has_brevo or has_smtp
 
 
 def _build_otp_content(
@@ -184,9 +194,51 @@ def _send_via_smtp(cfg: dict, to_email: str, subject: str, text_body: str, html_
             server.send_message(msg)
 
 
+def _send_via_webhook(cfg: dict, to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    payload = {
+        "to": to_email,
+        "subject": subject,
+        "text": text_body,
+        "html": html_body,
+        "from_name": cfg["mail_from_name"],
+    }
+    if cfg["webhook_secret"]:
+        payload["secret"] = cfg["webhook_secret"]
+
+    req = urllib.request.Request(
+        cfg["webhook_url"],
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": "ParkKaro/2.0"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15.0) as resp:
+            final_url = resp.geturl() or ""
+            raw_body = resp.read().decode("utf-8", errors="replace").strip()
+            if "accounts.google.com" in final_url:
+                raise EmailDeliveryError(
+                    502,
+                    "Google Apps Script webhook redirected to Google login. Redeploy the Web App with Who has access: Anyone.",
+                )
+            if resp.status >= 400:
+                raise EmailDeliveryError(502, f"Email webhook rejected request ({resp.status}).")
+            if raw_body.startswith("{"):
+                parsed = json.loads(raw_body)
+                if parsed.get("ok") is False or parsed.get("status") == "error":
+                    raise EmailDeliveryError(
+                        502,
+                        str(parsed.get("error") or parsed.get("message") or "Email webhook returned an error."),
+                    )
+    except urllib.error.HTTPError as exc:
+        raise EmailDeliveryError(502, f"Email webhook failed ({exc.code}).") from exc
+
+
 def _dispatch_email(*, to_email: str, subject: str, text_body: str, html_body: str) -> str:
     cfg = _resolve_email_config()
     try:
+        if cfg["webhook_url"] and cfg["webhook_url"].startswith(("https://", "http://")):
+            _send_via_webhook(cfg, to_email, subject, text_body, html_body)
+            return "webhook"
         if cfg["resend_key"] and cfg["mail_from"]:
             _send_via_resend(cfg, to_email, subject, text_body, html_body)
             return "resend"
@@ -204,11 +256,7 @@ def _dispatch_email(*, to_email: str, subject: str, text_body: str, html_body: s
             f"Unable to deliver email right now: {type(exc).__name__}",
         ) from exc
 
-    raise EmailDeliveryError(
-        503,
-        "Email verification delivery is not configured on the server yet. "
-        "Please set BREVO_API_KEY + MAIL_FROM, RESEND_API_KEY + MAIL_FROM, or SMTP_USER + SMTP_PASSWORD.",
-    )
+    raise EmailDeliveryError(503, UNCONFIGURED_EMAIL_DETAIL)
 
 
 def send_verification_email(

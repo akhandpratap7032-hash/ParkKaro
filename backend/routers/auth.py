@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from auth.dependencies import auth
 from auth.email_service import (
+    UNCONFIGURED_EMAIL_DETAIL,
     EmailDeliveryError,
     is_email_configured,
     send_password_reset_email,
@@ -477,7 +478,7 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
     if not is_email_configured():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Email verification delivery is not configured on the server yet. Please set BREVO_API_KEY + MAIL_FROM, RESEND_API_KEY + MAIL_FROM, or SMTP_USER + SMTP_PASSWORD.",
+            detail=UNCONFIGURED_EMAIL_DETAIL,
         )
 
     user = db.query(User).filter(User.email == clean_email).first()

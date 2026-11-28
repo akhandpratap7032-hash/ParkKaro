@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     login_rate_limit_window_sec: int = int(os.getenv("LOGIN_RATE_LIMIT_WINDOW_SEC", 60))
     resend_api_key: str = os.getenv("RESEND_API_KEY", "")
     brevo_api_key: str = os.getenv("BREVO_API_KEY", "")
+    email_webhook_url: str = os.getenv("EMAIL_WEBHOOK_URL", "")
+    email_webhook_secret: str = os.getenv("EMAIL_WEBHOOK_SECRET", "")
     smtp_host: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
     smtp_port: int = int(os.getenv("SMTP_PORT", 587))
     smtp_user: str = os.getenv("SMTP_USER", "")
