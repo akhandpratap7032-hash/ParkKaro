@@ -251,15 +251,6 @@
       margin-top: -1px;
     }
 
-    /* Scanner Laser Beam */
-    @keyframes scan-laser {
-      0% { top: 0%; opacity: 0.8; }
-      50% { top: 96%; opacity: 1; }
-      100% { top: 0%; opacity: 0.8; }
-    }
-    .scanner-laser {
-      animation: scan-laser 2s infinite ease-in-out;
-    }
 
     /* Slide up bottom card */
     @keyframes slide-up {
@@ -419,7 +410,7 @@
     <div class="max-w-7xl mx-auto glass-panel rounded-3xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       
       <!-- Signature Yellow Pill Logo ("park karo") matching Home Page -->
-      <div class="flex items-center space-x-3 cursor-pointer" onclick="switchView('map')">
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="resetMapView()">
         <div class="inline-flex items-center gap-2 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] px-3.5 py-1.5 rounded-full shadow-md shadow-[#FFCA20]/30 transition-all group">
           <svg class="w-5 h-5 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <line x1="4" y1="4" x2="4" y2="28" stroke="#111827" stroke-width="2.4" stroke-linecap="round"/>
@@ -443,20 +434,16 @@
         </div>
       </div>
 
-      <!-- Navigation Tabs: Home, Live Map, Sign Scanner -->
+      <!-- Navigation Tabs: Home, Live Map -->
       <nav class="flex items-center glass-pill p-1 rounded-2xl">
         <a href="/home" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-[#4B5563] hover:text-[#111827]">
           <i data-lucide="home" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Home</span>
         </a>
-        <button id="navMapBtn" onclick="switchView('map')" class="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-black transition-all bg-[#FFCA20] text-[#111827] shadow-sm">
+        <a href="/" id="navMapBtn" class="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-black transition-all bg-[#FFCA20] text-[#111827] shadow-sm">
           <i data-lucide="map" class="w-3.5 h-3.5"></i>
           <span>Live Map</span>
-        </button>
-        <button id="navScannerBtn" onclick="switchView('scanner')" class="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold transition-all text-[#4B5563] hover:text-[#111827]">
-          <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-          <span>Sign Scanner</span>
-        </button>
+        </a>
       </nav>
 
       <!-- Account Actions -->
@@ -805,162 +792,6 @@
     </div>
   </footer>
 
-  <!-- ================= VIEW 2: SIGN SCANNER CAMERA PAGE ================= -->
-  <div id="scannerViewContainer" class="hidden flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-4 flex flex-col gap-5">
-    
-    <!-- Scanner Header -->
-    <div class="glass-panel p-4 rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-t-4 border-t-[#FFCA20]">
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-[#1C4178] animate-pulse"></span>
-          <span class="text-xs font-black text-[#1C4178] uppercase tracking-widest">AI Vision Inspector</span>
-        </div>
-        <h2 class="text-lg font-black text-[#111827] mt-0.5">Parking Sign Scanner</h2>
-        <p class="text-xs text-[#5A6270]">Instantly decode street restriction signs, tow-away hours, and municipal rules.</p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button onclick="switchView('map')" class="px-3.5 py-2 rounded-xl bg-[#F4F5F7] hover:bg-slate-200 border border-slate-200 text-xs font-bold text-[#111827] transition-colors flex items-center gap-1.5">
-          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Map
-        </button>
-      </div>
-    </div>
-
-    <!-- Camera Viewport Card -->
-    <div class="relative w-full aspect-[4/3] sm:aspect-[16/9] bg-[#0F172A] rounded-3xl overflow-hidden border-2 border-[#1C4178]/40 shadow-2xl flex flex-col items-center justify-center">
-      
-      <!-- Live Video Element -->
-      <video id="scannerVideo" playsinline autoplay muted class="absolute inset-0 w-full h-full object-cover hidden"></video>
-
-      <!-- Canvas for image capture -->
-      <canvas id="scannerCanvas" class="hidden"></canvas>
-
-      <!-- Snapshot Preview Image -->
-      <img id="scannerPreviewImg" class="absolute inset-0 w-full h-full object-cover hidden" alt="Captured sign" />
-
-      <!-- HUD Viewfinder Reticle -->
-      <div id="scannerReticle" class="relative z-10 w-64 h-64 sm:w-80 sm:h-80 border-2 border-[#FFCA20]/70 rounded-3xl flex flex-col items-center justify-between p-3 pointer-events-none">
-        <div class="w-full flex justify-between">
-          <div class="w-4 h-4 border-t-2 border-l-2 border-[#FFCA20]"></div>
-          <div class="w-4 h-4 border-t-2 border-r-2 border-[#FFCA20]"></div>
-        </div>
-        
-        <!-- Laser Scanning Line -->
-        <div id="scannerLaser" class="hidden absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#FFCA20] to-transparent shadow-[0_0_15px_#FFCA20] scanner-laser"></div>
-
-        <div class="text-center bg-black/70 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-mono text-[#FFCA20] font-bold">
-          ALIGN STREET SIGN INSIDE FRAME
-        </div>
-
-        <div class="w-full flex justify-between">
-          <div class="w-4 h-4 border-b-2 border-l-2 border-[#FFCA20]"></div>
-          <div class="w-4 h-4 border-b-2 border-r-2 border-[#FFCA20]"></div>
-        </div>
-      </div>
-
-      <!-- Camera Placeholder State -->
-      <div id="cameraPlaceholder" class="relative z-10 flex flex-col items-center justify-center p-6 text-center">
-        <div class="w-16 h-16 rounded-3xl bg-[#FFCA20] text-[#111827] flex items-center justify-center mb-3 shadow-lg shadow-[#FFCA20]/30">
-          <i data-lucide="camera" class="w-8 h-8"></i>
-        </div>
-        <h3 class="text-base font-black text-white">Camera Viewfinder Ready</h3>
-        <p class="text-xs text-slate-300 max-w-sm mt-1">Start your camera or upload a photo of any street sign to check if you can legally park right now.</p>
-        
-        <div class="flex items-center gap-3 mt-4">
-          <button onclick="startCamera()" class="px-5 py-2.5 rounded-2xl bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] text-xs font-black shadow-lg transition-all flex items-center gap-2">
-            <i data-lucide="video" class="w-4 h-4"></i> Start Camera
-          </button>
-          
-          <label class="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-2">
-            <i data-lucide="upload" class="w-4 h-4 text-[#FFCA20]"></i> Upload Photo
-            <input type="file" accept="image/*" class="hidden" onchange="handleSignUpload(event)" />
-          </label>
-        </div>
-      </div>
-
-      <!-- Active Camera Controls Overlay -->
-      <div id="cameraControls" class="hidden absolute bottom-4 left-4 right-4 z-20 flex items-center justify-center gap-3">
-        <button onclick="captureSignPhoto()" class="px-5 py-2.5 rounded-2xl bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] text-xs font-black shadow-xl transition-all flex items-center gap-2 active:scale-95">
-          <i data-lucide="camera" class="w-4 h-4"></i> Snap & Analyze
-        </button>
-        <button onclick="stopCamera()" class="px-4 py-2.5 rounded-2xl bg-white/90 text-[#111827] text-xs font-bold transition-colors">
-          Stop Camera
-        </button>
-      </div>
-    </div>
-
-    <!-- PRE-LOADED TEST SIGNS STRIP -->
-    <div class="glass-panel rounded-3xl p-4">
-      <p class="text-[11px] font-black text-[#1C4178] uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i> Or Test with Sample Indian Street Signs:
-      </p>
-      
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <button onclick="testPresetSign('tow_away')" class="p-3 rounded-2xl glass-card border-l-4 border-l-rose-500 text-left transition-all group">
-          <span class="text-[10px] font-black text-rose-600 uppercase">Preset 1</span>
-          <p class="text-xs font-bold text-[#111827] mt-0.5">⛔ No Parking 8AM-8PM</p>
-          <span class="text-[10px] text-[#5A6270]">Tow-Away Zone</span>
-        </button>
-
-        <button onclick="testPresetSign('pay_park')" class="p-3 rounded-2xl glass-card border-l-4 border-l-[#1C4178] text-left transition-all group">
-          <span class="text-[10px] font-black text-[#1C4178] uppercase">Preset 2</span>
-          <p class="text-xs font-bold text-[#111827] mt-0.5">🔵 Pay & Park (₹20/hr)</p>
-          <span class="text-[10px] text-[#5A6270]">Metered Parking</span>
-        </button>
-
-        <button onclick="testPresetSign('free_public')" class="p-3 rounded-2xl glass-card border-l-4 border-l-emerald-500 text-left transition-all group">
-          <span class="text-[10px] font-black text-emerald-600 uppercase">Preset 3</span>
-          <p class="text-xs font-bold text-[#111827] mt-0.5">🟢 Free Public Parking</p>
-          <span class="text-[10px] text-[#5A6270]">Legal Parking</span>
-        </button>
-
-        <button onclick="testPresetSign('odd_even')" class="p-3 rounded-2xl glass-card border-l-4 border-l-[#FFCA20] text-left transition-all group">
-          <span class="text-[10px] font-black text-amber-600 uppercase">Preset 4</span>
-          <p class="text-xs font-bold text-[#111827] mt-0.5">🟡 Odd-Even Day Parking</p>
-          <span class="text-[10px] text-[#5A6270]">Calendar check</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- SCANNER ANALYSIS RESULT CARD -->
-    <div id="scannerResultCard" class="hidden glass-panel rounded-3xl p-5 shadow-2xl animate-fade-in">
-      <div class="flex items-start justify-between gap-3 mb-3">
-        <div class="flex items-center gap-3">
-          <div id="resultIconBox" class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0">
-            <i id="resultIcon" data-lucide="check-circle" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <span id="resultCategoryBadge" class="text-[10px] font-black uppercase tracking-widest text-emerald-600">LEGAL TO PARK</span>
-            <h3 id="resultTitle" class="text-base font-black text-[#111827] mt-0.5">Parking Permitted Right Now</h3>
-          </div>
-        </div>
-
-        <button onclick="closeScannerResult()" class="text-[#5A6270] hover:text-[#111827] p-1">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div class="glass-pill rounded-2xl p-3 mb-3 text-xs">
-        <span class="text-[10px] font-bold text-[#5A6270] uppercase tracking-wider block mb-1">OCR Detected Street Sign:</span>
-        <p id="resultDetectedText" class="font-mono text-[#111827] font-semibold italic">"NO PARKING FROM 8:00 AM TO 8:00 PM - TOW AWAY ZONE"</p>
-      </div>
-
-      <div id="resultExplanationBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium mb-3">
-        No active restriction found for the current time. You may safely park here.
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button onclick="switchView('map')" class="flex-1 py-3 rounded-2xl bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] text-xs font-black shadow-md transition-all">
-          View Nearby Available Spots on Map
-        </button>
-        <button onclick="resetScanner()" class="px-4 py-3 rounded-2xl bg-[#1C4178] hover:bg-[#153360] text-white text-xs font-bold transition-colors">
-          Scan Another
-        </button>
-      </div>
-    </div>
-
-  </div>
-
   <!-- ================= BOOKING MODAL (WHITE & YELLOW HOME THEME) ================= -->
   <div id="bookingModal" class="hidden fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 text-[#111827]">
@@ -1283,7 +1114,6 @@
     let markerEntries = [];
     let markersLayerGroup = null;
     let streetLinesLayerGroup = null;
-    let cameraStream = null;
     let deliveryModeActive = false;
 
     // Simulated user coordinates (central Indore by default)
@@ -2125,200 +1955,6 @@
       renderUI();
     }
 
-    // View Switching: Map vs Scanner
-    function switchView(viewName) {
-      const mapContainer = document.getElementById('mapViewContainer');
-      const scannerContainer = document.getElementById('scannerViewContainer');
-      const mapBtn = document.getElementById('navMapBtn');
-      const scannerBtn = document.getElementById('navScannerBtn');
-
-      if (viewName === 'scanner') {
-        mapContainer.classList.add('hidden');
-        scannerContainer.classList.remove('hidden');
-        mapBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-[#4B5563] hover:text-[#111827]";
-        scannerBtn.className = "flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-black transition-all bg-[#FFCA20] text-[#111827] shadow-sm";
-      } else {
-        scannerContainer.classList.add('hidden');
-        mapContainer.classList.remove('hidden');
-        scannerBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-[#4B5563] hover:text-[#111827]";
-        mapBtn.className = "flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-black transition-all bg-[#FFCA20] text-[#111827] shadow-sm";
-        stopCamera();
-        setTimeout(() => {
-          if (leafletMap) leafletMap.invalidateSize();
-        }, 100);
-      }
-      lucide.createIcons();
-    }
-
-    // ================= SIGN SCANNER LOGIC =================
-    async function startCamera() {
-      const video = document.getElementById('scannerVideo');
-      const placeholder = document.getElementById('cameraPlaceholder');
-      const controls = document.getElementById('cameraControls');
-      const preview = document.getElementById('scannerPreviewImg');
-
-      preview.classList.add('hidden');
-
-      try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false
-        });
-        video.srcObject = cameraStream;
-        video.classList.remove('hidden');
-        placeholder.classList.add('hidden');
-        controls.classList.remove('hidden');
-      } catch (err) {
-        console.warn("Camera access failed or unavailable:", err);
-        showToast("Camera access unavailable. You can upload an image or click sample signs below!", "info");
-      }
-      lucide.createIcons();
-    }
-
-    function stopCamera() {
-      if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop());
-        cameraStream = null;
-      }
-      const video = document.getElementById('scannerVideo');
-      const placeholder = document.getElementById('cameraPlaceholder');
-      const controls = document.getElementById('cameraControls');
-
-      video.classList.add('hidden');
-      placeholder.classList.remove('hidden');
-      controls.classList.add('hidden');
-    }
-
-    function captureSignPhoto() {
-      const video = document.getElementById('scannerVideo');
-      const canvas = document.getElementById('scannerCanvas');
-      const preview = document.getElementById('scannerPreviewImg');
-
-      if (!cameraStream) return;
-
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-      preview.src = canvas.toDataURL('image/jpeg');
-      preview.classList.remove('hidden');
-      stopCamera();
-
-      runSignAIAnalysis("captured");
-    }
-
-    function handleSignUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        const preview = document.getElementById('scannerPreviewImg');
-        const placeholder = document.getElementById('cameraPlaceholder');
-        preview.src = evt.target.result;
-        preview.classList.remove('hidden');
-        placeholder.classList.add('hidden');
-        runSignAIAnalysis("uploaded");
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function testPresetSign(presetType) {
-      const preview = document.getElementById('scannerPreviewImg');
-      const placeholder = document.getElementById('cameraPlaceholder');
-      placeholder.classList.add('hidden');
-      preview.classList.remove('hidden');
-
-      if (presetType === 'tow_away') {
-        preview.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400'><rect width='100%' height='100%' fill='%230b0f19'/><circle cx='300' cy='200' r='140' fill='%23ef4444' stroke='%23ffffff' stroke-width='10'/><line x1='200' y1='100' x2='400' y2='300' stroke='%23ffffff' stroke-width='18'/><text x='300' y='225' font-size='120' font-family='sans-serif' font-weight='900' fill='white' text-anchor='middle'>P</text><text x='300' y='370' font-size='24' font-family='sans-serif' font-weight='800' fill='%23fca5a5' text-anchor='middle'>TOW AWAY ZONE 8AM-8PM</text></svg>";
-      } else if (presetType === 'pay_park') {
-        preview.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400'><rect width='100%' height='100%' fill='%230b0f19'/><rect x='160' y='60' width='280' height='280' rx='30' fill='%233b82f6' stroke='white' stroke-width='8'/><text x='300' y='230' font-size='150' font-family='sans-serif' font-weight='900' fill='white' text-anchor='middle'>P</text><text x='300' y='310' font-size='22' font-family='sans-serif' font-weight='800' fill='%23bfdbfe' text-anchor='middle'>PAY &amp; PARK ₹20/HR</text></svg>";
-      } else if (presetType === 'free_public') {
-        preview.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400'><rect width='100%' height='100%' fill='%230b0f19'/><rect x='160' y='60' width='280' height='280' rx='30' fill='%2310b981' stroke='white' stroke-width='8'/><text x='300' y='230' font-size='150' font-family='sans-serif' font-weight='900' fill='white' text-anchor='middle'>P</text><text x='300' y='310' font-size='20' font-family='sans-serif' font-weight='800' fill='%23a7f3d0' text-anchor='middle'>FREE (MAX 2 HOURS)</text></svg>";
-      } else {
-        preview.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400'><rect width='100%' height='100%' fill='%230b0f19'/><circle cx='300' cy='200' r='140' fill='%23f59e0b' stroke='%23ffffff' stroke-width='10'/><text x='300' y='225' font-size='110' font-family='sans-serif' font-weight='900' fill='white' text-anchor='middle'>ODD</text><text x='300' y='370' font-size='22' font-family='sans-serif' font-weight='800' fill='%23fde68a' text-anchor='middle'>ODD DATES ONLY</text></svg>";
-      }
-
-      runSignAIAnalysis(presetType);
-    }
-
-    function runSignAIAnalysis(type) {
-      const laser = document.getElementById('scannerLaser');
-      laser.classList.remove('hidden');
-
-      showToast("🔍 Running OCR & Motor Vehicles Act Rule Matcher...", "info");
-
-      setTimeout(() => {
-        laser.classList.add('hidden');
-        displaySignResult(type);
-      }, 1200);
-    }
-
-    function displaySignResult(type) {
-      const resultCard = document.getElementById('scannerResultCard');
-      const iconBox = document.getElementById('resultIconBox');
-      const icon = document.getElementById('resultIcon');
-      const catBadge = document.getElementById('resultCategoryBadge');
-      const title = document.getElementById('resultTitle');
-      const detectedText = document.getElementById('resultDetectedText');
-      const explBox = document.getElementById('resultExplanationBox');
-
-      resultCard.classList.remove('hidden');
-
-      if (type === 'tow_away' || type === 'captured') {
-        iconBox.className = "w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0";
-        icon.setAttribute('data-lucide', 'alert-triangle');
-        catBadge.className = "text-[10px] font-black uppercase tracking-widest text-rose-600";
-        catBadge.innerText = "STRICT TOW-AWAY ZONE";
-        title.innerText = "DO NOT PARK HERE — TOWING RISK";
-        detectedText.innerText = '"NO PARKING 8:00 AM TO 8:00 PM - TOW AWAY ZONE (INDORE TRAFFIC POLICE)"';
-        explBox.className = "p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium mb-3";
-        explBox.innerHTML = `<strong>Violation Warning:</strong> Section 127/177 of Indian Motor Vehicles Act. Vehicles parked here will be towed immediately by the traffic crane. Towing penalty: ₹500 + ₹100/day holding fee.`;
-      } else if (type === 'pay_park') {
-        iconBox.className = "w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-[#1C4178] flex items-center justify-center shrink-0";
-        icon.setAttribute('data-lucide', 'indian-rupee');
-        catBadge.className = "text-[10px] font-black uppercase tracking-widest text-[#1C4178]";
-        catBadge.innerText = "MUNICIPAL PAY & PARK";
-        title.innerText = "Paid Parking Allowed";
-        detectedText.innerText = '"MUNICIPAL CORPORATION PAY & PARK - CARS ₹20/HR, BIKES ₹10/HR"';
-        explBox.className = "p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-[#1C4178] font-medium mb-3";
-        explBox.innerHTML = `<strong>Legal Rule:</strong> Parking is permitted upon paying standard municipal fees. You can pre-book this lot directly on Park Karo to guarantee a slot!`;
-      } else if (type === 'odd_even') {
-        const isOddDay = new Date().getDate() % 2 !== 0;
-        iconBox.className = `w-12 h-12 rounded-2xl ${isOddDay ? 'bg-emerald-50 border-emerald-200 text-emerald-600' : 'bg-rose-50 border-rose-200 text-rose-600'} border flex items-center justify-center shrink-0`;
-        icon.setAttribute('data-lucide', isOddDay ? 'check-circle' : 'x-circle');
-        catBadge.className = `text-[10px] font-black uppercase tracking-widest ${isOddDay ? 'text-emerald-600' : 'text-rose-600'}`;
-        catBadge.innerText = isOddDay ? "LEGAL TODAY" : "ILLEGAL TODAY (EVEN DATE)";
-        title.innerText = isOddDay ? "Odd Date Parking Permitted Today" : "Restricted on Even Dates";
-        detectedText.innerText = '"ODD-EVEN DAY REGULATION: PARK ONLY ON DATES MATCHING YOUR SIDE"';
-        explBox.className = `p-3.5 rounded-2xl ${isOddDay ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'} text-xs font-medium mb-3`;
-        explBox.innerHTML = `<strong>Today's Date:</strong> Day ${new Date().getDate()} is ${isOddDay ? 'an ODD date' : 'an EVEN date'}. ${isOddDay ? 'You are legally parked on this side.' : 'Please move to the opposite side of the road to avoid fines.'}`;
-      } else {
-        iconBox.className = "w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0";
-        icon.setAttribute('data-lucide', 'check-circle');
-        catBadge.className = "text-[10px] font-black uppercase tracking-widest text-emerald-600";
-        catBadge.innerText = "FREE PUBLIC PARKING";
-        title.innerText = "Free Parking Allowed Here";
-        detectedText.innerText = '"PUBLIC PARKING ZONE - MAXIMUM STAY 2 HOURS"';
-        explBox.className = "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium mb-3";
-        explBox.innerHTML = `<strong>Legal Rule:</strong> Free public parking permitted for cars and two-wheelers. Maintain clear access for through traffic.`;
-      }
-
-      lucide.createIcons();
-    }
-
-    function closeScannerResult() {
-      document.getElementById('scannerResultCard').classList.add('hidden');
-    }
-
-    function resetScanner() {
-      closeScannerResult();
-      document.getElementById('scannerPreviewImg').classList.add('hidden');
-      document.getElementById('cameraPlaceholder').classList.remove('hidden');
-      stopCamera();
-    }
-
     // Filter Handlers
     function setCityFilter(city) {
       currentCityFilter = city;
@@ -2705,11 +2341,6 @@
       const params = new URLSearchParams(window.location.search);
       const cityParam = (params.get('city') || '').trim();
       const qParam = (params.get('q') || '').trim();
-      const viewParam = (params.get('view') || '').trim().toLowerCase();
-
-      if (viewParam === 'scanner') {
-        switchView('scanner');
-      }
 
       if (cityParam) {
         const knownCities = { indore: 'Indore', chandigarh: 'Chandigarh', goa: 'Goa', all: 'All' };

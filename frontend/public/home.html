@@ -290,117 +290,6 @@
       box-shadow: 0 12px 28px rgba(255, 202, 32, 0.45);
     }
 
-    /* Hero Action Switcher & Inline Scanner */
-    .hero-mode-tabs {
-      display: inline-flex;
-      background: #eef1f6;
-      border: 1px solid #dfe3ea;
-      border-radius: 12px;
-      padding: 4px;
-      gap: 4px;
-      margin-bottom: 18px;
-      width: fit-content;
-    }
-    .hero-mode-tab {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 9px 18px;
-      border-radius: 9px;
-      border: none;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      color: #4b5563;
-      background: transparent;
-      transition: all 0.2s ease;
-    }
-    .hero-mode-tab.active-find {
-      background: var(--yellow);
-      color: #111827;
-      box-shadow: 0 2px 8px rgba(255, 202, 32, 0.35);
-    }
-    .hero-mode-tab.active-scan {
-      background: var(--navy);
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(28, 65, 120, 0.25);
-    }
-
-    .btn-navy-scanner {
-      width: 100%;
-      height: 50px;
-      background: #ffffff;
-      color: var(--navy);
-      font-family: inherit;
-      font-size: 15px;
-      font-weight: 800;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      text-decoration: none;
-      transition: all 0.2s ease;
-    }
-    .btn-navy-scanner:hover {
-      background: #eef3fb;
-      border-color: var(--navy);
-      transform: translateY(-1px);
-    }
-
-    .hero-scanner-card {
-      background: #ffffff;
-      border: 1.5px solid #dcdfe6;
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .scanner-lens-box {
-      background: #0f172a;
-      border: 2px dashed rgba(255, 202, 32, 0.6);
-      border-radius: 12px;
-      padding: 18px 16px;
-      text-align: center;
-      color: #ffffff;
-      position: relative;
-      overflow: hidden;
-    }
-    .scanner-presets {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-    .scanner-preset-btn {
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 800;
-      color: #1e2025;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .scanner-preset-btn:hover {
-      border-color: var(--yellow);
-      background: var(--yellow-soft);
-    }
-    .scanner-verdict {
-      display: none;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 700;
-      line-height: 1.45;
-    }
-
     /* Hero Right D-Shape Illustration */
     .hero-visual-box {
       position: relative;
@@ -871,7 +760,6 @@
       <!-- Clean Nav Links (No Blog, Careers, Press, Download) -->
       <ul class="nav-links">
         <li><a href="/home" class="active">Home</a></li>
-        <li><a href="#home" onclick="setHeroMode('scanner')">Sign Scanner</a></li>
         <li><a href="/auth">Sign In / Sign Up</a></li>
         <li><a href="#about">About Us</a></li>
         <li><a href="#safety">Safety</a></li>
@@ -885,7 +773,7 @@
     <div class="container">
       <div class="hero-grid">
 
-        <!-- Left Headline, Search & Inline Sign Scanner -->
+        <!-- Left Headline & Parking Search -->
         <div>
           <h1 class="hero-title">
             ParkKaro<br/>
@@ -895,19 +783,7 @@
             Quick, Legal parking spots near your destination
           </p>
 
-          <!-- Mode Switcher at Starting of Home Page -->
-          <div class="hero-mode-tabs">
-            <button type="button" id="tabFindBtn" class="hero-mode-tab active-find" onclick="setHeroMode('find')">
-              <i data-lucide="map-pin" style="width:15px;height:15px;"></i>
-              <span>Find Parking</span>
-            </button>
-            <button type="button" id="tabScannerBtn" class="hero-mode-tab" onclick="setHeroMode('scanner')">
-              <i data-lucide="camera" style="width:15px;height:15px;"></i>
-              <span>Sign Scanner</span>
-            </button>
-          </div>
-
-          <!-- Panel 1: Find Parking Search -->
+          <!-- Find Parking Search -->
           <div id="heroFindPanel" class="booking-box">
             <div class="input-wrap">
               <span class="input-icon">
@@ -933,58 +809,6 @@
             <button type="button" id="findParkingBtn" class="btn-yellow-cta" onclick="launchParkingSearch()">
               <span>Find Parking</span>
             </button>
-
-            <button type="button" class="btn-navy-scanner" onclick="setHeroMode('scanner')">
-              <i data-lucide="camera" style="width:18px;height:18px;color:#1C4178;"></i>
-              <span>Scan Street Sign Before You Park</span>
-            </button>
-          </div>
-
-          <!-- Panel 2: Built-In Hero Sign Scanner -->
-          <div id="heroScannerPanel" class="booking-box" style="display:none;">
-            <div class="hero-scanner-card">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <span style="font-size:12px;font-weight:900;color:#1C4178;letter-spacing:0.06em;text-transform:uppercase;">AI Street Sign Scanner</span>
-                <a href="/?view=scanner" style="font-size:12px;font-weight:800;color:#1C4178;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
-                  <span>Full Viewfinder</span>
-                  <i data-lucide="external-link" style="width:13px;height:13px;"></i>
-                </a>
-              </div>
-
-              <div class="scanner-lens-box">
-                <video id="homeScannerVideo" playsinline autoplay muted style="display:none;width:100%;max-height:170px;border-radius:8px;object-fit:cover;margin-bottom:8px;"></video>
-                <img id="homeScannerImg" alt="Sign preview" style="display:none;width:100%;max-height:170px;border-radius:8px;object-fit:cover;margin-bottom:8px;"/>
-                <div id="homeScannerPrompt">
-                  <div style="width:42px;height:42px;margin:0 auto 8px;border-radius:12px;background:#FFCA20;color:#111827;display:flex;align-items:center;justify-content:center;">
-                    <i data-lucide="camera" style="width:20px;height:20px;"></i>
-                  </div>
-                  <div style="font-size:13px;font-weight:800;margin-bottom:3px;">Check Any Parking Sign Instantly</div>
-                  <div style="font-size:11px;color:#cbd5e1;">Use live camera, upload a sign photo, or test sample rules below</div>
-                </div>
-                <div style="display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap;">
-                  <button type="button" onclick="startHomeScannerCamera()" style="padding:8px 14px;border-radius:999px;background:#FFCA20;color:#111827;border:none;font-size:12px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-                    <i data-lucide="video" style="width:14px;height:14px;"></i> Start Camera
-                  </button>
-                  <label style="padding:8px 14px;border-radius:999px;background:rgba(255,255,255,0.16);color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-                    <i data-lucide="upload" style="width:14px;height:14px;color:#FFCA20;"></i> Upload Photo
-                    <input type="file" accept="image/*" style="display:none;" onchange="handleHomeSignUpload(event)" />
-                  </label>
-                </div>
-              </div>
-
-              <div class="scanner-presets">
-                <button type="button" class="scanner-preset-btn" onclick="runHomeSampleSign('tow')">⛔ Tow Zone</button>
-                <button type="button" class="scanner-preset-btn" onclick="runHomeSampleSign('paid')">🔵 Pay &amp; Park</button>
-                <button type="button" class="scanner-preset-btn" onclick="runHomeSampleSign('free')">🟢 Free Spot</button>
-              </div>
-
-              <div id="homeScannerVerdict" class="scanner-verdict"></div>
-
-              <a href="/?view=scanner" class="btn-yellow-cta" style="height:50px;font-size:15px;">
-                <i data-lucide="scan-line" style="width:18px;height:18px;"></i>
-                <span>Open Full AI Sign Scanner</span>
-              </a>
-            </div>
           </div>
         </div>
 
@@ -1245,7 +1069,7 @@
           <h2 class="section-title">Safety for all drivers</h2>
           <div class="yellow-bar"></div>
           <p>
-            At Park Karo, protecting your vehicle from towing fines and illegal parking clamps comes first. Every zone on our map is verified with clear street rule telemetry and an AI-powered Sign Scanner.
+            At Park Karo, protecting your vehicle from towing fines and illegal parking clamps comes first. Every zone on our map is verified with clear street rule telemetry and live bay availability.
           </p>
 
           <div class="rule-chips">
@@ -1263,9 +1087,9 @@
             </div>
           </div>
 
-          <a href="/?view=scanner" class="btn-outline-dark">
-            <i data-lucide="camera" style="width:17px;height:17px;color:#ffca20;"></i>
-            <span>Open AI Sign Scanner</span>
+          <a href="/" class="btn-outline-dark">
+            <i data-lucide="map" style="width:17px;height:17px;color:#ffca20;"></i>
+            <span>Open Live Parking Map</span>
             <i data-lucide="arrow-right" style="width:16px;height:16px;"></i>
           </a>
         </div>
@@ -1375,14 +1199,14 @@
           </div>
         </a>
 
-        <a href="/?view=scanner" class="showcase-card">
+        <a href="/login" class="showcase-card">
           <div class="showcase-badge">
             <span class="main-name">parkkaro</span>
-            <span class="sub-name">Scanner</span>
+            <span class="sub-name">Pass</span>
           </div>
           <div class="showcase-card-text">
-            <h3>AI Sign Scanner &amp; Pass</h3>
-            <p>Check roadside parking signs and view active digital parking passes.</p>
+            <h3>Account &amp; Digital Pass</h3>
+            <p>Sign in to manage bookings and view active digital parking passes.</p>
           </div>
         </a>
       </div>
@@ -1452,7 +1276,8 @@
             <h5>Navigation</h5>
             <ul>
               <li><a href="/home">Home</a></li>
-              <li><a href="#home" onclick="setHeroMode('scanner')">Sign Scanner</a></li>
+              <li><a href="/">Live Map</a></li>
+              <li><a href="/login">Login</a></li>
               <li><a href="#about">About Us</a></li>
               <li><a href="#safety">Safety</a></li>
               <li><a href="#contact">Contact Us</a></li>
@@ -1463,7 +1288,6 @@
             <h5>Platform</h5>
             <ul>
               <li><a href="/">Open Live Map</a></li>
-              <li><a href="/?view=scanner">AI Sign Scanner</a></li>
               <li><a href="/?city=Indore">Indore Zones</a></li>
               <li><a href="/?city=Chandigarh">Chandigarh Zones</a></li>
               <li><a href="/?city=Goa">Goa Zones</a></li>
@@ -1489,113 +1313,6 @@
 
   <script>
     lucide.createIcons();
-    let homeCamStream = null;
-
-    function setHeroMode(mode) {
-      const findPanel = document.getElementById('heroFindPanel');
-      const scanPanel = document.getElementById('heroScannerPanel');
-      const tabFind = document.getElementById('tabFindBtn');
-      const tabScan = document.getElementById('tabScannerBtn');
-
-      if (mode === 'scanner') {
-        if (findPanel) findPanel.style.display = 'none';
-        if (scanPanel) scanPanel.style.display = 'flex';
-        if (tabFind) tabFind.className = 'hero-mode-tab';
-        if (tabScan) tabScan.className = 'hero-mode-tab active-scan';
-      } else {
-        if (scanPanel) scanPanel.style.display = 'none';
-        if (findPanel) findPanel.style.display = 'flex';
-        if (tabFind) tabFind.className = 'hero-mode-tab active-find';
-        if (tabScan) tabScan.className = 'hero-mode-tab';
-        stopHomeScannerCamera();
-      }
-      lucide.createIcons();
-    }
-
-    async function startHomeScannerCamera() {
-      const video = document.getElementById('homeScannerVideo');
-      const promptBox = document.getElementById('homeScannerPrompt');
-      const img = document.getElementById('homeScannerImg');
-      if (img) img.style.display = 'none';
-
-      try {
-        homeCamStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false
-        });
-        if (video) {
-          video.srcObject = homeCamStream;
-          video.style.display = 'block';
-        }
-        if (promptBox) promptBox.style.display = 'none';
-        showHomeVerdict('scan', '📸 Camera Active — Align sign inside frame and tap "Open Full AI Sign Scanner" or a preset rule check.');
-      } catch (err) {
-        showHomeVerdict('paid', '📷 Camera preview blocked/unavailable in this tab. Upload a sign photo or try any preset button below.');
-      }
-    }
-
-    function stopHomeScannerCamera() {
-      if (homeCamStream) {
-        homeCamStream.getTracks().forEach(t => t.stop());
-        homeCamStream = null;
-      }
-      const video = document.getElementById('homeScannerVideo');
-      if (video) video.style.display = 'none';
-    }
-
-    function handleHomeSignUpload(e) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        const img = document.getElementById('homeScannerImg');
-        const promptBox = document.getElementById('homeScannerPrompt');
-        if (img) {
-          img.src = evt.target.result;
-          img.style.display = 'block';
-        }
-        if (promptBox) promptBox.style.display = 'none';
-        stopHomeScannerCamera();
-        showHomeVerdict('free', '✅ Sign photo loaded — Open Full AI Sign Scanner for OCR verification.');
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function runHomeSampleSign(type) {
-      const img = document.getElementById('homeScannerImg');
-      const promptBox = document.getElementById('homeScannerPrompt');
-      stopHomeScannerCamera();
-      if (img) img.style.display = 'none';
-      if (promptBox) promptBox.style.display = 'block';
-
-      if (type === 'tow') {
-        showHomeVerdict('tow', '⛔ NO PARKING (8 AM – 8 PM): Strict Tow-Away Zone. Fines up to ₹500 apply.');
-      } else if (type === 'paid') {
-        showHomeVerdict('paid', '🔵 PAY & PARK: Municipal metered zone — ₹20/hr for cars, ₹10/hr for bikes.');
-      } else {
-        showHomeVerdict('free', '🟢 FREE PUBLIC PARKING: Legal to park now (Max stay 2 hours).');
-      }
-    }
-
-    function showHomeVerdict(kind, message) {
-      const box = document.getElementById('homeScannerVerdict');
-      if (!box) return;
-      box.style.display = 'block';
-      if (kind === 'tow') {
-        box.style.background = '#FEF2F2';
-        box.style.color = '#991B1B';
-        box.style.border = '1px solid #FECACA';
-      } else if (kind === 'free') {
-        box.style.background = '#ECFDF5';
-        box.style.color = '#065F46';
-        box.style.border = '1px solid #A7F3D0';
-      } else {
-        box.style.background = '#EFF6FF';
-        box.style.color = '#1E3A8A';
-        box.style.border = '1px solid #BFDBFE';
-      }
-      box.textContent = message;
-    }
 
     function buildFallbackFeedbackLinks(subj, body, senderEmail) {
       const target = 'parkkaro99@gmail.com';

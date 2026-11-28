@@ -1,7 +1,7 @@
 # 🚗 ParkKaro - Smart Parking Intelligence Platform
 
 > **"Find. Check. Park."**  
-> India-focused AI parking intelligence platform with PostGIS spatial tracking, dual ML pipeline (Rush Predictor + Sign Scanner), and live 2-Wheeler / 4-Wheeler slot booking.
+> India-focused AI parking intelligence platform with PostGIS spatial tracking, Rush Predictor ML pipeline, and live 2-Wheeler / 4-Wheeler slot booking.
 
 ---
 
@@ -89,7 +89,7 @@ Use [render.yaml](render.yaml) (configured with `rootDir: backend`, Python `3.12
 ## 🎨 Embedded UI Highlights
 
 1. **ParkKaro Light Theme & Branding**: Crisp white (`#FFFFFF`), Rapido yellow (`#FFCA20`), royal navy (`#1C4178`), and bird's-eye parked car logo.
-2. **Hero AI Sign Scanner + Interactive Map**: Inline sign scanner on `/home`, Satellite / Street / Midnight map switcher, and live PostGIS parking spots on `/`.
+2. **Interactive Live Parking Map**: Satellite / Street / Midnight map switcher, Rush Predictor intelligence, and live PostGIS parking spots on `/`.
 3. **Real-Time Booking & Countdown Timers**: 2W/4W capacity counters, booking drawer, pass modal, and 1-click session completion.
 4. **Feedback & Support**: Reach out anytime at `parkkaro99@gmail.com`.
 
