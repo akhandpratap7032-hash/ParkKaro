@@ -353,6 +353,14 @@ def serve_dev_dashboard():
     raise HTTPException(status_code=404, detail="dev-dashboard.html not found")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    favicon_file = STATIC_DIR / "favicon.png"
+    if favicon_file.exists():
+        return FileResponse(str(favicon_file), media_type="image/png")
+    raise HTTPException(status_code=404, detail="favicon not found")
+
+
 @app.get("/manifest.json", include_in_schema=False)
 def serve_manifest():
     manifest_file = STATIC_DIR / "manifest.json"

@@ -6,6 +6,8 @@
   <title>Verified Driver Sign Up & Login — ParkKaro</title>
   
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
   <meta name="theme-color" content="#FFCA20">
   
   <!-- Tailwind CSS -->
@@ -37,14 +39,8 @@
 
   <!-- Top Header Navigation -->
   <header class="max-w-5xl mx-auto w-full flex items-center justify-between py-2">
-    <a href="/home" class="flex items-center gap-2 group">
-      <div class="w-10 h-10 rounded-2xl bg-[#FFCA20] flex items-center justify-center shadow-md shadow-amber-200/50 group-hover:scale-105 transition-transform">
-        <i data-lucide="parking-circle" class="w-6 h-6 text-[#153360]"></i>
-      </div>
-      <div>
-        <span class="text-xl font-black text-[#1C4178] tracking-tight">ParkKaro</span>
-        <span class="text-[10px] font-black uppercase tracking-wider text-amber-600 block -mt-1">Verified Drivers</span>
-      </div>
+    <a href="/home" class="inline-flex items-center group" aria-label="parkkaro home">
+      <img src="/static/parkkaro-logo.png" alt="parkkaro" class="h-9 sm:h-10 w-auto group-hover:scale-[1.03] transition-transform" />
     </a>
 
     <div class="flex items-center gap-2">

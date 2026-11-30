@@ -1,7 +1,10 @@
-const CACHE_NAME = 'parkkaro-v2026-7';
+const CACHE_NAME = 'parkkaro-v2026-8';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
+  '/static/favicon.png',
+  '/static/parkkaro-logo.png',
+  '/static/parkkaro-logo-light.png',
   'https://cdn.tailwindcss.com',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
