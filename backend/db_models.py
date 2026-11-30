@@ -39,6 +39,9 @@ class ParkingSpot(Base):
     address = Column(String, nullable=True)
     total_car_slots = Column(Integer, default=0)
     total_bike_slots = Column(Integer, default=0)
+    occupied_car_slots = Column(Integer, default=0, nullable=False)
+    occupied_bike_slots = Column(Integer, default=0, nullable=False)
+    last_occupancy_update = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     is_paid = Column(Boolean, default=False)
     price_per_hour = Column(Integer, default=0)
     rule_type = Column(String, default="ALLOWED")
@@ -112,4 +115,18 @@ class LoginAttempt(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     ip_address = Column(String(64), nullable=False, index=True)
     email = Column(String(255), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class AttendantEvent(Base):
+    """Live parking entry/exit and check-in audit events recorded by on-ground attendants."""
+    __tablename__ = "attendant_events"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    spot_id = Column(Integer, ForeignKey("parking_spots.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(32), nullable=False, index=True)  # ENTRY, EXIT, SET_OCCUPANCY, CHECK_IN
+    vehicle_type = Column(String(16), nullable=False, default="car")  # car, bike
+    vehicle_plate = Column(String(32), nullable=True)
+    attendant_name = Column(String(100), nullable=True, default="On-Duty Guard")
+    notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)

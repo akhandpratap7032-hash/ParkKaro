@@ -11,8 +11,11 @@ class ParkingSpotOut(BaseModel):
     longitude: float
     total_car_slots: int = 0
     total_bike_slots: int = 0
+    occupied_car_slots: int = 0
+    occupied_bike_slots: int = 0
     available_car_slots: int = 0
     available_bike_slots: int = 0
+    occupancy_rate: float = 0.0
     is_paid: bool = False
     price_per_hour: int = 0
     rule_type: str = "ALLOWED"
@@ -275,3 +278,72 @@ class AuthResponse(BaseModel):
 
 class UserStatusUpdate(BaseModel):
     is_active: bool
+
+
+# ─── ATTENDANT / GUARD PORTAL SCHEMAS ───
+
+class AttendantEntryRequest(BaseModel):
+    spot_id: int
+    vehicle_type: str = Field("car", pattern="^(car|bike)$")
+    vehicle_plate: Optional[str] = None
+    attendant_name: Optional[str] = "On-Duty Guard"
+    notes: Optional[str] = None
+
+
+class AttendantExitRequest(BaseModel):
+    spot_id: int
+    vehicle_type: str = Field("car", pattern="^(car|bike)$")
+    vehicle_plate: Optional[str] = None
+    attendant_name: Optional[str] = "On-Duty Guard"
+
+
+class AttendantSetOccupancyRequest(BaseModel):
+    spot_id: int
+    occupied_car_slots: int = Field(..., ge=0)
+    occupied_bike_slots: int = Field(..., ge=0)
+    attendant_name: Optional[str] = "On-Duty Guard"
+
+
+class AttendantCheckInRequest(BaseModel):
+    booking_id: int
+    spot_id: Optional[int] = None
+    attendant_name: Optional[str] = "On-Duty Guard"
+
+
+class AttendantEventOut(BaseModel):
+    id: int
+    spot_id: int
+    event_type: str
+    vehicle_type: str
+    vehicle_plate: Optional[str] = None
+    attendant_name: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AttendantSpotStats(BaseModel):
+    spot_id: int
+    name: str
+    city: str
+    address: Optional[str] = None
+    total_car_slots: int
+    occupied_car_slots: int
+    available_car_slots: int
+    car_occupancy_percent: float
+    total_bike_slots: int
+    occupied_bike_slots: int
+    available_bike_slots: int
+    bike_occupancy_percent: float
+    is_paid: bool
+    price_per_hour: int
+    rule_type: str
+    rule_description: Optional[str] = None
+    active_online_bookings: int
+    last_occupancy_update: Optional[datetime] = None
+    recent_events: List[AttendantEventOut] = []
+
+    class Config:
+        from_attributes = True

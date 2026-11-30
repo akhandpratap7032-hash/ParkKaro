@@ -1,0 +1,491 @@
+<!-- Synced from backend/static/attendant.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ParkKaro - Attendant & Guard Operations</title>
+  
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .tap-btn {
+      transition: transform 0.08s ease, filter 0.15s ease;
+      touch-action: manipulation;
+    }
+    .tap-btn:active {
+      transform: scale(0.96);
+      filter: brightness(0.9);
+    }
+    .gauge-fill {
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+  <!-- ─── TOP BAR ─── -->
+  <header class="bg-slate-900 border-b border-slate-800 px-4 py-3 sticky top-0 z-50">
+    <div class="max-w-2xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <a href="/home" class="inline-flex items-center px-3 py-1 rounded-full bg-[#FFCA20] text-slate-950 font-black text-sm tracking-tight shadow-md">
+          parkkaro
+        </a>
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-400/20">
+          Guard Portal
+        </span>
+      </div>
+      <div class="flex items-center space-x-3">
+        <span id="syncStatus" class="inline-flex items-center text-xs font-semibold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-500/20">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse mr-1.5"></span>
+          Live Sync
+        </span>
+        <a href="/home" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded-lg border border-slate-700 bg-slate-800">
+          Exit &rarr;
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─── MAIN CONTENT ─── -->
+  <main class="max-w-2xl mx-auto w-full px-4 py-4 flex-1 space-y-4">
+
+    <!-- Active Lot Selector -->
+    <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-xl backdrop-blur">
+      <div class="flex items-center justify-between mb-2">
+        <label for="spotSelect" class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
+          Select Your Assigned Lot
+        </label>
+        <button onclick="refreshData()" class="text-xs text-slate-400 hover:text-[#FFCA20] flex items-center gap-1">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refreshIcon"></i>
+          <span>Refresh</span>
+        </button>
+      </div>
+      <select id="spotSelect" onchange="onSpotChanged()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold focus:outline-none focus:border-[#FFCA20] focus:ring-1 focus:ring-[#FFCA20]">
+        <option value="">Loading parking lots...</option>
+      </select>
+      <div class="mt-2 flex items-center justify-between text-xs text-slate-400">
+        <span id="lotAddress" class="truncate max-w-[260px]">Please select a parking lot</span>
+        <span id="lotRate" class="font-bold text-amber-300">--</span>
+      </div>
+    </div>
+
+    <!-- ─── CAR OCCUPANCY DISPLAY ─── -->
+    <div class="bg-gradient-to-br from-slate-900 to-slate-800/80 rounded-2xl p-4 border border-slate-800 shadow-lg">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center space-x-2">
+          <div class="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <i data-lucide="car" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-extrabold text-white">Four-Wheeler / Cars</h2>
+            <p class="text-xs text-slate-400">Live Physical + App Capacity</p>
+          </div>
+        </div>
+        <div id="carBadge" class="text-xs font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          Available
+        </div>
+      </div>
+
+      <!-- Numerical Metric Card -->
+      <div class="grid grid-cols-3 gap-2 py-2 text-center">
+        <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+          <span class="block text-2xl font-black text-white" id="carAvailable">0</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Available</span>
+        </div>
+        <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+          <span class="block text-2xl font-black text-amber-400" id="carOccupied">0</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Occupied</span>
+        </div>
+        <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+          <span class="block text-2xl font-black text-slate-300" id="carTotal">0</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Slots</span>
+        </div>
+      </div>
+
+      <!-- Gauge Progress Bar -->
+      <div class="mt-2.5">
+        <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden p-0.5 border border-slate-800">
+          <div id="carGaugeBar" class="gauge-fill bg-emerald-500 h-full rounded-full" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-[11px] text-slate-400 mt-1 font-semibold">
+          <span>0%</span>
+          <span id="carPercentText">0% Occupied</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      <!-- Quick Tapping Buttons -->
+      <div class="grid grid-cols-2 gap-3 mt-3">
+        <button onclick="handleVehicleAction('car', 'entry')" class="tap-btn bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base py-3.5 px-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg shadow-emerald-950/50">
+          <i data-lucide="plus-circle" class="w-5 h-5"></i>
+          <span>CAR IN (+1)</span>
+        </button>
+        <button onclick="handleVehicleAction('car', 'exit')" class="tap-btn bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-base py-3.5 px-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg shadow-rose-950/50">
+          <i data-lucide="minus-circle" class="w-5 h-5"></i>
+          <span>CAR OUT (-1)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ─── BIKE OCCUPANCY DISPLAY ─── -->
+    <div class="bg-gradient-to-br from-slate-900 to-slate-800/80 rounded-2xl p-4 border border-slate-800 shadow-lg">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center space-x-2">
+          <div class="p-2 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20">
+            <i data-lucide="bike" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-extrabold text-white">Two-Wheeler / Bikes</h2>
+            <p class="text-xs text-slate-400">Live Slots Counter</p>
+          </div>
+        </div>
+        <div id="bikeBadge" class="text-xs font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          Available
+        </div>
+      </div>
+
+      <!-- Numerical Metric Card -->
+      <div class="grid grid-cols-3 gap-2 py-2 text-center">
+        <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+          <span class="block text-2xl font-black text-white" id="bikeAvailable">0</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-teal-400">Available</span>
+        </div>
+        <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+          <span class="block text-2xl font-black text-amber-400" id="bikeOccupied">0</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Occupied</span>
+        </div>
+        <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
+          <span class="block text-2xl font-black text-slate-300" id="bikeTotal">0</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Slots</span>
+        </div>
+      </div>
+
+      <!-- Quick Tapping Buttons -->
+      <div class="grid grid-cols-2 gap-3 mt-3">
+        <button onclick="handleVehicleAction('bike', 'entry')" class="tap-btn bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-sm py-3 px-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg shadow-teal-950/50">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>BIKE IN (+1)</span>
+        </button>
+        <button onclick="handleVehicleAction('bike', 'exit')" class="tap-btn bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-sm py-3 px-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg shadow-amber-950/50">
+          <i data-lucide="minus-circle" class="w-4 h-4"></i>
+          <span>BIKE OUT (-1)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ─── ONLINE RESERVATION CHECK-IN ─── -->
+    <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-md">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
+        <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+        Online Booking Check-In
+      </h3>
+      <div class="flex gap-2">
+        <input type="number" id="bookingInput" placeholder="Enter Booking ID (e.g. 5)" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#FFCA20]" />
+        <button onclick="checkInBooking()" class="tap-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-sm flex items-center gap-1">
+          <span>Check In</span>
+        </button>
+      </div>
+      <p id="checkInResult" class="text-xs mt-2 hidden"></p>
+    </div>
+
+    <!-- ─── RECENT GATE ACTIVITY FEED ─── -->
+    <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-md">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+          <i data-lucide="history" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
+          Live Gate Activity Log
+        </h3>
+        <button onclick="openCalibrateModal()" class="text-xs text-slate-400 hover:text-white underline">
+          Recalibrate Headcount
+        </button>
+      </div>
+      <div id="activityLog" class="space-y-2 max-h-48 overflow-y-auto text-xs pr-1">
+        <p class="text-slate-500 text-center py-3">No activity recorded yet for this session.</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ─── RECALIBRATION MODAL ─── -->
+  <div id="calibrateModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-base font-extrabold text-white mb-1">Recalibrate Headcount</h3>
+      <p class="text-xs text-slate-400 mb-4">Enter exact ground count following a physical lot inspection.</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Occupied Cars on Ground</label>
+          <input type="number" id="calCarInput" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Occupied Bikes on Ground</label>
+          <input type="number" id="calBikeInput" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button onclick="closeCalibrateModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-slate-800">
+          Cancel
+        </button>
+        <button onclick="submitCalibration()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-[#FFCA20] hover:bg-yellow-400">
+          Save Headcount
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSpotId = null;
+    let allSpots = [];
+    const STORAGE_KEY = 'parkkaro_attendant_spot_id';
+
+    function playBeep(freq = 600, duration = 0.08) {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.1;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    async function loadSpots() {
+      try {
+        const res = await fetch('/api/attendant/spots?city=Chandigarh');
+        if (!res.ok) throw new Error('Failed to load parking spots');
+        allSpots = await res.json();
+        
+        const select = document.getElementById('spotSelect');
+        select.innerHTML = '';
+        allSpots.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.spot_id;
+          opt.innerText = `${s.name} (${s.total_car_slots} Cars)`;
+          select.appendChild(opt);
+        });
+
+        const savedId = localStorage.getItem(STORAGE_KEY);
+        if (savedId && allSpots.some(s => s.spot_id == savedId)) {
+          select.value = savedId;
+        }
+        currentSpotId = select.value;
+        onSpotChanged();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function onSpotChanged() {
+      const select = document.getElementById('spotSelect');
+      currentSpotId = parseInt(select.value);
+      if (!currentSpotId) return;
+      localStorage.setItem(STORAGE_KEY, currentSpotId);
+      refreshData();
+    }
+
+    async function refreshData() {
+      if (!currentSpotId) return;
+      const refreshIcon = document.getElementById('refreshIcon');
+      refreshIcon.classList.add('animate-spin');
+
+      try {
+        const res = await fetch(`/api/attendant/spot/${currentSpotId}`);
+        if (!res.ok) throw new Error('Failed to fetch spot stats');
+        const data = await res.json();
+        updateUI(data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setTimeout(() => refreshIcon.classList.remove('animate-spin'), 400);
+      }
+    }
+
+    function updateUI(data) {
+      document.getElementById('lotAddress').innerText = data.address || 'Chandigarh';
+      document.getElementById('lotRate').innerText = data.is_paid ? `₹${data.price_per_hour}/hr` : 'Free Parking';
+
+      // Cars
+      document.getElementById('carAvailable').innerText = data.available_car_slots;
+      document.getElementById('carOccupied').innerText = data.occupied_car_slots;
+      document.getElementById('carTotal').innerText = data.total_car_slots;
+      
+      const carBar = document.getElementById('carGaugeBar');
+      const carPercent = data.car_occupancy_percent || 0;
+      carBar.style.width = `${Math.min(100, carPercent)}%`;
+      document.getElementById('carPercentText').innerText = `${carPercent}% Occupied`;
+
+      const carBadge = document.getElementById('carBadge');
+      if (carPercent >= 100) {
+        carBadge.className = 'text-xs font-black uppercase px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20';
+        carBadge.innerText = 'FULL';
+        carBar.className = 'gauge-fill bg-rose-500 h-full rounded-full';
+      } else if (carPercent >= 80) {
+        carBadge.className = 'text-xs font-black uppercase px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20';
+        carBadge.innerText = 'BUSY';
+        carBar.className = 'gauge-fill bg-amber-500 h-full rounded-full';
+      } else {
+        carBadge.className = 'text-xs font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+        carBadge.innerText = 'AVAILABLE';
+        carBar.className = 'gauge-fill bg-emerald-500 h-full rounded-full';
+      }
+
+      // Bikes
+      document.getElementById('bikeAvailable').innerText = data.available_bike_slots;
+      document.getElementById('bikeOccupied').innerText = data.occupied_bike_slots;
+      document.getElementById('bikeTotal').innerText = data.total_bike_slots;
+
+      // Activity Feed
+      const logContainer = document.getElementById('activityLog');
+      if (data.recent_events && data.recent_events.length > 0) {
+        logContainer.innerHTML = '';
+        data.recent_events.forEach(ev => {
+          const item = document.createElement('div');
+          item.className = 'flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-950/40 border border-slate-800/60';
+          
+          let icon = 'car';
+          let color = 'text-emerald-400';
+          if (ev.event_type === 'EXIT') color = 'text-rose-400';
+          if (ev.event_type === 'CHECK_IN') { icon = 'check-circle'; color = 'text-amber-400'; }
+          if (ev.vehicle_type === 'bike') icon = 'bike';
+
+          const timeStr = new Date(ev.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          item.innerHTML = `
+            <div class="flex items-center space-x-2">
+              <span class="${color} font-black font-mono text-[11px]">${ev.event_type}</span>
+              <span class="text-slate-300 font-semibold">${ev.vehicle_type.toUpperCase()}</span>
+              ${ev.vehicle_plate ? `<span class="bg-slate-800 px-1.5 py-0.5 rounded text-[10px] text-amber-300 font-mono">${ev.vehicle_plate}</span>` : ''}
+            </div>
+            <span class="text-slate-500 text-[10px] font-mono">${timeStr}</span>
+          `;
+          logContainer.appendChild(item);
+        });
+      } else {
+        logContainer.innerHTML = '<p class="text-slate-500 text-center py-3">No activity recorded yet today.</p>';
+      }
+    }
+
+    async function handleVehicleAction(vehicle_type, action) {
+      if (!currentSpotId) return;
+      playBeep(action === 'entry' ? 880 : 440);
+
+      try {
+        const endpoint = `/api/attendant/${action}`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            spot_id: currentSpotId,
+            vehicle_type: vehicle_type,
+            attendant_name: 'Gate Guard'
+          })
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          alert(errData.detail || 'Action failed');
+          return;
+        }
+
+        const updatedData = await res.json();
+        updateUI(updatedData);
+      } catch (err) {
+        alert(err.message || 'Network error');
+      }
+    }
+
+    async function checkInBooking() {
+      const input = document.getElementById('bookingInput');
+      const bookingId = parseInt(input.value.trim());
+      const resultBox = document.getElementById('checkInResult');
+      if (!bookingId) {
+        alert('Please enter a valid Booking ID');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/attendant/check-in-booking', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            booking_id: bookingId,
+            spot_id: currentSpotId
+          })
+        });
+
+        const data = await res.json();
+        resultBox.classList.remove('hidden');
+        if (!res.ok) {
+          resultBox.className = 'text-xs mt-2 text-rose-400 font-bold';
+          resultBox.innerText = `❌ ${data.detail || 'Check-in failed'}`;
+        } else {
+          playBeep(1200, 0.15);
+          resultBox.className = 'text-xs mt-2 text-emerald-400 font-bold';
+          resultBox.innerText = `✅ ${data.message}`;
+          input.value = '';
+          refreshData();
+        }
+      } catch (err) {
+        resultBox.classList.remove('hidden');
+        resultBox.className = 'text-xs mt-2 text-rose-400 font-bold';
+        resultBox.innerText = `❌ ${err.message}`;
+      }
+    }
+
+    function openCalibrateModal() {
+      document.getElementById('calCarInput').value = document.getElementById('carOccupied').innerText;
+      document.getElementById('calBikeInput').value = document.getElementById('bikeOccupied').innerText;
+      document.getElementById('calibrateModal').classList.remove('hidden');
+    }
+
+    function closeCalibrateModal() {
+      document.getElementById('calibrateModal').classList.add('hidden');
+    }
+
+    async function submitCalibration() {
+      const cars = parseInt(document.getElementById('calCarInput').value) || 0;
+      const bikes = parseInt(document.getElementById('calBikeInput').value) || 0;
+
+      try {
+        const res = await fetch('/api/attendant/set-occupancy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            spot_id: currentSpotId,
+            occupied_car_slots: cars,
+            occupied_bike_slots: bikes
+          })
+        });
+
+        if (!res.ok) throw new Error('Calibration failed');
+        const updated = await res.json();
+        updateUI(updated);
+        closeCalibrateModal();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadSpots();
+      setInterval(refreshData, 8000);
+    });
+  </script>
+</body>
+</html>

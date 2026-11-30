@@ -31,6 +31,7 @@ from routers.feedback import router as feedback_router
 from routers.auth import router as auth_router
 from routers.user import router as user_router
 from routers.dev import router as dev_router
+from routers.attendant import router as attendant_router
 
 # In-memory dictionary for ML models loaded once on startup
 models = {}
@@ -39,6 +40,7 @@ def _ensure_schema_ready() -> None:
     """Verify required tables/columns with a non-locking read before running DDL."""
     required_columns = {
         "active_bookings": {"is_checked_in", "check_in_time", "user_id"},
+        "parking_spots": {"occupied_car_slots", "occupied_bike_slots", "last_occupancy_update"},
         "users": {
             "phone_number",
             "vehicle_number",
@@ -67,24 +69,25 @@ def _ensure_schema_ready() -> None:
         }
         col_rows = conn.execute(text(
             "SELECT table_name, column_name FROM information_schema.columns "
-            "WHERE table_schema = 'public' AND table_name IN ('active_bookings', 'users')"
+            "WHERE table_schema = 'public' AND table_name IN ('active_bookings', 'users', 'parking_spots')"
         )).fetchall()
         conn.rollback()
 
-    existing_cols = {"active_bookings": set(), "users": set()}
+    existing_cols = {"active_bookings": set(), "users": set(), "parking_spots": set()}
     for tbl, col in col_rows:
         if tbl in existing_cols:
             existing_cols[tbl].add(col)
 
     missing_tables = set(Base.metadata.tables.keys()) - existing_tables
     need_alter_bookings = not required_columns["active_bookings"].issubset(existing_cols["active_bookings"])
+    need_alter_spots = not required_columns["parking_spots"].issubset(existing_cols["parking_spots"])
     need_alter_users = not required_columns["users"].issubset(existing_cols["users"])
-    if not missing_tables and not need_alter_bookings and not need_alter_users:
+    if not missing_tables and not need_alter_bookings and not need_alter_spots and not need_alter_users:
         return
 
     if missing_tables:
         Base.metadata.create_all(bind=engine, checkfirst=True)
-    if not (need_alter_bookings or need_alter_users):
+    if not (need_alter_bookings or need_alter_spots or need_alter_users):
         return
 
     with engine.begin() as conn:
@@ -96,6 +99,13 @@ def _ensure_schema_ready() -> None:
                 "ADD COLUMN IF NOT EXISTS is_checked_in BOOLEAN DEFAULT FALSE, "
                 "ADD COLUMN IF NOT EXISTS check_in_time TIMESTAMPTZ, "
                 "ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;"
+            ))
+        if need_alter_spots:
+            conn.execute(text(
+                "ALTER TABLE parking_spots "
+                "ADD COLUMN IF NOT EXISTS occupied_car_slots INTEGER DEFAULT 0, "
+                "ADD COLUMN IF NOT EXISTS occupied_bike_slots INTEGER DEFAULT 0, "
+                "ADD COLUMN IF NOT EXISTS last_occupancy_update TIMESTAMPTZ DEFAULT NOW();"
             ))
         if need_alter_users:
             conn.execute(text(
@@ -248,6 +258,7 @@ app.include_router(feedback_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(user_router, prefix="/api")
 app.include_router(dev_router, prefix="/api")
+app.include_router(attendant_router, prefix="/api")
 
 app.include_router(spots_router, prefix="/api/v1")
 app.include_router(bookings_router, prefix="/api/v1")
@@ -256,6 +267,7 @@ app.include_router(feedback_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(user_router, prefix="/api/v1")
 app.include_router(dev_router, prefix="/api/v1")
+app.include_router(attendant_router, prefix="/api/v1")
 
 app.include_router(spots_router)
 app.include_router(bookings_router)
@@ -264,6 +276,7 @@ app.include_router(feedback_router)
 app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(dev_router)
+app.include_router(attendant_router)
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["health"])
@@ -357,6 +370,16 @@ def serve_dev_dashboard():
     if dev_file.exists():
         return FileResponse(str(dev_file))
     raise HTTPException(status_code=404, detail="dev-dashboard.html not found")
+
+
+@app.get("/attendant", include_in_schema=False)
+@app.get("/guard", include_in_schema=False)
+def serve_attendant_portal():
+    """Serves the ParkKaro on-ground parking attendant & guard operations portal."""
+    attendant_file = STATIC_DIR / "attendant.html"
+    if attendant_file.exists():
+        return FileResponse(str(attendant_file))
+    raise HTTPException(status_code=404, detail="attendant.html not found")
 
 
 @app.get("/manifest.json", include_in_schema=False)

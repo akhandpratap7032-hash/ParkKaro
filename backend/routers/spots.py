@@ -29,6 +29,8 @@ def get_parking_spots(
             ST_X(p.location::geometry) AS longitude,
             p.total_car_slots,
             p.total_bike_slots,
+            COALESCE(p.occupied_car_slots, 0) AS occupied_car_slots,
+            COALESCE(p.occupied_bike_slots, 0) AS occupied_bike_slots,
             p.is_paid,
             p.price_per_hour,
             p.rule_type,
@@ -39,7 +41,7 @@ def get_parking_spots(
         FROM parking_spots p
         LEFT JOIN active_bookings b ON p.id = b.spot_id
         WHERE (:city IS NULL OR LOWER(p.city) = LOWER(:city))
-        GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description
+        GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.occupied_car_slots, p.occupied_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description
         ORDER BY p.id ASC;
     """
 
@@ -50,10 +52,15 @@ def get_parking_spots(
     for r in results:
         tot_cars = r.total_car_slots or 0
         tot_bikes = r.total_bike_slots or 0
+        occ_cars = getattr(r, "occupied_car_slots", 0) or 0
+        occ_bikes = getattr(r, "occupied_bike_slots", 0) or 0
         active_cars = int(r.active_car_bookings)
         active_bikes = int(r.active_bike_bookings)
-        avail_cars = max(0, tot_cars - active_cars)
-        avail_bikes = max(0, tot_bikes - active_bikes)
+        avail_cars = max(0, tot_cars - occ_cars - active_cars)
+        avail_bikes = max(0, tot_bikes - occ_bikes - active_bikes)
+        tot_cap = tot_cars + tot_bikes
+        tot_occ = occ_cars + occ_bikes + active_cars + active_bikes
+        occ_rate = round((tot_occ / tot_cap) * 100.0, 1) if tot_cap > 0 else 0.0
 
         free_time_str = None
         if (avail_cars == 0 or avail_bikes == 0) and r.earliest_end_time:
@@ -69,8 +76,11 @@ def get_parking_spots(
                 longitude=float(r.longitude),
                 total_car_slots=tot_cars,
                 total_bike_slots=tot_bikes,
+                occupied_car_slots=occ_cars,
+                occupied_bike_slots=occ_bikes,
                 available_car_slots=avail_cars,
                 available_bike_slots=avail_bikes,
+                occupancy_rate=occ_rate,
                 is_paid=r.is_paid or False,
                 price_per_hour=r.price_per_hour or 0,
                 rule_type=r.rule_type or "ALLOWED",
@@ -94,6 +104,8 @@ def get_parking_spot(spot_id: int, db: Session = Depends(get_db)):
             ST_X(p.location::geometry) AS longitude,
             p.total_car_slots,
             p.total_bike_slots,
+            COALESCE(p.occupied_car_slots, 0) AS occupied_car_slots,
+            COALESCE(p.occupied_bike_slots, 0) AS occupied_bike_slots,
             p.is_paid,
             p.price_per_hour,
             p.rule_type,
@@ -104,7 +116,7 @@ def get_parking_spot(spot_id: int, db: Session = Depends(get_db)):
         FROM parking_spots p
         LEFT JOIN active_bookings b ON p.id = b.spot_id
         WHERE p.id = :spot_id
-        GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description;
+        GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.occupied_car_slots, p.occupied_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description;
     """
     row = db.execute(text(query_sql), {"spot_id": spot_id}).fetchone()
     db.rollback()
@@ -113,8 +125,15 @@ def get_parking_spot(spot_id: int, db: Session = Depends(get_db)):
 
     tot_cars = row.total_car_slots or 0
     tot_bikes = row.total_bike_slots or 0
-    avail_cars = max(0, tot_cars - int(row.active_car_bookings))
-    avail_bikes = max(0, tot_bikes - int(row.active_bike_bookings))
+    occ_cars = getattr(row, "occupied_car_slots", 0) or 0
+    occ_bikes = getattr(row, "occupied_bike_slots", 0) or 0
+    active_cars = int(row.active_car_bookings)
+    active_bikes = int(row.active_bike_bookings)
+    avail_cars = max(0, tot_cars - occ_cars - active_cars)
+    avail_bikes = max(0, tot_bikes - occ_bikes - active_bikes)
+    tot_cap = tot_cars + tot_bikes
+    tot_occ = occ_cars + occ_bikes + active_cars + active_bikes
+    occ_rate = round((tot_occ / tot_cap) * 100.0, 1) if tot_cap > 0 else 0.0
 
     free_time_str = None
     if (avail_cars == 0 or avail_bikes == 0) and row.earliest_end_time:
@@ -129,8 +148,11 @@ def get_parking_spot(spot_id: int, db: Session = Depends(get_db)):
         longitude=float(row.longitude),
         total_car_slots=tot_cars,
         total_bike_slots=tot_bikes,
+        occupied_car_slots=occ_cars,
+        occupied_bike_slots=occ_bikes,
         available_car_slots=avail_cars,
         available_bike_slots=avail_bikes,
+        occupancy_rate=occ_rate,
         is_paid=row.is_paid or False,
         price_per_hour=row.price_per_hour or 0,
         rule_type=row.rule_type or "ALLOWED",
@@ -162,6 +184,8 @@ def get_nearest_spots(
             ST_X(p.location::geometry) AS longitude,
             p.total_car_slots,
             p.total_bike_slots,
+            COALESCE(p.occupied_car_slots, 0) AS occupied_car_slots,
+            COALESCE(p.occupied_bike_slots, 0) AS occupied_bike_slots,
             p.is_paid,
             p.price_per_hour,
             p.rule_type,
@@ -172,11 +196,11 @@ def get_nearest_spots(
         FROM parking_spots p
         LEFT JOIN active_bookings b ON p.id = b.spot_id
         WHERE p.rule_type != 'NO_PARKING'
-        GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description
+        GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.occupied_car_slots, p.occupied_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description
         HAVING (
             CASE WHEN '{vehicle_type}' = 'car'
-                 THEN (p.total_car_slots - COALESCE(SUM(CASE WHEN b.vehicle_type = 'car' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
-                 ELSE (p.total_bike_slots - COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
+                 THEN (p.total_car_slots - COALESCE(p.occupied_car_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'car' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
+                 ELSE (p.total_bike_slots - COALESCE(p.occupied_bike_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
             END
         ) > 0
         ORDER BY distance_km ASC
@@ -190,8 +214,15 @@ def get_nearest_spots(
     for r in results:
         tot_cars = r.total_car_slots or 0
         tot_bikes = r.total_bike_slots or 0
-        avail_cars = max(0, tot_cars - int(r.active_car_bookings))
-        avail_bikes = max(0, tot_bikes - int(r.active_bike_bookings))
+        occ_cars = getattr(r, "occupied_car_slots", 0) or 0
+        occ_bikes = getattr(r, "occupied_bike_slots", 0) or 0
+        active_cars = int(r.active_car_bookings)
+        active_bikes = int(r.active_bike_bookings)
+        avail_cars = max(0, tot_cars - occ_cars - active_cars)
+        avail_bikes = max(0, tot_bikes - occ_bikes - active_bikes)
+        tot_cap = tot_cars + tot_bikes
+        tot_occ = occ_cars + occ_bikes + active_cars + active_bikes
+        occ_rate = round((tot_occ / tot_cap) * 100.0, 1) if tot_cap > 0 else 0.0
 
         spots_out.append(
             ParkingSpotOut(
@@ -203,8 +234,11 @@ def get_nearest_spots(
                 longitude=float(r.longitude),
                 total_car_slots=tot_cars,
                 total_bike_slots=tot_bikes,
+                occupied_car_slots=occ_cars,
+                occupied_bike_slots=occ_bikes,
                 available_car_slots=avail_cars,
                 available_bike_slots=avail_bikes,
+                occupancy_rate=occ_rate,
                 is_paid=r.is_paid or False,
                 price_per_hour=r.price_per_hour or 0,
                 rule_type=r.rule_type or "ALLOWED",
