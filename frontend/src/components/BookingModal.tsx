@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import { ParkingSpot } from "../types";
-import { bookSpot } from "@/lib/api";
-import { X, Car, Bike, Clock, IndianRupee, ShieldCheck, Check } from "lucide-react";
+import { createBooking } from "@/lib/api";
+import { X, Car, Bike, Clock, IndianRupee } from "lucide-react";
 
 interface BookingModalProps {
   spot: ParkingSpot | null;
@@ -43,11 +43,16 @@ export default function BookingModal({
     setError(null);
 
     try {
-      const booking = await bookSpot(spot.id, userName.trim(), vehicleType, duration);
+      const booking = await createBooking({
+        spot_id: spot.id,
+        user_name: userName.trim(),
+        vehicle_type: vehicleType,
+        duration_hours: duration,
+      });
       onSuccess(booking.id);
       onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed to complete booking");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to complete booking");
     } finally {
       setLoading(false);
     }

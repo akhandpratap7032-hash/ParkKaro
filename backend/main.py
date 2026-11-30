@@ -6,7 +6,7 @@ import time
 import anyio
 from fastapi import FastAPI, Depends, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -367,6 +367,14 @@ def serve_sw():
     if sw_file.exists():
         return FileResponse(str(sw_file), media_type="application/javascript")
     raise HTTPException(status_code=404, detail="sw.js not found")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    icon_file = STATIC_DIR / "icon-192.png"
+    if icon_file.exists():
+        return FileResponse(str(icon_file), media_type="image/png")
+    return Response(status_code=204)
 
 
 if __name__ == "__main__":
