@@ -103,21 +103,32 @@ with TestClient(app) as client:
         "password": "Password123!"
     }
 
-    # Step A: Signup
-    res_signup = client.post("/api/auth/signup", json=signup_payload)
-    assert res_signup.status_code == 201, f"Signup failed: {res_signup.text}"
-    signup_data = res_signup.json()
-    print(f"   ✅ Sign Up Success: {signup_data['status']}")
-    print(f"      - Registered User: {signup_data['user']['email']} (is_verified={signup_data['is_verified']})")
-    otp_code = signup_data.get("verification_code_hint")
-    assert otp_code, "Verification code not generated"
-    print(f"      - Generated 6-Digit Verification Code: {otp_code}")
+    # Step A: Signup (code is sent via email, never exposed in API payload)
+    from unittest.mock import patch
+    sent_codes = {}
+    def _capture_email(*, to_email, code, full_name=None, expires_minutes=None):
+        sent_codes[to_email] = code
+        return "mock"
 
-    # Step B: Login before verification (should require verification)
-    res_prelogin = client.post("/api/auth/login", json={"email_or_phone": test_email, "password": "Password123!"})
-    assert res_prelogin.status_code == 200
-    assert res_prelogin.json()["is_verified"] is False, "Unverified user must not have is_verified=True"
-    print(f"   ✅ Gatekeeper Verified: Unverified login correctly intercepted ({res_prelogin.json()['status']})")
+    with patch("routers.auth.send_verification_email", side_effect=_capture_email):
+        res_signup = client.post("/api/auth/signup", json=signup_payload)
+        assert res_signup.status_code == 201, f"Signup failed: {res_signup.text}"
+        signup_data = res_signup.json()
+        assert signup_data.get("verification_code_hint") is None, "OTP hint must not leak in response"
+        assert signup_data.get("token") is None, "Token must not issue before email verification"
+        print(f"   ✅ Sign Up Success: {signup_data['status']}")
+        print(f"      - Registered User: {signup_data['user']['email']} (is_verified={signup_data['is_verified']})")
+        otp_code = sent_codes.get(test_email)
+        assert otp_code, "Verification email was not triggered"
+        print("      - Emailed 6-Digit Verification Code captured via mailer hook")
+
+        # Step B: Login before verification (should require verification)
+        res_prelogin = client.post("/api/auth/login", json={"email_or_phone": test_email, "password": "Password123!"})
+        assert res_prelogin.status_code == 200
+        assert res_prelogin.json()["is_verified"] is False, "Unverified user must not have is_verified=True"
+        assert res_prelogin.json().get("verification_code_hint") is None
+        print(f"   ✅ Gatekeeper Verified: Unverified login correctly intercepted ({res_prelogin.json()['status']})")
+        otp_code = sent_codes.get(test_email, otp_code)
 
     # Step C: Verify Account with 6-digit Code
     res_verify = client.post("/api/auth/verify", json={"email": test_email, "verification_code": otp_code})

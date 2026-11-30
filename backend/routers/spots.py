@@ -44,6 +44,7 @@ def get_parking_spots(
     """
 
     results = db.execute(text(query_sql), {"city": city}).fetchall()
+    db.rollback()
 
     spots_out = []
     for r in results:
@@ -106,6 +107,7 @@ def get_parking_spot(spot_id: int, db: Session = Depends(get_db)):
         GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description;
     """
     row = db.execute(text(query_sql), {"spot_id": spot_id}).fetchone()
+    db.rollback()
     if not row:
         raise HTTPException(status_code=404, detail="Parking spot not found")
 
@@ -182,6 +184,7 @@ def get_nearest_spots(
     """
 
     results = db.execute(text(query_sql), {"lat": latitude, "lng": longitude, "limit": limit}).fetchall()
+    db.rollback()
 
     spots_out = []
     for r in results:
@@ -264,6 +267,7 @@ def get_parking_stats(db: Session = Depends(get_db)):
         ActiveBooking.status == "active",
         ActiveBooking.end_time > datetime.now(timezone.utc)
     ).count()
+    db.rollback()
 
     return StatsResponse(
         total_spots=len(spots),

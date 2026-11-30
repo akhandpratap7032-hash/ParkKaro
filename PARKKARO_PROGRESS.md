@@ -3,7 +3,7 @@
 **Date**: November 24, 2026  
 **Auditor**: Senior Full-Stack Developer & Technical Mentor  
 **Target City**: Chandigarh, India  
-**Target Infrastructure**: PostgreSQL + PostGIS (Supabase), FastAPI (Backend), Next.js 14 PWA (Frontend), ML Inference (Rush Predictor & Sign Scanner)
+**Target Infrastructure**: PostgreSQL + PostGIS (Supabase), FastAPI (Backend), Next.js 14 PWA (Frontend), ML Inference (Rush Predictor)
 
 ---
 
@@ -14,7 +14,7 @@ A comprehensive read-only audit of the **ParkKaro** project was conducted.
 ### ⚠️ Critical Git Divergence (Local vs. Remote)
 * **Local Branch Status**: Currently at commit `b6392ae` (*"ver 001"* by siddarth181717).
 * **Remote Branch Status**: `origin/main` is **1 commit ahead** at `69d09cb` (*"feat: restructure to target architecture with PWA frontend, modular FastAPI backend, ML notebooks and PostGIS loader"* by Ishan Pratap Singh).
-* **Impact**: The remote commit performed a fundamental architecture restructuring (moving `services/api` $\to$ `backend/` and `apps/web` $\to$ `frontend/`, introducing `ml/` pipelines, PWA manifests, camera scanner, and a PostGIS loader). The local workspace has **not yet fast-forwarded** this commit.
+* **Impact**: The remote commit performed a fundamental architecture restructuring (moving `services/api` $\to$ `backend/` and `apps/web` $\to$ `frontend/`, introducing `ml/` pipelines, PWA manifests, and a PostGIS loader). The local workspace has **not yet fast-forwarded** this commit.
 * **Audit Approach**: This audit analyzes **both** the currently checked-out local state and the incoming remote state to provide a complete and risk-free path forward.
 
 ---
@@ -25,13 +25,12 @@ A comprehensive read-only audit of the **ParkKaro** project was conducted.
 ParkKaro Architecture
 ├── Frontend (Next.js 14 App Router)
 │   ├── Local State: apps/web (Standard Leaflet Map, 10s polling)
-│   └── Remote State: frontend/ (PWA manifest, 2W/4W vehicle toggle, /scan camera route)
+│   └── Remote State: frontend/ (PWA manifest, 2W/4W vehicle toggle)
 ├── Backend (FastAPI + SQLAlchemy)
 │   ├── Local State: services/api/app/main.py (Monolithic 278-line file)
 │   └── Remote State: backend/ (Modular routers: spots.py, bookings.py, ai.py)
 ├── ML Subsystem (ml/)
-│   ├── Rush Predictor: Random Forest / XGBoost (backend/models/parking_model.pkl)
-│   └── Sign Scanner: YOLOv8 Indian Sign Detector (backend/models/sign_detector.pt placeholder)
+│   └── Rush Predictor: Random Forest / XGBoost (backend/models/parking_model.pkl)
 ├── Data Ingestion (data/)
 │   ├── Loader: data/load_spots.py (Raw psycopg2 DDL & DML script)
 │   └── Seed Datasets: data/raw/ and data/processed/ (Only 5 sample mock spots)
@@ -163,7 +162,6 @@ The project instructions reference historical datasets gathered from OpenStreetM
 | `/api/bookings` | GET | ❌ (`/api/v1/bookings`) | ✅ | Implemented | Active bookings with countdown |
 | `/api/bookings/{id}/end` | POST | ❌ (`/api/v1/bookings/{id}/end`) | ✅ | Implemented | Ends session, releases slot immediately |
 | `/api/predict-rush` | GET | ❌ Missing | ✅ | Implemented | Scikit-learn Random Forest model inference |
-| `/api/scan-sign` | POST | ❌ Missing | ✅ | Implemented | YOLOv8 / OCR + PostGIS auto-save feedback |
 
 * **Frontend Client**: Local frontend (`apps/web`) makes direct `fetch()` calls. Remote frontend (`frontend/src/lib/api.ts`) provides clean, typed asynchronous API helper functions.
 * **Concurrency Locking**: Remote `bookings.py` correctly uses `with_for_update()` on both the parking spot and active booking query to eliminate double-booking race conditions on the final available slot.
@@ -188,7 +186,6 @@ The project instructions reference historical datasets gathered from OpenStreetM
 * **Database**: Hosted on Supabase (needs unpausing / verification of credentials).
 * **Backend**: Intended for Render or Hugging Face Spaces.
   * No `render.yaml` or `Dockerfile` currently present in root or backend directory.
-  * `backend/models/sign_detector.pt` contains a placeholder string (`YOLOV8_WEIGHTS_PLACEHOLDER`), which will fail if YOLO attempts to load real PyTorch weights on startup without fallback handling.
 * **Frontend**: Configured for Next.js 14 / Vercel.
   * PWA manifest (`manifest.json`) and icons configured on remote branch.
   * Production environment variables (`NEXT_PUBLIC_API_URL`) require configuration on Vercel.
@@ -223,7 +220,7 @@ Milestone 4: Backend Decoupling & ML Alignment
 Milestone 5: Frontend-Backend Integration & PWA Verification
 ├── Verify live map rendering with all 136 Chandigarh spots
 ├── Test 2W/4W booking flow, nearest-neighbor routing, and active session countdown
-└── Verify PWA offline manifest & Sign Scanner feedback loop
+└── Verify PWA offline manifest & live Rush Predictor loop
 
 Milestone 6: Deployment & CI/CD Setup
 ├── Add Dockerfile & Render/Hugging Face deployment configurations

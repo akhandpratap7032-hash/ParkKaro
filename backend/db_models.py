@@ -19,7 +19,14 @@ class User(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     is_verified = Column(Boolean, nullable=False, default=False)
     verification_code = Column(String(10), nullable=True)
+    verification_expires_at = Column(DateTime(timezone=True), nullable=True)
     verified_at = Column(DateTime(timezone=True), nullable=True)
+    is_phone_verified = Column(Boolean, nullable=False, default=False)
+    phone_verification_code = Column(String(10), nullable=True)
+    phone_verification_expires_at = Column(DateTime(timezone=True), nullable=True)
+    phone_verified_at = Column(DateTime(timezone=True), nullable=True)
+    reset_code = Column(String(10), nullable=True)
+    reset_expires_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -45,7 +52,7 @@ class ActiveBooking(Base):
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     spot_id = Column(Integer, ForeignKey("parking_spots.id"), nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     user_name = Column(String, nullable=False)
     vehicle_type = Column(String, default="car")
     start_time = Column(DateTime(timezone=True), server_default=func.now())
@@ -71,7 +78,7 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    actor_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     actor_email = Column(String(255), nullable=False)
     action = Column(String(100), nullable=False)
     target_type = Column(String(64), nullable=True)

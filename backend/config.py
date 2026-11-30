@@ -10,7 +10,7 @@ load_dotenv(BASE_DIR / ".env")
 class Settings(BaseSettings):
     database_url: str = os.getenv(
         "DATABASE_URL",
-        "postgresql://postgres.isatsybreksmsliwmipj:Siddarth890@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres"
+        "postgresql://postgres.isatsybreksmsliwmipj:Siddarth890@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres"
     )
     api_port: int = int(os.getenv("PORT", os.getenv("API_PORT", 8000)))
     api_host: str = os.getenv("API_HOST", "0.0.0.0")
@@ -26,6 +26,25 @@ class Settings(BaseSettings):
     cookie_samesite: str = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
     login_rate_limit_max: int = int(os.getenv("LOGIN_RATE_LIMIT_MAX", 5))
     login_rate_limit_window_sec: int = int(os.getenv("LOGIN_RATE_LIMIT_WINDOW_SEC", 60))
+    resend_api_key: str = os.getenv("RESEND_API_KEY", "")
+    brevo_api_key: str = os.getenv("BREVO_API_KEY", "")
+    email_webhook_url: str = os.getenv("EMAIL_WEBHOOK_URL", "")
+    email_webhook_secret: str = os.getenv("EMAIL_WEBHOOK_SECRET", "")
+    smtp_host: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
+    smtp_port: int = int(os.getenv("SMTP_PORT", 587))
+    smtp_user: str = os.getenv("SMTP_USER", "")
+    smtp_password: str = os.getenv("SMTP_PASSWORD", "")
+    mail_from: str = os.getenv("MAIL_FROM", os.getenv("SMTP_FROM_EMAIL", ""))
+    mail_from_name: str = os.getenv("MAIL_FROM_NAME", "ParkKaro")
+    otp_expire_minutes: int = int(os.getenv("OTP_EXPIRE_MINUTES", 10))
+    otp_resend_cooldown_sec: int = int(os.getenv("OTP_RESEND_COOLDOWN_SEC", 30))
+    sms_webhook_url: str = os.getenv("SMS_WEBHOOK_URL", "")
+    sms_webhook_secret: str = os.getenv("SMS_WEBHOOK_SECRET", "")
+    twilio_account_sid: str = os.getenv("TWILIO_ACCOUNT_SID", "")
+    twilio_auth_token: str = os.getenv("TWILIO_AUTH_TOKEN", "")
+    twilio_from_number: str = os.getenv("TWILIO_FROM_NUMBER", "")
+    twilio_verify_service_sid: str = os.getenv("TWILIO_VERIFY_SERVICE_SID", "")
+    fast2sms_api_key: str = os.getenv("FAST2SMS_API_KEY", "")
 
     @property
     def cors_list(self):
@@ -34,8 +53,8 @@ class Settings(BaseSettings):
     @property
     def sqlalchemy_database_url(self) -> str:
         url = self.database_url
-        if ":6543/" in url:
-            url = url.replace(":6543/", ":5432/")
+        if "pooler.supabase.com:5432/" in url:
+            url = url.replace("pooler.supabase.com:5432/", "pooler.supabase.com:6543/")
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql+psycopg2://", 1)
         elif url.startswith("postgresql://") and not url.startswith("postgresql+"):

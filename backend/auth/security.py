@@ -14,11 +14,57 @@ from db_models import LoginAttempt
 # Precomputed valid bcrypt hash used to normalize timing when an email is unknown.
 _DUMMY_BCRYPT_HASH = bcrypt.hashpw(b"parkkaro-timing-equalizer-password", bcrypt.gensalt()).decode("utf-8")
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+_INDIAN_MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
+_E164_PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")
 
 
 def normalize_email(email: str) -> str:
     """Normalize and trim email addresses consistently."""
     return (email or "").strip().lower()
+
+
+def normalize_phone_lookup(phone: str | None) -> str | None:
+    """Normalize an Indian or E.164 mobile string to canonical E.164 form, or None if invalid."""
+    raw = (phone or "").strip()
+    if not raw:
+        return None
+    compact = re.sub(r"[\s().-]+", "", raw)
+    if compact.startswith("00"):
+        compact = "+" + compact[2:]
+    if compact.startswith("+"):
+        if compact.startswith("+91"):
+            national = compact[3:]
+            return f"+91{national}" if _INDIAN_MOBILE_RE.match(national) else None
+        return compact if _E164_PHONE_RE.match(compact) else None
+    digits = compact
+    if not digits.isdigit():
+        return None
+    if len(digits) == 10 and _INDIAN_MOBILE_RE.match(digits):
+        return f"+91{digits}"
+    if len(digits) == 11 and digits.startswith("0") and _INDIAN_MOBILE_RE.match(digits[1:]):
+        return f"+91{digits[1:]}"
+    if len(digits) == 12 and digits.startswith("91") and _INDIAN_MOBILE_RE.match(digits[2:]):
+        return f"+91{digits[2:]}"
+    return None
+
+
+def validate_phone_number(phone: str | None, *, required: bool = False) -> str | None:
+    """Validate and canonicalize Indian (+91) or E.164 mobile numbers."""
+    raw = (phone or "").strip()
+    if not raw:
+        if required:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Please provide a valid mobile number.",
+            )
+        return None
+    normalized = normalize_phone_lookup(raw)
+    if not normalized:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Please enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 number (+countrycode...).",
+        )
+    return normalized
 
 
 def validate_email_format(email: str) -> str:
