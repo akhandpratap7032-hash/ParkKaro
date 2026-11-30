@@ -37,6 +37,7 @@ from auth.sms_service import (
     SMSDeliveryError,
     is_sms_configured,
     send_phone_verification_sms,
+    verify_twilio_otp_code,
 )
 from config import settings
 from database import get_db
@@ -714,7 +715,7 @@ def send_phone_otp(
 
     otp_code, expires_at = _generate_otp()
     try:
-        send_phone_verification_sms(
+        delivery_provider = send_phone_verification_sms(
             to_phone=target_phone,
             code=otp_code,
             expires_minutes=settings.otp_expire_minutes,
@@ -725,7 +726,7 @@ def send_phone_otp(
     user = db.query(User).filter(User.id == user_id).first()
     user.phone_number = target_phone
     user.is_phone_verified = False
-    user.phone_verification_code = otp_code
+    user.phone_verification_code = "TWVERIFY" if delivery_provider == "twilio_verify" else otp_code
     user.phone_verification_expires_at = expires_at
     user.phone_verified_at = None
     db.commit()
@@ -760,13 +761,6 @@ def verify_phone_otp(
                 detail="Entered phone number does not match the number the OTP was sent to. Request a new code.",
             )
 
-    if len(code) != 6 or not code.isdigit():
-        record_failed_login(db, client_ip, verify_sms_key)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please enter a valid 6-digit numeric SMS code.",
-        )
-
     if getattr(current_user, "is_phone_verified", False) and current_user.phone_number:
         clear_login_failures(db, client_ip, verify_sms_key)
         return _build_auth_response(
@@ -777,6 +771,14 @@ def verify_phone_otp(
 
     aware_exp = _utc_aware(getattr(current_user, "phone_verification_expires_at", None))
     stored_code = (getattr(current_user, "phone_verification_code", None) or "").strip()
+    expected_digits_ok = code.isdigit() and ((4 <= len(code) <= 8) if stored_code == "TWVERIFY" else len(code) == 6)
+    if not expected_digits_ok:
+        record_failed_login(db, client_ip, verify_sms_key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid numeric SMS code.",
+        )
+
     if not stored_code or not aware_exp or datetime.now(timezone.utc) > aware_exp:
         record_failed_login(db, client_ip, verify_sms_key)
         raise HTTPException(
@@ -784,7 +786,18 @@ def verify_phone_otp(
             detail="SMS verification code has expired or was not requested. Send a new code.",
         )
 
-    if not secrets.compare_digest(stored_code, code):
+    if stored_code == "TWVERIFY":
+        try:
+            approved = verify_twilio_otp_code(to_phone=current_user.phone_number, code=code)
+        except SMSDeliveryError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+        if not approved:
+            record_failed_login(db, client_ip, verify_sms_key)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired SMS verification code. Please check your messages and try again.",
+            )
+    elif not secrets.compare_digest(stored_code, code):
         record_failed_login(db, client_ip, verify_sms_key)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
