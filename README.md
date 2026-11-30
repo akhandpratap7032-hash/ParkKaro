@@ -64,6 +64,7 @@ python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 - **Landing Page**: [http://localhost:8000/home](http://localhost:8000/home)
 - **Live Map & App UI**: [http://localhost:8000/](http://localhost:8000/)
+- **Driver Login & Dashboards**: [http://localhost:8000/auth](http://localhost:8000/auth) (`/dashboard`, `/dev-dashboard`)
 - **Health Check**: [http://localhost:8000/api/health](http://localhost:8000/api/health) (and `/api/v1/health`)
 - **Platform Stats**: [http://localhost:8000/api/stats](http://localhost:8000/api/stats) (and `/api/v1/stats`)
 - **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
