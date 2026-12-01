@@ -24,328 +24,253 @@
   <style>
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f8fafc;
-      background-image:
-        radial-gradient(circle at 10% 15%, rgba(255, 202, 32, 0.16), transparent 38%),
-        radial-gradient(circle at 90% 85%, rgba(28, 65, 120, 0.12), transparent 42%);
-      color: #1e2025;
+      background-color: #ffffff;
+      color: #111827;
     }
     .font-mono { font-family: 'JetBrains Mono', monospace; }
 
-    .auth-shell {
-      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.09);
+    .auth-card {
+      background-color: #faf9f5;
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.06);
     }
     .input-field {
+      background-color: #eceef0;
+      border: 1px solid #e2e5e9;
       transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
     }
     .input-field:focus {
       background-color: #ffffff;
-      border-color: #1c4178;
-      box-shadow: 0 0 0 3px rgba(255, 202, 32, 0.38);
+      border-color: #111827;
+      box-shadow: 0 0 0 3px rgba(255, 202, 32, 0.35);
       outline: none;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between antialiased">
+<body class="min-h-screen flex flex-col justify-between bg-white antialiased">
 
-  <!-- Top Header Navigation -->
-  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
-    <div class="max-w-5xl mx-auto w-full px-4 sm:px-6 h-16 flex items-center justify-between">
-      <a href="/home" class="inline-flex items-center group" aria-label="parkkaro home">
-        <img src="/static/parkkaro-logo.png?v=3" alt="parkkaro" class="h-8 sm:h-9 w-auto group-hover:scale-[1.03] transition-transform" />
+  <!-- Top Minimalist White Header -->
+  <header class="w-full bg-white">
+    <div class="max-w-6xl mx-auto w-full px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+      <a href="/home"
+        class="inline-flex items-center justify-center bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-base sm:text-[17px] tracking-tight px-4 py-1.5 rounded-full transition-colors shrink-0"
+        aria-label="parkkaro home">
+        parkkaro
       </a>
 
-      <div class="flex items-center gap-2">
-        <a href="/home" class="text-xs font-bold text-[#4B5563] hover:text-[#111827] hover:bg-slate-100 px-3.5 py-2 rounded-xl transition-colors">
-          Home
-        </a>
-        <a href="/" class="text-xs font-extrabold text-white bg-[#1C4178] hover:bg-[#153360] px-3.5 py-2 rounded-xl shadow-sm transition-colors flex items-center gap-1.5">
-          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
-          <span>Live Map</span>
-        </a>
-      </div>
+      <nav class="flex items-center gap-4 sm:gap-7 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
+        <a href="/home" class="hover:text-[#111827] transition-colors whitespace-nowrap">Home</a>
+        <a href="/auth" class="text-[#111827] font-semibold underline underline-offset-8 decoration-2 decoration-[#111827] whitespace-nowrap">Sign In / Sign Up</a>
+        <a href="/home#about" class="hidden sm:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">About Us</a>
+        <a href="/home#safety" class="hidden sm:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Safety</a>
+        <a href="/home#contact" class="hidden sm:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Contact Us</a>
+      </nav>
     </div>
   </header>
 
-  <!-- Main Auth Split Layout -->
-  <main class="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
-    <div class="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+  <!-- Main Centered Auth Section -->
+  <main class="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 pt-2 pb-12">
+    <!-- Centered Brand Pill & Title -->
+    <div class="text-center mb-6">
+      <span class="inline-block bg-[#1F2128] text-[#FFCA20] font-extrabold text-xs sm:text-[13px] tracking-tight px-4 py-1 rounded-full">
+        parkkaro
+      </span>
+      <h1 id="authTitle" class="text-[26px] sm:text-[32px] font-black text-[#111827] tracking-tight mt-3 leading-tight">
+        Sign In to ParkKaro
+      </h1>
+      <p id="authSubtitle" class="hidden text-xs sm:text-sm font-medium text-[#6B7280] mt-1.5"></p>
+    </div>
 
-      <!-- Left Feature Panel (Desktop) -->
-      <aside class="hidden lg:flex lg:col-span-5 flex-col justify-between rounded-[28px] bg-gradient-to-br from-[#1C4178] via-[#173664] to-[#0F2342] text-white p-8 shadow-2xl relative overflow-hidden">
-        <div class="absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#FFCA20]/15 blur-2xl pointer-events-none"></div>
-        <div class="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-sky-400/10 blur-2xl pointer-events-none"></div>
+    <!-- Centered Off-White Auth Card -->
+    <section class="w-full max-w-[430px] auth-card rounded-2xl overflow-hidden">
 
-        <div class="relative z-10">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFCA20] text-[#111827] text-[11px] font-black uppercase tracking-wider mb-6">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span>Smart Driver Pass</span>
-          </span>
+      <!-- Clean Two-Tab Underline Header -->
+      <div id="authTabsBar" class="grid grid-cols-2 border-b border-[#E5E7EB] bg-[#FAF9F5]">
+        <button type="button" id="tabLogin" onclick="switchAuthTab('login')"
+          class="py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center">
+          Sign In
+        </button>
+        <button type="button" id="tabSignup" onclick="switchAuthTab('signup')"
+          class="py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center">
+          Sign Up
+        </button>
+      </div>
 
-          <h2 class="text-3xl font-black leading-[1.15] tracking-tight">
-            Find, lock &amp; park without the guesswork.
-          </h2>
-          <p class="text-sm text-blue-100/85 mt-3 leading-relaxed">
-            Reserve legal two-wheeler and four-wheeler bays in seconds, view live rush forecasts, and carry one digital pass everywhere.
-          </p>
-        </div>
+      <!-- Contextual Verification Sub-bar (Shown in Verify / Forgot mode) -->
+      <div id="contextSubBar" class="hidden px-6 pt-4 pb-1 flex items-center justify-between text-xs border-b border-[#E5E7EB]/70 bg-white/40">
+        <button type="button" id="tabVerify" onclick="switchAuthTab('verify')" class="font-bold text-[#1C4178] hover:underline py-1">
+          Verify Email Code
+        </button>
+        <button type="button" onclick="switchAuthTab('login')" class="font-semibold text-[#6B7280] hover:text-[#111827] py-1">
+          Back to Sign In
+        </button>
+      </div>
 
-        <div class="relative z-10 space-y-3 my-8">
-          <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10">
-            <div class="w-9 h-9 rounded-xl bg-[#FFCA20]/20 text-[#FFCA20] flex items-center justify-center shrink-0">
-              <i data-lucide="clock" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <p class="text-xs font-extrabold text-white">Real-Time Slot Availability</p>
-              <p class="text-[11px] text-blue-100/80 mt-0.5">Live counts before you enter busy market zones.</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10">
-            <div class="w-9 h-9 rounded-xl bg-[#FFCA20]/20 text-[#FFCA20] flex items-center justify-center shrink-0">
-              <i data-lucide="ticket" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <p class="text-xs font-extrabold text-white">Instant Digital Pass</p>
-              <p class="text-[11px] text-blue-100/80 mt-0.5">Quick check-in and one-tap session completion.</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10">
-            <div class="w-9 h-9 rounded-xl bg-[#FFCA20]/20 text-[#FFCA20] flex items-center justify-center shrink-0">
-              <i data-lucide="shield-check" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <p class="text-xs font-extrabold text-white">Verified Account Access</p>
-              <p class="text-[11px] text-blue-100/80 mt-0.5">Email OTP protection &amp; easy password recovery.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-[11px] text-blue-100/75 font-semibold">
-          <span>Indore &bull; Chandigarh &bull; Goa</span>
-          <span class="text-[#FFCA20] font-bold">2W &amp; 4W Parking</span>
-        </div>
-      </aside>
-
-      <!-- Right Auth Card -->
-      <section class="lg:col-span-7 bg-white rounded-[28px] border border-slate-200/90 p-6 sm:p-9 auth-shell flex flex-col justify-center">
-
-        <!-- Header Title -->
-        <div class="mb-6">
-          <div class="flex items-center gap-2 mb-2 lg:hidden">
-            <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FFCA20]"></span>
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#1C4178]">ParkKaro Driver Account</span>
-          </div>
-          <h1 id="authTitle" class="text-2xl sm:text-[28px] font-black text-[#111827] tracking-tight">Create Driver Account</h1>
-          <p id="authSubtitle" class="text-xs sm:text-sm font-medium text-[#6B7280] mt-1">Sign up to reserve parking slots and manage your digital pass</p>
-        </div>
-
-        <!-- Segmented Tab Switcher -->
-        <div class="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1.5 mb-6 text-xs font-bold">
-          <button id="tabSignup" onclick="switchAuthTab('signup')" class="py-2.5 rounded-xl bg-white text-[#111827] font-extrabold shadow-sm transition-all text-center">
-            Sign Up
-          </button>
-          <button id="tabLogin" onclick="switchAuthTab('login')" class="py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center">
-            Sign In
-          </button>
-          <button id="tabVerify" onclick="switchAuthTab('verify')" class="py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center">
-            Verify Code
-          </button>
-        </div>
-
-        <!-- Google OAuth Option (Shown on Sign Up & Sign In tabs) -->
-        <div id="googleAuthSection" class="mb-5">
-          <button type="button" id="googleOAuthBtn" onclick="handleGoogleOAuth()"
-            class="w-full py-3 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-xl text-sm font-bold text-[#111827] shadow-sm transition-all flex items-center justify-center gap-2.5">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
-              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
-            </svg>
-            <span>Continue with Google</span>
-          </button>
-          <div class="relative flex items-center justify-center my-4">
-            <div class="border-t border-slate-200 w-full"></div>
-            <span class="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">or with email</span>
-            <div class="border-t border-slate-200 w-full"></div>
-          </div>
-        </div>
-
+      <div class="p-6 sm:p-7">
         <!-- Alert Box -->
-        <div id="authAlert" class="hidden rounded-2xl p-3.5 text-xs font-semibold mb-5 flex items-start gap-2.5">
+        <div id="authAlert" class="hidden rounded-xl p-3 text-xs font-semibold mb-4 flex items-start gap-2.5">
           <i id="authAlertIcon" data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
           <div id="authAlertText" class="flex-1"></div>
         </div>
 
-        <!-- 1. SIGN UP FORM -->
-        <form id="signupForm" onsubmit="handleSignup(event)" class="space-y-4">
+        <!-- 1. LOGIN FORM (Default) -->
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-[#374151] mb-1.5">Full Name</label>
+            <label for="loginIdentifier" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email or Phone Number</label>
             <div class="relative">
-              <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+              <i data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5"></i>
+              <input type="text" id="loginIdentifier" required placeholder="Enter your email or phone number"
+                class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
+            </div>
+          </div>
+
+          <div>
+            <label for="loginPassword" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Password</label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5"></i>
+              <input type="password" id="loginPassword" required placeholder="Enter your password"
+                class="input-field w-full pl-10 pr-10 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
+              <button type="button" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Show password"
+                class="absolute right-3 top-2.5 text-slate-500 hover:text-[#111827] p-0.5 transition-colors">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="text-right mt-1.5">
+              <button type="button" id="forgotPasswordLink" onclick="openForgotPassword()"
+                class="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] underline underline-offset-2">
+                Forgot password?
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="loginBtn"
+            class="w-full py-3 px-4 bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-extrabold text-xs sm:text-[13px] uppercase tracking-wider rounded-full shadow-sm transition-all flex items-center justify-center gap-2">
+            <span>SIGN IN</span>
+          </button>
+        </form>
+
+        <!-- 2. SIGN UP FORM -->
+        <form id="signupForm" onsubmit="handleSignup(event)" class="space-y-3.5 hidden">
+          <div>
+            <label for="signupName" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Full Name</label>
+            <div class="relative">
+              <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
               <input type="text" id="signupName" required placeholder="e.g. Rahul Sharma"
-                class="input-field w-full pl-10 pr-3.5 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-[#374151] mb-1.5">Email Address</label>
+            <label for="signupEmail" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email Address</label>
             <div class="relative">
-              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+              <i data-lucide="mail" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
               <input type="email" id="signupEmail" required placeholder="name@example.com"
-                class="input-field w-full pl-10 pr-3.5 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-[#374151] mb-1.5">Phone Number (+91)</label>
+              <label for="signupPhone" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Phone Number (+91)</label>
               <div class="relative">
-                <i data-lucide="phone" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                <i data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
                 <input type="tel" id="signupPhone" placeholder="+91 98765 43210"
-                  class="input-field w-full pl-10 pr-3 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                  class="input-field w-full pl-10 pr-3 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
               </div>
             </div>
             <div>
-              <label class="block text-xs font-bold text-[#374151] mb-1.5">Vehicle Plate</label>
+              <label for="signupVehicle" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Vehicle Plate</label>
               <div class="relative">
-                <i data-lucide="car" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                <i data-lucide="car" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
                 <input type="text" id="signupVehicle" placeholder="MP09 AB 1234"
-                  class="input-field w-full pl-10 pr-3 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-bold uppercase text-[#111827]">
+                  class="input-field w-full pl-10 pr-3 py-2.5 rounded-xl text-sm font-bold uppercase text-[#111827] placeholder:text-slate-400 placeholder:font-normal placeholder:normal-case">
               </div>
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-[#374151] mb-1.5">Password</label>
+            <label for="signupPassword" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Password</label>
             <div class="relative">
-              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-              <input type="password" id="signupPassword" required minlength="8" placeholder="At least 8 characters (letters + numbers)"
-                class="input-field w-full pl-10 pr-10 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input type="password" id="signupPassword" required minlength="8" placeholder="8+ chars (letters + numbers)"
+                class="input-field w-full pl-10 pr-10 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
               <button type="button" onclick="togglePasswordVisibility('signupPassword', this)" aria-label="Show password"
-                class="absolute right-3 top-3 text-slate-400 hover:text-[#1C4178] p-0.5 transition-colors">
+                class="absolute right-3 top-2.5 text-slate-500 hover:text-[#111827] p-0.5 transition-colors">
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
 
           <button type="submit" id="signupBtn"
-            class="w-full py-3.5 px-4 bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md shadow-amber-300/30 transition-all flex items-center justify-center gap-2">
-            <span>Create Account &amp; Send Code</span>
-            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            class="w-full py-3 px-4 bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-extrabold text-xs sm:text-[13px] uppercase tracking-wider rounded-full shadow-sm transition-all flex items-center justify-center gap-2">
+            <span>CREATE ACCOUNT &amp; SEND CODE</span>
           </button>
         </form>
 
-        <!-- 2. VERIFICATION FORM -->
+        <!-- 3. VERIFICATION FORM -->
         <form id="verifyForm" onsubmit="handleVerify(event)" class="space-y-4 hidden">
-          <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+          <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2.5">
             <i data-lucide="mail-check" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
             <div>
-              <span class="font-extrabold">Email Verification Required</span>
+              <span class="font-bold">Email Verification Required</span>
               <p class="text-[11px] text-amber-800 mt-0.5" id="verifyHintText">Enter the 6-digit verification code sent to your email address (check Spam/Promotions if needed).</p>
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-[#374151] mb-1.5">Registered Email</label>
+            <label for="verifyEmail" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Registered Email</label>
             <div class="relative">
-              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+              <i data-lucide="mail" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
               <input type="email" id="verifyEmail" required placeholder="name@example.com"
-                class="input-field w-full pl-10 pr-3.5 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827]">
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-[#374151] mb-1.5">6-Digit Verification Code</label>
+            <label for="verifyCode" class="block text-xs font-semibold text-[#1E2025] mb-1.5">6-Digit Verification Code</label>
             <input type="text" id="verifyCode" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"
-              class="input-field w-full px-4 py-3.5 bg-slate-50/80 border border-slate-200 rounded-xl text-center font-mono text-2xl tracking-[0.35em] font-black text-[#1C4178]">
+              class="input-field w-full px-4 py-3 rounded-xl text-center font-mono text-2xl tracking-[0.35em] font-black text-[#111827]">
           </div>
 
           <button type="submit" id="verifyBtn"
-            class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            <span>Verify &amp; Activate Account</span>
+            class="w-full py-3 px-4 bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-extrabold text-xs sm:text-[13px] uppercase tracking-wider rounded-full shadow-sm transition-all flex items-center justify-center gap-2">
+            <span>VERIFY &amp; ACTIVATE ACCOUNT</span>
           </button>
 
           <button type="button" id="resendBtn" onclick="handleResendCode()"
-            class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-[#1C4178] font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2">
+            class="w-full py-2.5 px-4 bg-white hover:bg-slate-50 border border-[#E2E5E9] text-[#111827] font-bold text-xs rounded-full transition-all flex items-center justify-center gap-2">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             <span>Resend Verification Code</span>
           </button>
         </form>
 
-        <!-- 3. LOGIN FORM -->
-        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4 hidden">
-          <div>
-            <label class="block text-xs font-bold text-[#374151] mb-1.5">Email or Phone Number</label>
-            <div class="relative">
-              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-              <input type="text" id="loginIdentifier" required placeholder="name@example.com or +91 98765 43210"
-                class="input-field w-full pl-10 pr-3.5 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
-            </div>
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-bold text-[#374151]">Password</label>
-              <button type="button" id="forgotPasswordLink" onclick="openForgotPassword()"
-                class="text-xs font-bold text-[#1C4178] hover:underline">
-                Forgot password?
-              </button>
-            </div>
-            <div class="relative">
-              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-              <input type="password" id="loginPassword" required placeholder="Enter your password"
-                class="input-field w-full pl-10 pr-10 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
-              <button type="button" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Show password"
-                class="absolute right-3 top-3 text-slate-400 hover:text-[#1C4178] p-0.5 transition-colors">
-                <i data-lucide="eye" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-
-          <button type="submit" id="loginBtn"
-            class="w-full py-3.5 px-4 bg-[#1C4178] hover:bg-[#153360] active:scale-[0.99] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md shadow-blue-900/15 transition-all flex items-center justify-center gap-2">
-            <span>Sign In</span>
-            <i data-lucide="log-in" class="w-4 h-4"></i>
-          </button>
-
-          <p class="text-center text-xs text-slate-500 pt-1">
-            New to ParkKaro?
-            <button type="button" onclick="switchAuthTab('signup')" class="font-bold text-[#1C4178] hover:underline">Create an account</button>
-          </p>
-        </form>
-
         <!-- 4. FORGOT & RESET PASSWORD FORM -->
         <div id="forgotForm" class="space-y-4 hidden">
           <form id="forgotRequestForm" onsubmit="handleForgotRequest(event)" class="space-y-4">
-            <div class="bg-blue-50/90 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900 flex items-start gap-2.5">
+            <div class="bg-blue-50/90 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 flex items-start gap-2.5">
               <i data-lucide="key-round" class="w-4 h-4 text-[#1C4178] shrink-0 mt-0.5"></i>
               <div>
-                <span class="font-extrabold">Password Recovery</span>
+                <span class="font-bold">Password Recovery</span>
                 <p class="text-[11px] text-blue-800 mt-0.5">Enter your registered email to receive a 6-digit password reset code.</p>
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-[#374151] mb-1.5">Registered Email</label>
+              <label for="forgotEmail" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Registered Email</label>
               <div class="relative">
-                <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                <i data-lucide="mail" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
                 <input type="email" id="forgotEmail" required placeholder="name@example.com"
-                  class="input-field w-full pl-10 pr-3.5 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                  class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827]">
               </div>
             </div>
 
             <button type="submit" id="forgotSendBtn"
-              class="w-full py-3.5 px-4 bg-[#1C4178] hover:bg-[#153360] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md shadow-blue-900/15 transition-all flex items-center justify-center gap-2">
-              <i data-lucide="send" class="w-4 h-4"></i>
-              <span>Send Reset Code</span>
+              class="w-full py-3 px-4 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-extrabold text-xs sm:text-[13px] uppercase tracking-wider rounded-full shadow-sm transition-all flex items-center justify-center gap-2">
+              <span>SEND RESET CODE</span>
             </button>
 
-            <div class="flex items-center justify-between text-xs font-bold pt-1">
-              <button type="button" onclick="switchForgotStage(true)" class="text-[#1C4178] hover:underline">
+            <div class="flex items-center justify-between text-xs font-semibold pt-1">
+              <button type="button" onclick="switchForgotStage(true)" class="text-[#2563EB] hover:underline">
                 Already have a reset code?
               </button>
               <button type="button" onclick="switchAuthTab('login')" class="text-slate-500 hover:text-[#111827]">
@@ -354,47 +279,47 @@
             </div>
           </form>
 
-          <form id="resetPasswordForm" onsubmit="handleResetPassword(event)" class="space-y-4 hidden">
-            <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+          <form id="resetPasswordForm" onsubmit="handleResetPassword(event)" class="space-y-3.5 hidden">
+            <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2.5">
               <i data-lucide="mail-check" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
               <div>
-                <span class="font-extrabold">Enter Reset Code &amp; New Password</span>
+                <span class="font-bold">Enter Reset Code &amp; New Password</span>
                 <p class="text-[11px] text-amber-800 mt-0.5" id="resetHintText">Check your inbox for the 6-digit password reset code.</p>
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-[#374151] mb-1.5">Registered Email</label>
+              <label for="resetEmail" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Registered Email</label>
               <input type="email" id="resetEmail" required placeholder="name@example.com"
-                class="input-field w-full px-3.5 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                class="input-field w-full px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827]">
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-[#374151] mb-1.5">6-Digit Reset Code</label>
+              <label for="resetCode" class="block text-xs font-semibold text-[#1E2025] mb-1.5">6-Digit Reset Code</label>
               <input type="text" id="resetCode" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"
-                class="input-field w-full px-4 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-center font-mono text-2xl tracking-[0.35em] font-black text-[#1C4178]">
+                class="input-field w-full px-4 py-2.5 rounded-xl text-center font-mono text-xl tracking-[0.35em] font-black text-[#111827]">
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-bold text-[#374151] mb-1.5">New Password</label>
+                <label for="resetNewPassword" class="block text-xs font-semibold text-[#1E2025] mb-1.5">New Password</label>
                 <div class="relative">
-                  <input type="password" id="resetNewPassword" required minlength="8" placeholder="8+ chars (letters + numbers)"
-                    class="input-field w-full pl-3.5 pr-9 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                  <input type="password" id="resetNewPassword" required minlength="8" placeholder="8+ chars"
+                    class="input-field w-full pl-3.5 pr-9 py-2.5 rounded-xl text-sm font-medium text-[#111827]">
                   <button type="button" onclick="togglePasswordVisibility('resetNewPassword', this)" aria-label="Show password"
-                    class="absolute right-2.5 top-3 text-slate-400 hover:text-[#1C4178] p-0.5">
+                    class="absolute right-2.5 top-2.5 text-slate-500 hover:text-[#111827] p-0.5">
                     <i data-lucide="eye" class="w-4 h-4"></i>
                   </button>
                 </div>
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-[#374151] mb-1.5">Confirm Password</label>
+                <label for="resetConfirmPassword" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Confirm Password</label>
                 <div class="relative">
                   <input type="password" id="resetConfirmPassword" required minlength="8" placeholder="Re-enter password"
-                    class="input-field w-full pl-3.5 pr-9 py-3 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-medium text-[#111827]">
+                    class="input-field w-full pl-3.5 pr-9 py-2.5 rounded-xl text-sm font-medium text-[#111827]">
                   <button type="button" onclick="togglePasswordVisibility('resetConfirmPassword', this)" aria-label="Show password"
-                    class="absolute right-2.5 top-3 text-slate-400 hover:text-[#1C4178] p-0.5">
+                    class="absolute right-2.5 top-2.5 text-slate-500 hover:text-[#111827] p-0.5">
                     <i data-lucide="eye" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -402,13 +327,12 @@
             </div>
 
             <button type="submit" id="resetSubmitBtn"
-              class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
-              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-              <span>Update Password</span>
+              class="w-full py-3 px-4 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-extrabold text-xs sm:text-[13px] uppercase tracking-wider rounded-full shadow-sm transition-all flex items-center justify-center gap-2">
+              <span>UPDATE PASSWORD</span>
             </button>
 
-            <div class="flex items-center justify-between text-xs font-bold pt-1">
-              <button type="button" id="forgotResendBtn" onclick="handleResendResetCode()" class="text-[#1C4178] hover:underline">
+            <div class="flex items-center justify-between text-xs font-semibold pt-1">
+              <button type="button" id="forgotResendBtn" onclick="handleResendResetCode()" class="text-[#2563EB] hover:underline">
                 Resend Reset Code
               </button>
               <button type="button" onclick="switchAuthTab('login')" class="text-slate-500 hover:text-[#111827]">
@@ -418,9 +342,50 @@
           </form>
         </div>
 
+        <!-- Google OAuth Option (Below Primary Submit + OR Divider) -->
+        <div id="googleAuthSection" class="mt-4">
+          <div class="relative flex items-center justify-center mb-4">
+            <div class="border-t border-[#E5E7EB] w-full"></div>
+            <span class="bg-[#FAF9F5] px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">OR</span>
+            <div class="border-t border-[#E5E7EB] w-full"></div>
+          </div>
+
+          <button type="button" id="googleOAuthBtn" onclick="handleGoogleOAuth()"
+            class="w-full py-2.5 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-[#E2E5E9] rounded-full text-xs sm:text-[13px] font-extrabold text-[#111827] uppercase tracking-wide shadow-sm transition-all flex items-center justify-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>CONTINUE WITH GOOGLE</span>
+          </button>
+
+          <p id="authLoginFooter" class="text-center text-xs text-[#4B5563] mt-5">
+            New to ParkKaro?
+            <button type="button" onclick="switchAuthTab('signup')" class="font-semibold text-[#2563EB] hover:text-[#1D4ED8] underline underline-offset-2 ml-0.5">
+              Create an account
+            </button>
+          </p>
+
+          <div id="authSignupFooter" class="hidden text-center text-xs text-[#4B5563] mt-5 space-y-1.5">
+            <p>
+              Already have an account?
+              <button type="button" onclick="switchAuthTab('login')" class="font-semibold text-[#2563EB] hover:text-[#1D4ED8] underline underline-offset-2 ml-0.5">
+                Sign in
+              </button>
+            </p>
+            <p>
+              <button type="button" onclick="switchAuthTab('verify')" class="text-[11px] font-medium text-[#6B7280] hover:text-[#111827] underline underline-offset-2">
+                Have a 6-digit verification code?
+              </button>
+            </p>
+          </div>
+        </div>
+
         <!-- Success Profile Card (When Logged In) -->
         <div id="loggedInCard" class="hidden text-center py-2 space-y-4">
-          <div class="w-16 h-16 rounded-full bg-emerald-100 border-2 border-emerald-300 text-emerald-700 mx-auto flex items-center justify-center shadow-md">
+          <div class="w-16 h-16 rounded-full bg-emerald-100 border-2 border-emerald-300 text-emerald-700 mx-auto flex items-center justify-center shadow-sm">
             <i data-lucide="check" class="w-8 h-8"></i>
           </div>
           <div>
@@ -433,7 +398,7 @@
           </div>
 
           <!-- Mobile Number & Optional SMS OTP Verification -->
-          <div id="phoneVerifySection" class="text-left rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+          <div id="phoneVerifySection" class="text-left rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-black text-[#111827] flex items-center gap-1.5">
                 <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#1C4178]"></i>
@@ -446,15 +411,15 @@
 
             <div class="flex flex-col sm:flex-row gap-2">
               <input type="tel" id="profilePhoneInput" placeholder="+91 98765 43210"
-                class="input-field flex-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#111827]">
+                class="input-field flex-1 px-3 py-2 rounded-xl text-xs font-semibold text-[#111827]">
               <button type="button" id="savePhoneBtn" onclick="handleSavePhone()"
-                class="px-3.5 py-2.5 bg-white hover:bg-slate-100 border border-slate-200 text-[#1C4178] font-bold text-xs rounded-xl transition-all shrink-0">
+                class="px-3.5 py-2 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-[#111827] font-bold text-xs rounded-xl transition-all shrink-0">
                 Save Number
               </button>
             </div>
 
             <button type="button" id="sendPhoneOtpBtn" onclick="handleSendPhoneOtp()"
-              class="w-full py-2.5 px-3 bg-[#1C4178] hover:bg-[#153360] text-white font-black text-[11px] uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-1.5">
+              class="w-full py-2.5 px-3 bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-[11px] uppercase tracking-wider rounded-full transition-all flex items-center justify-center gap-1.5">
               <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
               <span>Send SMS Code to Verify Phone</span>
             </button>
@@ -462,7 +427,7 @@
             <div id="phoneOtpBox" class="hidden space-y-2 pt-1">
               <div class="flex gap-2">
                 <input type="text" id="phoneOtpCode" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="6-digit SMS code"
-                  class="input-field flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-center font-mono text-sm font-black tracking-widest text-[#1C4178]">
+                  class="input-field flex-1 px-3 py-2 rounded-xl text-center font-mono text-sm font-black tracking-widest text-[#111827]">
                 <button type="button" id="verifyPhoneOtpBtn" onclick="handleVerifyPhoneOtp()"
                   class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] uppercase rounded-xl transition-all shrink-0">
                   Verify Phone
@@ -476,26 +441,26 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <a href="/" class="sm:col-span-1 py-2.5 px-3 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-xs uppercase rounded-xl transition-all flex items-center justify-center gap-1.5">
+            <a href="/" class="sm:col-span-1 py-2.5 px-3 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
               <i data-lucide="map-pin" class="w-4 h-4"></i>
               <span>Live Map</span>
             </a>
-            <a href="/dashboard" id="loggedInDashLink" class="sm:col-span-1 py-2.5 px-3 bg-[#1C4178] hover:bg-[#153360] text-white font-bold text-xs uppercase rounded-xl transition-all flex items-center justify-center gap-1.5">
+            <a href="/dashboard" id="loggedInDashLink" class="sm:col-span-1 py-2.5 px-3 bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
               <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
               <span>Dashboard</span>
             </a>
-            <button onclick="handleLogout()" class="sm:col-span-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase rounded-xl transition-all">
+            <button onclick="handleLogout()" class="sm:col-span-1 py-2.5 px-3 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-slate-700 font-bold text-xs uppercase rounded-full transition-all">
               Log Out
             </button>
           </div>
         </div>
 
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 
-  <!-- Bottom Footer -->
-  <footer class="max-w-5xl mx-auto w-full px-4 text-center text-[11px] text-slate-400 py-4">
+  <!-- Minimal Bottom Spacer -->
+  <footer class="w-full px-4 text-center text-[11px] text-slate-400 py-4">
     &copy; 2026 ParkKaro &middot; Smart Urban Parking
   </footer>
 
@@ -521,7 +486,7 @@
       const alertBox = document.getElementById('authAlert');
       const alertText = document.getElementById('authAlertText');
 
-      alertBox.className = "rounded-2xl p-3.5 text-xs font-semibold mb-5 flex items-start gap-2.5 " +
+      alertBox.className = "rounded-xl p-3 text-xs font-semibold mb-4 flex items-start gap-2.5 " +
         (type === "error" ? "bg-rose-50 text-rose-800 border border-rose-200" :
          type === "success" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" :
          "bg-blue-50 text-blue-800 border border-blue-200");
@@ -542,6 +507,8 @@
       const verifyForm = document.getElementById('verifyForm');
       const forgotForm = document.getElementById('forgotForm');
       const loggedInCard = document.getElementById('loggedInCard');
+      const authTabsBar = document.getElementById('authTabsBar');
+      const contextSubBar = document.getElementById('contextSubBar');
 
       const tabSignup = document.getElementById('tabSignup');
       const tabLogin = document.getElementById('tabLogin');
@@ -555,36 +522,46 @@
       loginForm.classList.add('hidden');
       verifyForm.classList.add('hidden');
       forgotForm.classList.add('hidden');
+      if (authTabsBar) authTabsBar.classList.remove('hidden');
+      if (contextSubBar) contextSubBar.classList.toggle('hidden', tab !== 'verify' && tab !== 'forgot');
 
       const googleSection = document.getElementById('googleAuthSection');
       if (googleSection) {
         googleSection.classList.toggle('hidden', tab !== 'signup' && tab !== 'login');
       }
+      const loginFooter = document.getElementById('authLoginFooter');
+      const signupFooter = document.getElementById('authSignupFooter');
+      if (loginFooter) loginFooter.classList.toggle('hidden', tab !== 'login');
+      if (signupFooter) signupFooter.classList.toggle('hidden', tab !== 'signup');
 
-      tabSignup.className = "py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center";
-      tabLogin.className = "py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center";
-      tabVerify.className = "py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center";
+      tabLogin.className = "py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center";
+      tabSignup.className = "py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center";
+      if (tabVerify) {
+        tabVerify.className = "font-bold text-[#1C4178] hover:underline py-1";
+      }
 
       if (tab === 'signup') {
         signupForm.classList.remove('hidden');
-        tabSignup.className = "py-2.5 rounded-xl bg-white text-[#111827] font-extrabold shadow-sm transition-all text-center";
-        title.innerText = "Create Driver Account";
-        subtitle.innerText = "Sign up to reserve parking slots and manage your digital pass";
+        tabSignup.className = "py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center";
+        title.innerText = "Create ParkKaro Account";
+        subtitle.classList.add('hidden');
       } else if (tab === 'login') {
         loginForm.classList.remove('hidden');
-        tabLogin.className = "py-2.5 rounded-xl bg-white text-[#111827] font-extrabold shadow-sm transition-all text-center";
-        title.innerText = "Welcome Back";
-        subtitle.innerText = "Sign in to access your active bookings and digital parking pass";
+        tabLogin.className = "py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center";
+        title.innerText = "Sign In to ParkKaro";
+        subtitle.classList.add('hidden');
       } else if (tab === 'verify') {
         verifyForm.classList.remove('hidden');
-        tabVerify.className = "py-2.5 rounded-xl bg-white text-[#111827] font-extrabold shadow-sm transition-all text-center";
+        if (tabVerify) tabVerify.className = "font-extrabold text-[#111827] underline py-1";
         title.innerText = "Verify Your Email";
         subtitle.innerText = "Enter the 6-digit verification code sent to your email";
+        subtitle.classList.remove('hidden');
       } else if (tab === 'forgot') {
         forgotForm.classList.remove('hidden');
         switchForgotStage(false);
         title.innerText = "Reset Password";
         subtitle.innerText = "Verify your email with a 6-digit code to set a new password";
+        subtitle.classList.remove('hidden');
       }
       lucide.createIcons();
     }
@@ -673,7 +650,7 @@
         showAlert(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<span>Create Account &amp; Send Code</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+        btn.innerHTML = `<span>CREATE ACCOUNT &amp; SEND CODE</span>`;
         lucide.createIcons();
       }
     }
@@ -713,7 +690,7 @@
         showAlert(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Verify &amp; Activate Account</span>`;
+        btn.innerHTML = `<span>VERIFY &amp; ACTIVATE ACCOUNT</span>`;
         lucide.createIcons();
       }
     }
@@ -805,7 +782,7 @@
         showAlert(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<span>Sign In</span><i data-lucide="log-in" class="w-4 h-4"></i>`;
+        btn.innerHTML = `<span>SIGN IN</span>`;
         lucide.createIcons();
       }
     }
@@ -852,7 +829,7 @@
       await _sendResetCodeEmail(
         email,
         btn,
-        `<i data-lucide="send" class="w-4 h-4"></i><span>Send Reset Code</span>`
+        `<span>SEND RESET CODE</span>`
       );
     }
 
@@ -904,7 +881,7 @@
         showAlert(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Update Password</span>`;
+        btn.innerHTML = `<span>UPDATE PASSWORD</span>`;
         lucide.createIcons();
       }
     }
@@ -1045,6 +1022,10 @@
       document.getElementById('loginForm').classList.add('hidden');
       document.getElementById('verifyForm').classList.add('hidden');
       document.getElementById('forgotForm').classList.add('hidden');
+      const authTabsBar = document.getElementById('authTabsBar');
+      if (authTabsBar) authTabsBar.classList.add('hidden');
+      const contextSubBar = document.getElementById('contextSubBar');
+      if (contextSubBar) contextSubBar.classList.add('hidden');
       const googleSection = document.getElementById('googleAuthSection');
       if (googleSection) googleSection.classList.add('hidden');
 
@@ -1071,7 +1052,9 @@
       }).catch(() => {});
 
       document.getElementById('authTitle').innerText = "Account Active";
-      document.getElementById('authSubtitle').innerText = "Your ParkKaro driver session is active and ready";
+      const subtitle = document.getElementById('authSubtitle');
+      subtitle.innerText = "Your ParkKaro driver session is active and ready";
+      subtitle.classList.remove('hidden');
       lucide.createIcons();
     }
 

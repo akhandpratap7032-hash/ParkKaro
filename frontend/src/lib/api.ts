@@ -182,7 +182,15 @@ export async function signup(payload: {
   return data;
 }
 
-export async function login(payload: { email: string; password: string }): Promise<AuthUser> {
+export function getBackendOrigin(): string {
+  return API_BASE_URL;
+}
+
+export async function login(payload: {
+  email?: string;
+  email_or_phone?: string;
+  password: string;
+}): Promise<AuthUser> {
   const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -191,6 +199,46 @@ export async function login(payload: { email: string; password: string }): Promi
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Invalid credentials");
+  return data;
+}
+
+export async function resendVerificationCode(email: string): Promise<{ status?: string; message?: string }> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/resend-code`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ email }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Failed to resend verification code");
+  return data;
+}
+
+export async function forgotPassword(email: string): Promise<{ message?: string }> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ email }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Failed to send reset code");
+  return data;
+}
+
+export async function resetPassword(payload: {
+  email: string;
+  reset_code: string;
+  new_password: string;
+}): Promise<{ message?: string }> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Password reset failed");
   return data;
 }
 
