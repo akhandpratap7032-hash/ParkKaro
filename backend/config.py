@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     twilio_from_number: str = os.getenv("TWILIO_FROM_NUMBER", "")
     twilio_verify_service_sid: str = os.getenv("TWILIO_VERIFY_SERVICE_SID", "")
     fast2sms_api_key: str = os.getenv("FAST2SMS_API_KEY", "")
+    supabase_url: str = os.getenv("SUPABASE_URL", "https://isatsybreksmsliwmipj.supabase.co").strip().rstrip("/")
+    supabase_anon_key: str = os.getenv(
+        "SUPABASE_ANON_KEY",
+        "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0",
+    ).strip()
 
     @property
     def cors_list(self):

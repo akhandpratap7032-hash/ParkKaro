@@ -14,6 +14,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase Auth JS (Google OAuth) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -150,6 +152,25 @@
           <button id="tabVerify" onclick="switchAuthTab('verify')" class="py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center">
             Verify Code
           </button>
+        </div>
+
+        <!-- Google OAuth Option (Shown on Sign Up & Sign In tabs) -->
+        <div id="googleAuthSection" class="mb-5">
+          <button type="button" id="googleOAuthBtn" onclick="handleGoogleOAuth()"
+            class="w-full py-3 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-xl text-sm font-bold text-[#111827] shadow-sm transition-all flex items-center justify-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+          <div class="relative flex items-center justify-center my-4">
+            <div class="border-t border-slate-200 w-full"></div>
+            <span class="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">or with email</span>
+            <div class="border-t border-slate-200 w-full"></div>
+          </div>
         </div>
 
         <!-- Alert Box -->
@@ -534,6 +555,11 @@
       loginForm.classList.add('hidden');
       verifyForm.classList.add('hidden');
       forgotForm.classList.add('hidden');
+
+      const googleSection = document.getElementById('googleAuthSection');
+      if (googleSection) {
+        googleSection.classList.toggle('hidden', tab !== 'signup' && tab !== 'login');
+      }
 
       tabSignup.className = "py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center";
       tabLogin.className = "py-2.5 rounded-xl text-[#6B7280] hover:text-[#111827] transition-all text-center";
@@ -1019,6 +1045,8 @@
       document.getElementById('loginForm').classList.add('hidden');
       document.getElementById('verifyForm').classList.add('hidden');
       document.getElementById('forgotForm').classList.add('hidden');
+      const googleSection = document.getElementById('googleAuthSection');
+      if (googleSection) googleSection.classList.add('hidden');
 
       const loggedInCard = document.getElementById('loggedInCard');
       const mapLink = loggedInCard.querySelector('a[href="/"]');
@@ -1047,10 +1075,104 @@
       lucide.createIcons();
     }
 
+    const DEFAULT_SUPABASE_URL = "https://isatsybreksmsliwmipj.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0";
+    let _supabaseClient = null;
+
+    async function getSupabaseClient() {
+      if (_supabaseClient) return _supabaseClient;
+      if (!window.supabase || !window.supabase.createClient) {
+        throw new Error("Google sign-in library failed to load. Please refresh the page.");
+      }
+      let url = DEFAULT_SUPABASE_URL;
+      let key = DEFAULT_SUPABASE_ANON_KEY;
+      try {
+        const cfgRes = await fetch(`${API_BASE_URL}/api/auth/oauth/config`);
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          if (cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
+            url = cfg.supabase_url;
+            key = cfg.supabase_anon_key;
+          }
+        }
+      } catch (_) {}
+      _supabaseClient = window.supabase.createClient(url, key);
+      return _supabaseClient;
+    }
+
+    async function handleGoogleOAuth() {
+      hideAlert();
+      const btn = document.getElementById('googleOAuthBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const client = await getSupabaseClient();
+        const nextSuffix = safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '';
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: `${window.location.origin}/auth${nextSuffix}`,
+          },
+        });
+        if (error) throw new Error(error.message);
+      } catch (err) {
+        showAlert(err.message || "Unable to start Google sign-in.", "error");
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function _completeOAuthCallbackIfPresent() {
+      const qParams = new URLSearchParams(window.location.search);
+      const hParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const oauthError = qParams.get('error_description') || hParams.get('error_description');
+      if (oauthError) {
+        showAlert(oauthError, "error");
+      }
+
+      const hasCallback = qParams.has('code') || hParams.has('access_token') || window.location.hash.includes('access_token=');
+      if (!hasCallback || !window.supabase) return false;
+
+      try {
+        const client = await getSupabaseClient();
+        const { data: { session } } = await client.auth.getSession();
+        if (!session || !session.access_token) return false;
+
+        const res = await fetch(`${API_BASE_URL}/api/auth/oauth/supabase`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ access_token: session.access_token }),
+        });
+        const data = await res.json().catch(() => ({}));
+        await client.auth.signOut({ scope: 'local' }).catch(() => {});
+        const cleanUrl = window.location.pathname + (safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '');
+        window.history.replaceState({}, document.title, cleanUrl);
+        if (!res.ok) throw new Error(data.detail || "Google sign-in failed");
+
+        if (data.token) localStorage.setItem('parkkaro_token', data.token);
+        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (safeNextUrl) {
+          window.location.href = safeNextUrl;
+          return true;
+        }
+        showLoggedInState(data.user);
+        showAlert(data.message || "Signed in with Google!", "success");
+        return true;
+      } catch (err) {
+        showAlert(err.message || "Google sign-in failed.", "error");
+        return false;
+      }
+    }
+
     async function handleLogout() {
       try {
         await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include' });
       } catch (_) {}
+      try {
+        if (_supabaseClient) await _supabaseClient.auth.signOut({ scope: 'local' });
+      } catch (_) {}
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+      });
       localStorage.removeItem('parkkaro_token');
       localStorage.removeItem('parkkaro_user');
       switchAuthTab('login');
@@ -1073,6 +1195,8 @@
           showAlert(`Enter your email to receive a 6-digit password reset code.`, "info");
         }
       }
+      const handledOAuth = await _completeOAuthCallbackIfPresent();
+      if (handledOAuth) return;
       try {
         const savedToken = localStorage.getItem('parkkaro_token');
         const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};

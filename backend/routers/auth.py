@@ -39,6 +39,7 @@ from auth.sms_service import (
     send_phone_verification_sms,
     verify_twilio_otp_code,
 )
+from auth.supabase_oauth import verify_supabase_oauth_token
 from config import settings
 from database import get_db
 from db_models import User
@@ -52,6 +53,7 @@ from schemas import (
     ResendCodeRequest,
     ResetPasswordRequest,
     SignupRequest,
+    SupabaseOAuthRequest,
     UserOut,
     UserVerify,
 )
@@ -831,3 +833,92 @@ def logout(response: Response):
 def get_me(current_user: User = Depends(auth)):
     """Return the authenticated user's profile and DB-authoritative role."""
     return _build_auth_response(current_user, status_value="authenticated")
+
+
+@router.get("/oauth/config")
+def get_oauth_config():
+    """Return public Supabase OAuth client settings (never secrets) for Google Sign-In."""
+    enabled = bool(settings.supabase_url and settings.supabase_anon_key)
+    return {
+        "enabled": enabled,
+        "supabase_url": settings.supabase_url if enabled else "",
+        "supabase_anon_key": settings.supabase_anon_key if enabled else "",
+    }
+
+
+@router.post("/oauth/supabase", response_model=AuthResponse)
+def oauth_supabase_login(
+    payload: SupabaseOAuthRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Verify a Supabase Auth OAuth token server-side and issue an RBAC HttpOnly session cookie."""
+    client_ip = extract_client_ip(request)
+    oauth_rate_key = "oauth:supabase"
+    check_login_rate_limit(db, client_ip, oauth_rate_key)
+
+    try:
+        identity = verify_supabase_oauth_token(payload.access_token)
+    except HTTPException as exc:
+        if exc.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN):
+            record_failed_login(db, client_ip, oauth_rate_key)
+        raise
+
+    clean_email = identity["email"]
+    user = db.query(User).filter(User.email == clean_email).first()
+
+    if user:
+        if not user.is_active:
+            record_failed_login(db, client_ip, oauth_rate_key)
+            request.state.auth_user_id = user.id
+            request.state.auth_user_role = user.role
+            request.state.log_message = "Blocked OAuth login attempt for disabled account"
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid credentials",
+            )
+
+        changed = False
+        if not user.is_verified:
+            user.is_verified = True
+            user.verification_code = None
+            user.verification_expires_at = None
+            user.verified_at = user.verified_at or datetime.now(timezone.utc)
+            changed = True
+        if not user.full_name and identity.get("full_name"):
+            user.full_name = identity["full_name"]
+            changed = True
+        if changed:
+            db.commit()
+            db.refresh(user)
+    else:
+        # New OAuth users always start as standard "user" role; never allow client role escalation.
+        user = User(
+            email=clean_email,
+            full_name=identity.get("full_name"),
+            phone_number=None,
+            vehicle_number=None,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            role="user",
+            is_active=True,
+            is_verified=True,
+            verified_at=datetime.now(timezone.utc),
+            is_phone_verified=False,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    clear_login_failures(db, client_ip, oauth_rate_key)
+    token = create_access_token(user_id=user.id, role=user.role)
+    set_auth_cookie(response, token)
+    request.state.auth_user_id = user.id
+    request.state.auth_user_role = user.role
+
+    return _build_auth_response(
+        user,
+        status_value="authenticated",
+        message="Signed in with Google! Your ParkKaro driver session is active.",
+        token=token,
+    )

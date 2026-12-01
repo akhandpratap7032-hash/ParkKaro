@@ -2370,6 +2370,12 @@
 
     // Startup
     window.addEventListener('DOMContentLoaded', () => {
+      const oauthHash = window.location.hash || '';
+      const oauthParams = new URLSearchParams(window.location.search || '');
+      if (oauthHash.includes('access_token=') || oauthParams.has('code') || oauthHash.includes('error_description=') || oauthParams.has('error_description')) {
+        window.location.replace('/auth' + window.location.search + oauthHash);
+        return;
+      }
       lucide.createIcons();
       checkVerifiedDriverStatus();
       runSplashAnimation();

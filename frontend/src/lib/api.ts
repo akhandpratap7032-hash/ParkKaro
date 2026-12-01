@@ -11,6 +11,7 @@ import {
   DevLogsResponse,
   DevUsersResponse,
 } from "@/types";
+import { supabase } from "./supabaseClient";
 
 function getApiBaseUrl(): string {
   if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
@@ -193,7 +194,20 @@ export async function login(payload: { email: string; password: string }): Promi
   return data;
 }
 
+export async function loginWithSupabaseOAuth(accessToken: string): Promise<AuthUser> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/oauth/supabase`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ access_token: accessToken }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Google sign-in failed");
+  return data;
+}
+
 export async function logout(): Promise<void> {
+  await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   await fetch(`${API_BASE_URL}/api/auth/logout`, {
     method: "POST",
     credentials: "include",

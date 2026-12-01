@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign In — ParkKaro</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/png" href="/static/favicon.png?v=3" />
-  <link rel="apple-touch-icon" href="/static/icon-192.png?v=3" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
   <style>
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -19,9 +19,11 @@
         radial-gradient(circle at 88% 85%, rgba(28, 65, 120, 0.12), transparent 42%);
       color: #1e2025;
     }
+
     .input-field {
       transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
     }
+
     .input-field:focus {
       background-color: #ffffff;
       border-color: #1c4178;
@@ -30,15 +32,29 @@
     }
   </style>
 </head>
+
 <body class="min-h-screen flex flex-col justify-between antialiased">
   <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <a href="/home" class="inline-flex items-center group" aria-label="parkkaro home">
-        <img src="/static/parkkaro-logo.png?v=3" alt="parkkaro" class="h-8 sm:h-9 w-auto group-hover:scale-[1.03] transition-transform" />
+      <a href="/home"
+        class="inline-flex items-center gap-2 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] px-4 py-1.5 rounded-full font-black text-lg tracking-tight shadow-sm transition-all">
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="4" y1="4" x2="4" y2="28" stroke="#111827" stroke-width="2.4" stroke-linecap="round" />
+          <line x1="28" y1="4" x2="28" y2="28" stroke="#111827" stroke-width="2.4" stroke-linecap="round" />
+          <line x1="4" y1="5" x2="28" y2="5" stroke="#111827" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.5" />
+          <rect x="9.5" y="7.5" width="13" height="19" rx="4" fill="#111827" />
+          <path d="M11.5 13 L13 10.5 Q16 10 19 10.5 L20.5 13 Z" fill="#FFCA20" />
+          <rect x="12" y="14.5" width="8" height="6.5" rx="1.5" fill="#FFCA20" opacity="0.85" />
+          <circle cx="11.5" cy="9" r="1" fill="#ffffff" />
+          <circle cx="20.5" cy="9" r="1" fill="#ffffff" />
+        </svg>
+        <span>parkkaro</span>
       </a>
       <div class="flex items-center gap-2 text-xs font-bold">
-        <a href="/home" class="px-3.5 py-2 rounded-xl text-slate-600 hover:text-[#111827] hover:bg-slate-100 transition-colors">Home</a>
-        <a href="/" class="px-3.5 py-2 rounded-xl bg-[#1C4178] hover:bg-[#153360] text-white font-extrabold shadow-sm transition-colors flex items-center gap-1.5">
+        <a href="/home"
+          class="px-3.5 py-2 rounded-xl text-slate-600 hover:text-[#111827] hover:bg-slate-100 transition-colors">Home</a>
+        <a href="/"
+          class="px-3.5 py-2 rounded-xl bg-[#1C4178] hover:bg-[#153360] text-white font-extrabold shadow-sm transition-colors flex items-center gap-1.5">
           <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
           <span>Live Map</span>
         </a>
@@ -49,10 +65,13 @@
   <main class="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
     <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
-      <aside class="hidden lg:flex lg:col-span-5 flex-col justify-between rounded-[28px] bg-gradient-to-br from-[#1C4178] via-[#173664] to-[#0F2342] text-white p-8 shadow-2xl relative overflow-hidden">
-        <div class="absolute -top-20 -right-20 w-52 h-52 rounded-full bg-[#FFCA20]/15 blur-2xl pointer-events-none"></div>
+      <aside
+        class="hidden lg:flex lg:col-span-5 flex-col justify-between rounded-[28px] bg-gradient-to-br from-[#1C4178] via-[#173664] to-[#0F2342] text-white p-8 shadow-2xl relative overflow-hidden">
+        <div class="absolute -top-20 -right-20 w-52 h-52 rounded-full bg-[#FFCA20]/15 blur-2xl pointer-events-none">
+        </div>
         <div class="relative z-10">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFCA20] text-[#111827] text-[11px] font-black uppercase tracking-wider mb-6">
+          <span
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFCA20] text-[#111827] text-[11px] font-black uppercase tracking-wider mb-6">
             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
             <span>Smart Driver Pass</span>
           </span>
@@ -61,13 +80,15 @@
             View active parking sessions, check arrival times, and find legal parking bays in seconds.
           </p>
         </div>
-        <div class="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-[11px] text-blue-100/75 font-semibold">
+        <div
+          class="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-[11px] text-blue-100/75 font-semibold">
           <span>Indore &bull; Chandigarh &bull; Goa</span>
           <span class="text-[#FFCA20] font-bold">ParkKaro</span>
         </div>
       </aside>
 
-      <section class="lg:col-span-7 bg-white rounded-[28px] border border-slate-200/90 shadow-[0_24px_64px_rgba(15,23,42,0.09)] p-6 sm:p-9 flex flex-col justify-center">
+      <section
+        class="lg:col-span-7 bg-white rounded-[28px] border border-slate-200/90 shadow-[0_24px_64px_rgba(15,23,42,0.09)] p-6 sm:p-9 flex flex-col justify-center">
         <div class="mb-6">
           <h1 class="text-2xl sm:text-[28px] font-black text-[#111827] tracking-tight">Welcome Back</h1>
           <p class="text-xs sm:text-sm text-slate-500 mt-1">Sign in to manage your active parking bookings and pass.</p>
@@ -75,22 +96,46 @@
 
         <!-- Mode Toggle -->
         <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1.5 rounded-2xl mb-6">
-          <button id="tabLogin" type="button" onclick="setMode('login')" class="py-2.5 rounded-xl text-xs font-extrabold bg-white text-[#111827] shadow-sm transition-all">
+          <button id="tabLogin" type="button" onclick="setMode('login')"
+            class="py-2.5 rounded-xl text-xs font-extrabold bg-white text-[#111827] shadow-sm transition-all">
             Sign In
           </button>
-          <button id="tabSignup" type="button" onclick="setMode('signup')" class="py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 transition-all">
+          <button id="tabSignup" type="button" onclick="setMode('signup')"
+            class="py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 transition-all">
             Create Account
           </button>
         </div>
 
-        <div id="authError" class="hidden mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+        <!-- Google OAuth Option -->
+        <div id="googleLoginSection" class="mb-5">
+          <button type="button" id="googleLoginBtn" onclick="handleGoogleLogin()"
+            class="w-full py-3 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-xl text-sm font-bold text-[#111827] shadow-sm transition-all flex items-center justify-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+          <div class="relative flex items-center justify-center my-4">
+            <div class="border-t border-slate-200 w-full"></div>
+            <span class="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">or with email</span>
+            <div class="border-t border-slate-200 w-full"></div>
+          </div>
+        </div>
+
+        <div id="authError"
+          class="hidden mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+        </div>
 
         <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
           <div id="nameGroup" class="hidden">
             <label class="block text-xs font-bold text-[#374151] mb-1.5">Full Name</label>
             <div class="relative">
               <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-              <input id="fullNameInput" type="text" maxlength="120" placeholder="Rahul Sharma" class="input-field w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-medium" />
+              <input id="fullNameInput" type="text" maxlength="120" placeholder="Rahul Sharma"
+                class="input-field w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-medium" />
             </div>
           </div>
 
@@ -98,27 +143,33 @@
             <label class="block text-xs font-bold text-[#374151] mb-1.5">Email Address</label>
             <div class="relative">
               <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-              <input id="emailInput" type="email" required autocomplete="email" placeholder="you@example.com" class="input-field w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-medium" />
+              <input id="emailInput" type="email" required autocomplete="email" placeholder="you@example.com"
+                class="input-field w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-medium" />
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="block text-xs font-bold text-[#374151]">Password</label>
-              <button type="button" id="forgotLoginBtn" onclick="openForgotPage()" class="text-xs font-bold text-[#1C4178] hover:underline">
+              <button type="button" id="forgotLoginBtn" onclick="openForgotPage()"
+                class="text-xs font-bold text-[#1C4178] hover:underline">
                 Forgot password?
               </button>
             </div>
             <div class="relative">
               <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-              <input id="passwordInput" type="password" required autocomplete="current-password" minlength="8" placeholder="Minimum 8 chars (letters + numbers)" class="input-field w-full pl-10 pr-10 py-3 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-medium" />
-              <button type="button" onclick="togglePassword()" aria-label="Show password" class="absolute right-3 top-3 text-slate-400 hover:text-[#1C4178] p-0.5 transition-colors">
+              <input id="passwordInput" type="password" required autocomplete="current-password" minlength="8"
+                placeholder="Minimum 8 chars (letters + numbers)"
+                class="input-field w-full pl-10 pr-10 py-3 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-medium" />
+              <button type="button" onclick="togglePassword()" aria-label="Show password"
+                class="absolute right-3 top-3 text-slate-400 hover:text-[#1C4178] p-0.5 transition-colors">
                 <i id="passwordEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
 
-          <button id="submitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-black text-xs sm:text-sm uppercase tracking-wider shadow-md shadow-amber-300/30 transition-all">
+          <button id="submitBtn" type="submit"
+            class="w-full py-3.5 rounded-xl bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-black text-xs sm:text-sm uppercase tracking-wider shadow-md shadow-amber-300/30 transition-all">
             Sign In
           </button>
         </form>
@@ -220,16 +271,99 @@
       }
     }
 
+    const DEFAULT_SUPABASE_URL = "https://isatsybreksmsliwmipj.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0";
+    let _supabaseClient = null;
+
+    async function getSupabaseClient() {
+      if (_supabaseClient) return _supabaseClient;
+      if (!window.supabase || !window.supabase.createClient) {
+        throw new Error("Google sign-in library failed to load. Please refresh the page.");
+      }
+      let url = DEFAULT_SUPABASE_URL;
+      let key = DEFAULT_SUPABASE_ANON_KEY;
+      try {
+        const cfgRes = await fetch('/api/auth/oauth/config');
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          if (cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
+            url = cfg.supabase_url;
+            key = cfg.supabase_anon_key;
+          }
+        }
+      } catch (_) {}
+      _supabaseClient = window.supabase.createClient(url, key);
+      return _supabaseClient;
+    }
+
+    async function handleGoogleLogin() {
+      const errBox = document.getElementById('authError');
+      const btn = document.getElementById('googleLoginBtn');
+      errBox.classList.add('hidden');
+      if (btn) btn.disabled = true;
+      try {
+        const client = await getSupabaseClient();
+        const nextSuffix = safeLoginNext ? `?next=${encodeURIComponent(safeLoginNext)}` : '';
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: `${window.location.origin}/login${nextSuffix}`,
+          },
+        });
+        if (error) throw new Error(error.message);
+      } catch (err) {
+        errBox.innerText = err.message || 'Unable to start Google sign-in';
+        errBox.classList.remove('hidden');
+        if (btn) btn.disabled = false;
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      if (window.lucide) lucide.createIcons();
+      const errBox = document.getElementById('authError');
+      try {
+        const qParams = new URLSearchParams(window.location.search);
+        const hParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const oauthError = qParams.get('error_description') || hParams.get('error_description');
+        if (oauthError) {
+          errBox.innerText = oauthError;
+          errBox.classList.remove('hidden');
+        }
+
+        if (window.supabase && (qParams.has('code') || hParams.has('access_token') || window.location.hash.includes('access_token='))) {
+          const client = await getSupabaseClient();
+          const { data: { session } } = await client.auth.getSession();
+          if (session && session.access_token) {
+            const oauthRes = await fetch('/api/auth/oauth/supabase', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ access_token: session.access_token }),
+            });
+            const data = await oauthRes.json().catch(() => ({}));
+            await client.auth.signOut({ scope: 'local' }).catch(() => {});
+            window.history.replaceState({}, document.title, window.location.pathname + (safeLoginNext ? `?next=${encodeURIComponent(safeLoginNext)}` : ''));
+            if (!oauthRes.ok) throw new Error(data.detail || 'Google sign-in failed');
+            if (data.token) localStorage.setItem('parkkaro_token', data.token);
+            if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+            redirectByRole(data.role);
+            return;
+          }
+        }
+      } catch (err) {
+        errBox.innerText = err.message || 'Google sign-in failed';
+        errBox.classList.remove('hidden');
+      }
+
       try {
         const res = await fetch('/api/auth/me', { credentials: 'include' });
         if (res.ok) {
           const me = await res.json();
           redirectByRole(me.role);
         }
-      } catch (_) {}
-      if (window.lucide) lucide.createIcons();
+      } catch (_) { }
     });
   </script>
 </body>
+
 </html>

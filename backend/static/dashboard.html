@@ -142,7 +142,14 @@
     }
 
     async function handleLogout() {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      } catch (_) {}
+      localStorage.removeItem('parkkaro_token');
+      localStorage.removeItem('parkkaro_user');
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+      });
       window.location.href = '/login';
     }
 
