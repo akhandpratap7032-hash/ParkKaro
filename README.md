@@ -68,6 +68,7 @@ python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
 - **Health Check**: [http://localhost:8000/api/health](http://localhost:8000/api/health) (and `/api/v1/health`)
 - **Platform Stats**: [http://localhost:8000/api/stats](http://localhost:8000/api/stats) (and `/api/v1/stats`)
 - **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Live Production App (Railway)**: [https://parkkaro-api-production.up.railway.app/home](https://parkkaro-api-production.up.railway.app/home)
 
 ### 2. Next.js Frontend Setup (Port 3000)
 

@@ -218,6 +218,10 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class SupabaseOAuthRequest(BaseModel):
+    access_token: str = Field(..., min_length=10, max_length=4096)
+
+
 class UserLogin(BaseModel):
     email_or_phone: str
     password: str

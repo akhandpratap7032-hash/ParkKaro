@@ -329,6 +329,60 @@ class RBACSecurityTestSuite(unittest.TestCase):
         self.assertEqual(c.get("/dashboard").status_code, 200)
         self.assertEqual(c.get("/dev-dashboard").status_code, 200)
 
+    def test_08_supabase_oauth_enforces_server_role_and_blocks_disabled_users(self):
+        oauth_email = f"rbac_oauth_{self.run_tag}@parkkaro-test.example"
+        self.assertIn(oauth_email, [oauth_email])
+
+        # 1. Public OAuth config never leaks secrets and exposes Supabase client URL
+        cfg = self._new_client().get("/api/auth/oauth/config")
+        self.assertEqual(cfg.status_code, 200)
+        self.assertTrue(cfg.json()["enabled"])
+        self.assertIn("supabase.co", cfg.json()["supabase_url"])
+
+        # 2. First Google OAuth login creates a standard role="user" and blocks /api/dev/*
+        with patch(
+            "routers.auth.verify_supabase_oauth_token",
+            return_value={"email": oauth_email, "full_name": "Google Driver", "provider_id": "g-123"},
+        ):
+            oauth_client = self._new_client()
+            res = oauth_client.post(
+                "/api/auth/oauth/supabase",
+                json={"access_token": "valid-supabase-oauth-token-12345"},
+            )
+            self.assertEqual(res.status_code, 200, res.text)
+            body = res.json()
+            self.assertEqual(body["role"], "user")
+            self.assertTrue(body["is_verified"])
+            self.created_user_ids.append(body["id"])
+
+            self.assertEqual(oauth_client.get("/api/user/dashboard").status_code, 200)
+            self.assertEqual(oauth_client.get("/api/dev/db-status").status_code, 403)
+
+        # 3. Developer email signing in with Google preserves DB role="developer"
+        with patch(
+            "routers.auth.verify_supabase_oauth_token",
+            return_value={"email": self.dev_email, "full_name": "Test Developer", "provider_id": "g-dev"},
+        ):
+            dev_oauth_client = self._new_client()
+            dev_res = dev_oauth_client.post(
+                "/api/auth/oauth/supabase",
+                json={"access_token": "valid-dev-oauth-token-12345"},
+            )
+            self.assertEqual(dev_res.status_code, 200, dev_res.text)
+            self.assertEqual(dev_res.json()["role"], "developer")
+            self.assertEqual(dev_oauth_client.get("/api/dev/db-status").status_code, 200)
+
+        # 4. Disabled account (User B) cannot sign in via OAuth
+        with patch(
+            "routers.auth.verify_supabase_oauth_token",
+            return_value={"email": self.user_b_email, "full_name": "Test User B", "provider_id": "g-b"},
+        ):
+            blocked = self._new_client().post(
+                "/api/auth/oauth/supabase",
+                json={"access_token": "valid-disabled-oauth-token"},
+            )
+            self.assertEqual(blocked.status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

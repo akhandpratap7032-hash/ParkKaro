@@ -1,86 +1,192 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign In — ParkKaro</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/static/favicon.png?v=4" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png?v=4" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
   <style>
-    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #fafbfd; color: #1e2025; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #ffffff;
+      color: #111827;
+    }
+
+    .auth-card {
+      background-color: #faf9f5;
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.06);
+    }
+
+    .input-field {
+      background-color: #eceef0;
+      border: 1px solid #e2e5e9;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+
+    .input-field:focus {
+      background-color: #ffffff;
+      border-color: #111827;
+      box-shadow: 0 0 0 3px rgba(255, 202, 32, 0.35);
+      outline: none;
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <header class="border-b border-slate-200 bg-white/95 backdrop-blur-md">
-    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-      <a href="/home" class="inline-flex items-center gap-2 bg-[#FFCA20] text-[#111827] px-3.5 py-1.5 rounded-full font-black text-base shadow-sm">
-        <span>parkkaro</span>
+
+<body class="min-h-screen flex flex-col justify-between bg-white antialiased">
+  <header class="w-full bg-white">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+      <a href="/home"
+        class="inline-flex items-center justify-center bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] px-4 py-1.5 rounded-full font-black text-base sm:text-[17px] tracking-tight transition-colors shrink-0"
+        aria-label="parkkaro home">
+        parkkaro
       </a>
-      <div class="flex items-center gap-2 text-xs font-bold">
-        <a href="/" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">Live Map</a>
-        <a href="/home" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">Home</a>
-      </div>
+      <nav class="flex items-center gap-4 sm:gap-7 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
+        <a href="/home" class="hover:text-[#111827] transition-colors whitespace-nowrap">Home</a>
+        <a href="/login" class="text-[#111827] font-semibold underline underline-offset-8 decoration-2 decoration-[#111827] whitespace-nowrap">Sign In / Sign Up</a>
+        <a href="/home#about" class="hidden sm:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">About Us</a>
+        <a href="/home#safety" class="hidden sm:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Safety</a>
+        <a href="/home#contact" class="hidden sm:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Contact Us</a>
+      </nav>
     </div>
   </header>
 
-  <main class="flex-1 flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
-      <div class="bg-[#1C4178] px-6 py-5 text-white">
-        <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#FFCA20] text-[#111827] text-[10px] font-black uppercase tracking-wider mb-2">
-          Secure Access
-        </span>
-        <h1 class="text-xl font-black">Welcome to ParkKaro</h1>
-        <p class="text-xs text-blue-100 mt-1">Sign in to access your dashboard. Role permissions are enforced server-side.</p>
+  <main class="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 pt-2 pb-12">
+    <div class="text-center mb-6">
+      <span class="inline-block bg-[#1F2128] text-[#FFCA20] font-extrabold text-xs sm:text-[13px] tracking-tight px-4 py-1 rounded-full">
+        parkkaro
+      </span>
+      <h1 id="loginPageTitle" class="text-[26px] sm:text-[32px] font-black text-[#111827] tracking-tight mt-3 leading-tight">
+        Sign In to ParkKaro
+      </h1>
+    </div>
+
+    <section class="w-full max-w-[430px] auth-card rounded-2xl overflow-hidden">
+      <!-- Two-Tab Underline Header -->
+      <div class="grid grid-cols-2 border-b border-[#E5E7EB] bg-[#FAF9F5]">
+        <button id="tabLogin" type="button" onclick="setMode('login')"
+          class="py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center">
+          Sign In
+        </button>
+        <button id="tabSignup" type="button" onclick="setMode('signup')"
+          class="py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center">
+          Sign Up
+        </button>
       </div>
 
-      <div class="p-6">
-        <!-- Mode Toggle -->
-        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-2xl mb-5">
-          <button id="tabLogin" type="button" onclick="setMode('login')" class="py-2 rounded-xl text-xs font-black bg-white text-[#111827] shadow-sm">
-            Sign In
-          </button>
-          <button id="tabSignup" type="button" onclick="setMode('signup')" class="py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800">
-            Create Account
-          </button>
+      <div class="p-6 sm:p-7">
+        <div id="authError"
+          class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
         </div>
-
-        <div id="authError" class="hidden mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
 
         <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
           <div id="nameGroup" class="hidden">
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Full Name</label>
-            <input id="fullNameInput" type="text" maxlength="120" placeholder="Rahul Sharma" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-[#1C4178] focus:ring-2 focus:ring-[#FFCA20]" />
+            <label for="fullNameInput" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Full Name</label>
+            <div class="relative">
+              <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input id="fullNameInput" type="text" maxlength="120" placeholder="Rahul Sharma"
+                class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400" />
+            </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Email Address</label>
-            <input id="emailInput" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-[#1C4178] focus:ring-2 focus:ring-[#FFCA20]" />
+            <label id="identifierLabel" for="emailInput" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email or Phone Number</label>
+            <div class="relative">
+              <i id="identifierIcon" data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input id="emailInput" type="text" required autocomplete="username" placeholder="Enter your email or phone number"
+                class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400" />
+            </div>
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Password</label>
-              <button type="button" id="forgotLoginBtn" onclick="openForgotPage()" class="text-[11px] font-bold text-[#1C4178] hover:underline">
+            <label for="passwordInput" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Password</label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input id="passwordInput" type="password" required autocomplete="current-password" minlength="8"
+                placeholder="Enter your password"
+                class="input-field w-full pl-10 pr-10 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400" />
+              <button type="button" onclick="togglePassword()" aria-label="Show password"
+                class="absolute right-3 top-2.5 text-slate-500 hover:text-[#111827] p-0.5 transition-colors">
+                <i id="passwordEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div id="forgotWrap" class="text-right mt-1.5">
+              <button type="button" id="forgotLoginBtn" onclick="openForgotPage()"
+                class="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] underline underline-offset-2">
                 Forgot password?
               </button>
             </div>
-            <input id="passwordInput" type="password" required autocomplete="current-password" minlength="8" placeholder="Minimum 8 chars (letters + numbers)" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-[#1C4178] focus:ring-2 focus:ring-[#FFCA20]" />
           </div>
 
-          <button id="submitBtn" type="submit" class="w-full py-3 rounded-2xl bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-sm shadow-md transition-all">
-            Sign In
+          <button id="submitBtn" type="submit"
+            class="w-full py-3 px-4 rounded-full bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-extrabold text-xs sm:text-[13px] uppercase tracking-wider shadow-sm transition-all">
+            SIGN IN
           </button>
         </form>
+
+        <!-- Google OAuth Option -->
+        <div id="googleLoginSection" class="mt-4">
+          <div class="relative flex items-center justify-center mb-4">
+            <div class="border-t border-[#E5E7EB] w-full"></div>
+            <span class="bg-[#FAF9F5] px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">OR</span>
+            <div class="border-t border-[#E5E7EB] w-full"></div>
+          </div>
+          <button type="button" id="googleLoginBtn" onclick="handleGoogleLogin()"
+            class="w-full py-2.5 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-[#E2E5E9] rounded-full text-xs sm:text-[13px] font-extrabold text-[#111827] uppercase tracking-wide shadow-sm transition-all flex items-center justify-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>CONTINUE WITH GOOGLE</span>
+          </button>
+        </div>
+
+        <p id="loginFooterPrompt" class="text-center text-xs text-[#4B5563] mt-5">
+          New to ParkKaro?
+          <button type="button" onclick="setMode('signup')" class="font-semibold text-[#2563EB] hover:text-[#1D4ED8] underline underline-offset-2 ml-0.5">
+            Create an account
+          </button>
+        </p>
+        <p id="signupFooterPrompt" class="hidden text-center text-xs text-[#4B5563] mt-5">
+          Already have an account?
+          <button type="button" onclick="setMode('login')" class="font-semibold text-[#2563EB] hover:text-[#1D4ED8] underline underline-offset-2 ml-0.5">
+            Sign in
+          </button>
+        </p>
       </div>
-    </div>
+    </section>
   </main>
+
+  <footer class="w-full px-4 text-center text-[11px] text-slate-400 py-4">
+    &copy; 2026 ParkKaro &middot; Smart Urban Parking
+  </footer>
 
   <script>
     let authMode = 'login';
     const loginParams = new URLSearchParams(window.location.search);
     const rawLoginNext = (loginParams.get('next') || '').trim();
     const safeLoginNext = (rawLoginNext.startsWith('/') && !rawLoginNext.startsWith('//')) ? rawLoginNext : '';
+
+    function togglePassword() {
+      const input = document.getElementById('passwordInput');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      const icon = document.getElementById('passwordEyeIcon');
+      if (icon) {
+        icon.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
+        if (window.lucide) lucide.createIcons();
+      }
+    }
 
     function redirectByRole(role) {
       if (role === 'developer') {
@@ -91,9 +197,9 @@
     }
 
     function openForgotPage() {
-      const email = document.getElementById('emailInput').value.trim();
+      const ident = document.getElementById('emailInput').value.trim();
       const params = new URLSearchParams({ tab: 'forgot' });
-      if (email) params.set('email', email);
+      if (ident.includes('@')) params.set('email', ident);
       if (safeLoginNext) params.set('next', safeLoginNext);
       window.location.href = `/auth?${params.toString()}`;
     }
@@ -102,15 +208,34 @@
       authMode = mode;
       const isSignup = mode === 'signup';
       document.getElementById('nameGroup').classList.toggle('hidden', !isSignup);
-      document.getElementById('forgotLoginBtn').classList.toggle('hidden', isSignup);
-      document.getElementById('submitBtn').innerText = isSignup ? 'Create User Account' : 'Sign In';
-      document.getElementById('passwordInput').autocomplete = isSignup ? 'new-password' : 'current-password';
+      document.getElementById('forgotWrap').classList.toggle('hidden', isSignup);
+      document.getElementById('loginFooterPrompt').classList.toggle('hidden', isSignup);
+      document.getElementById('signupFooterPrompt').classList.toggle('hidden', !isSignup);
+      document.getElementById('loginPageTitle').innerText = isSignup ? 'Create ParkKaro Account' : 'Sign In to ParkKaro';
+      document.getElementById('submitBtn').innerText = isSignup ? 'CREATE ACCOUNT' : 'SIGN IN';
+
+      const identInput = document.getElementById('emailInput');
+      const identLabel = document.getElementById('identifierLabel');
+      const identIcon = document.getElementById('identifierIcon');
+      identLabel.innerText = isSignup ? 'Email Address' : 'Email or Phone Number';
+      identInput.type = isSignup ? 'email' : 'text';
+      identInput.autocomplete = isSignup ? 'email' : 'username';
+      identInput.placeholder = isSignup ? 'name@example.com' : 'Enter your email or phone number';
+      if (identIcon) {
+        identIcon.setAttribute('data-lucide', isSignup ? 'mail' : 'phone');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      const pwdInput = document.getElementById('passwordInput');
+      pwdInput.autocomplete = isSignup ? 'new-password' : 'current-password';
+      pwdInput.placeholder = isSignup ? '8+ chars (letters + numbers)' : 'Enter your password';
+
       document.getElementById('tabLogin').className = !isSignup
-        ? 'py-2 rounded-xl text-xs font-black bg-white text-[#111827] shadow-sm'
-        : 'py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800';
+        ? 'py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center'
+        : 'py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center';
       document.getElementById('tabSignup').className = isSignup
-        ? 'py-2 rounded-xl text-xs font-black bg-white text-[#111827] shadow-sm'
-        : 'py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800';
+        ? 'py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center'
+        : 'py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center';
       document.getElementById('authError').classList.add('hidden');
     }
 
@@ -121,14 +246,14 @@
       errBox.classList.add('hidden');
       btn.disabled = true;
 
-      const email = document.getElementById('emailInput').value.trim();
+      const identifier = document.getElementById('emailInput').value.trim();
       const password = document.getElementById('passwordInput').value;
       const fullName = document.getElementById('fullNameInput').value.trim();
 
       const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
       const payload = authMode === 'signup'
-        ? { email, password, full_name: fullName || null }
-        : { email, password };
+        ? { email: identifier, password, full_name: fullName || null }
+        : { email_or_phone: identifier, password };
 
       try {
         const res = await fetch(endpoint, {
@@ -143,7 +268,8 @@
         }
         if (!data.is_verified && data.role !== 'developer') {
           const nextSuffix = safeLoginNext ? `&next=${encodeURIComponent(safeLoginNext)}` : '';
-          window.location.href = `/auth?tab=verify&email=${encodeURIComponent(email)}${nextSuffix}`;
+          const targetEmail = (data.user && data.user.email) || identifier;
+          window.location.href = `/auth?tab=verify&email=${encodeURIComponent(targetEmail)}${nextSuffix}`;
           return;
         }
         redirectByRole(data.role);
@@ -155,16 +281,99 @@
       }
     }
 
+    const DEFAULT_SUPABASE_URL = "https://isatsybreksmsliwmipj.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0";
+    let _supabaseClient = null;
+
+    async function getSupabaseClient() {
+      if (_supabaseClient) return _supabaseClient;
+      if (!window.supabase || !window.supabase.createClient) {
+        throw new Error("Google sign-in library failed to load. Please refresh the page.");
+      }
+      let url = DEFAULT_SUPABASE_URL;
+      let key = DEFAULT_SUPABASE_ANON_KEY;
+      try {
+        const cfgRes = await fetch('/api/auth/oauth/config');
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          if (cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
+            url = cfg.supabase_url;
+            key = cfg.supabase_anon_key;
+          }
+        }
+      } catch (_) {}
+      _supabaseClient = window.supabase.createClient(url, key);
+      return _supabaseClient;
+    }
+
+    async function handleGoogleLogin() {
+      const errBox = document.getElementById('authError');
+      const btn = document.getElementById('googleLoginBtn');
+      errBox.classList.add('hidden');
+      if (btn) btn.disabled = true;
+      try {
+        const client = await getSupabaseClient();
+        const nextSuffix = safeLoginNext ? `?next=${encodeURIComponent(safeLoginNext)}` : '';
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: `${window.location.origin}/login${nextSuffix}`,
+          },
+        });
+        if (error) throw new Error(error.message);
+      } catch (err) {
+        errBox.innerText = err.message || 'Unable to start Google sign-in';
+        errBox.classList.remove('hidden');
+        if (btn) btn.disabled = false;
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      if (window.lucide) lucide.createIcons();
+      const errBox = document.getElementById('authError');
+      try {
+        const qParams = new URLSearchParams(window.location.search);
+        const hParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const oauthError = qParams.get('error_description') || hParams.get('error_description');
+        if (oauthError) {
+          errBox.innerText = oauthError;
+          errBox.classList.remove('hidden');
+        }
+
+        if (window.supabase && (qParams.has('code') || hParams.has('access_token') || window.location.hash.includes('access_token='))) {
+          const client = await getSupabaseClient();
+          const { data: { session } } = await client.auth.getSession();
+          if (session && session.access_token) {
+            const oauthRes = await fetch('/api/auth/oauth/supabase', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ access_token: session.access_token }),
+            });
+            const data = await oauthRes.json().catch(() => ({}));
+            await client.auth.signOut({ scope: 'local' }).catch(() => {});
+            window.history.replaceState({}, document.title, window.location.pathname + (safeLoginNext ? `?next=${encodeURIComponent(safeLoginNext)}` : ''));
+            if (!oauthRes.ok) throw new Error(data.detail || 'Google sign-in failed');
+            if (data.token) localStorage.setItem('parkkaro_token', data.token);
+            if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+            redirectByRole(data.role);
+            return;
+          }
+        }
+      } catch (err) {
+        errBox.innerText = err.message || 'Google sign-in failed';
+        errBox.classList.remove('hidden');
+      }
+
       try {
         const res = await fetch('/api/auth/me', { credentials: 'include' });
         if (res.ok) {
           const me = await res.json();
           redirectByRole(me.role);
         }
-      } catch (_) {}
-      if (window.lucide) lucide.createIcons();
+      } catch (_) { }
     });
   </script>
 </body>
+
 </html>
