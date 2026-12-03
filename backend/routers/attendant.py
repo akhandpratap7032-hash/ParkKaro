@@ -124,7 +124,7 @@ def list_attendant_spots(
             COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0) AS active_bike_bookings
         FROM parking_spots p
         LEFT JOIN active_bookings b ON p.id = b.spot_id
-        WHERE (:city IS NULL OR LOWER(p.city) = LOWER(:city))
+        WHERE (:city IS NULL OR LOWER(p.city) = LOWER(:city) OR (LOWER(:city) = 'goa' AND LOWER(p.city) = 'panaji'))
         GROUP BY p.id, p.name, p.city, p.address, p.total_car_slots, p.total_bike_slots, p.occupied_car_slots, p.occupied_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description, p.last_occupancy_update
         ORDER BY p.name ASC;
     """

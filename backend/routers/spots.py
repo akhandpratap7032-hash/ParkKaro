@@ -40,7 +40,7 @@ def get_parking_spots(
             MIN(CASE WHEN b.status = 'active' AND b.end_time > NOW() THEN b.end_time ELSE NULL END) AS earliest_end_time
         FROM parking_spots p
         LEFT JOIN active_bookings b ON p.id = b.spot_id
-        WHERE (:city IS NULL OR LOWER(p.city) = LOWER(:city))
+        WHERE (:city IS NULL OR LOWER(p.city) = LOWER(:city) OR (LOWER(:city) = 'goa' AND LOWER(p.city) = 'panaji'))
         GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.occupied_car_slots, p.occupied_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description
         ORDER BY p.id ASC;
     """

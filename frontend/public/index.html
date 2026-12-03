@@ -1305,8 +1305,14 @@
       const activeRule = ruleFilterEl ? ruleFilterEl.value : currentRuleFilter;
 
       return allSpots.filter(spot => {
-        if (currentCityFilter !== "All" && spot.city.toLowerCase() !== currentCityFilter.toLowerCase()) {
-          return false;
+        if (currentCityFilter !== "All") {
+          const sc = (spot.city || "").toLowerCase();
+          const fc = currentCityFilter.toLowerCase();
+          if (fc === "goa") {
+            if (sc !== "goa" && sc !== "panaji") return false;
+          } else if (sc !== fc) {
+            return false;
+          }
         }
         if (deliveryModeActive && spot.rule_type === 'NO_PARKING') {
           return false;
@@ -1348,7 +1354,7 @@
         } else if (currentSortBy === "price") {
           return a.price_per_hour - b.price_per_hour;
         }
-        return a.id - b.id;
+        return getSpotDisplayPriority(b) - getSpotDisplayPriority(a) || a.id - b.id;
       });
     }
 
@@ -2012,9 +2018,9 @@
 
     const CITY_LANDMARKS = {
       'Chandigarh': ['Sector 17', 'Elante Mall', 'PGI OPD', 'Rock Garden', 'ISBT 43', 'Sukhna Lake'],
-      'Indore': ['Rajwada', '56 Dukan', 'Treasure Island', 'Bhawarkua', 'Vijay Nagar'],
-      'Goa': ['Panaji Market', 'Baga Beach', 'Calangute', 'Miramar'],
-      'All': ['Sector 17', 'Elante Mall', 'Rajwada', '56 Dukan', 'PGI OPD', 'Rock Garden']
+      'Indore': ['Rajwada', '56 Dukan', 'Kothari Market', 'Vijay Nagar', 'Bhawarkuan', 'Sapna Sangeeta'],
+      'Goa': ['Patto Plaza', 'Calangute', 'Baga Beach', 'Miramar', 'Anjuna', 'Madgaon'],
+      'All': ['Sector 17', 'Patto Plaza', 'Rajwada', 'Calangute', '56 Dukan', 'Elante Mall']
     };
 
     function updateLandmarkPills(city) {

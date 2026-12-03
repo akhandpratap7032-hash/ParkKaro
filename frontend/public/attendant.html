@@ -510,8 +510,14 @@
       const query = (document.getElementById('lotSearchInput').value || '').trim().toLowerCase();
 
       const filtered = allSpots.filter(s => {
-        if (currentCityFilter !== 'All' && (s.city || '').toLowerCase() !== currentCityFilter.toLowerCase()) {
-          return false;
+        if (currentCityFilter !== 'All') {
+          const sc = (s.city || '').toLowerCase();
+          const fc = currentCityFilter.toLowerCase();
+          if (fc === 'goa') {
+            if (sc !== 'goa' && sc !== 'panaji') return false;
+          } else if (sc !== fc) {
+            return false;
+          }
         }
         if (query) {
           const matchName = (s.name || '').toLowerCase().includes(query);
@@ -519,6 +525,14 @@
           if (!matchName && !matchAddr) return false;
         }
         return true;
+      }).sort((a, b) => {
+        const score = (s) => {
+          const unnamed = /^Unnamed Parking/i.test(s.name || '') ? 0 : 1;
+          const priced = (s.price_per_hour || 0) > 0 ? 2 : 0;
+          const hasCars = (s.total_car_slots || 0) > 0 ? 4 : 0;
+          return hasCars + priced + unnamed;
+        };
+        return score(b) - score(a) || (b.total_car_slots || 0) - (a.total_car_slots || 0);
       });
 
       select.innerHTML = '';
