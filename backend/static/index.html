@@ -51,66 +51,22 @@
   <style>
     :root {
       --pk-white: #ffffff;
-      --pk-bg: #fafbfd;
+      --pk-bg: #ffffff;
       --pk-cloud: #f4f5f7;
       --pk-navy: #1c4178;
       --pk-yellow: #ffca20;
-      --pk-ink: #1e2025;
+      --pk-ink: #111827;
       --pk-muted: #5a6270;
     }
 
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #fafbfd;
-      color: #1e2025;
+      background-color: #ffffff;
+      color: #111827;
       -webkit-font-smoothing: antialiased;
     }
     .font-mono {
       font-family: 'JetBrains Mono', monospace;
-    }
-    
-    /* Park Karo Translucent White & Yellow Frosted Glass System */
-    .glass-panel {
-      background: rgba(255, 255, 255, 0.90);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border: 1px solid rgba(226, 232, 240, 0.95);
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-      color: #1e2025;
-    }
-
-    .glass-pill {
-      background: rgba(244, 245, 247, 0.92);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid #e2e8f0;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-      color: #1e2025;
-    }
-
-    .glass-pill-white {
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid #e5e7eb;
-      color: #111827;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-    }
-
-    .glass-card {
-      background: rgba(255, 255, 255, 0.97);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1.5px solid #e5e7eb;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
-      color: #1e2025;
-      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .glass-card:hover {
-      background: #ffffff;
-      border-color: #ffca20;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
-      transform: translateY(-2px);
     }
 
     /* Royal Navy Banner Theme */
@@ -118,63 +74,45 @@
       background: #1c4178;
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 14px 36px rgba(28, 65, 120, 0.22);
-    }
-
-    /* Glow highlights */
-    .glow-emerald {
-      box-shadow: 0 12px 32px -4px rgba(16, 185, 129, 0.22);
-      border-color: rgba(16, 185, 129, 0.65);
-    }
-    .glow-blue {
-      box-shadow: 0 12px 32px -4px rgba(28, 65, 120, 0.22);
-      border-color: rgba(59, 130, 246, 0.65);
-    }
-    .glow-rose {
-      box-shadow: 0 12px 32px -4px rgba(239, 68, 68, 0.22);
-      border-color: rgba(239, 68, 68, 0.65);
+      box-shadow: 0 10px 28px rgba(28, 65, 120, 0.18);
     }
 
     /* Map Tile Modes */
     .leaflet-container {
-      background: #e2e8f0 !important;
+      background: #eef2f6 !important;
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
     .dark-nav-tiles .leaflet-tile-pane {
       filter: invert(100%) hue-rotate(180deg) brightness(84%) contrast(125%) saturate(30%);
-      transition: filter 0.4s ease;
+      transition: filter 0.3s ease;
     }
     .dark-nav-tiles .leaflet-tile {
       border: none !important;
     }
-    /* Vibrant Full-Color Street Cartography */
     .street-vibrant-tiles .leaflet-tile-pane {
-      filter: saturate(125%) contrast(106%) brightness(101%);
-      transition: filter 0.4s ease;
+      filter: saturate(108%) contrast(103%) brightness(102%);
+      transition: filter 0.3s ease;
     }
-    /* Photorealistic Satellite Tile Enhancement */
     .satellite-tiles .leaflet-tile-pane {
       filter: saturate(112%) contrast(108%) brightness(98%);
-      transition: filter 0.4s ease;
+      transition: filter 0.3s ease;
     }
 
-    /* Clean Crisp White Leaflet Popups matching Home Page */
+    /* Clean Crisp White Leaflet Popups */
     .leaflet-popup-content-wrapper {
-      background: rgba(255, 255, 255, 0.96) !important;
-      backdrop-filter: blur(22px) saturate(180%) !important;
-      -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-      border: 1.5px solid #e5e7eb !important;
-      border-radius: 20px !important;
-      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16) !important;
-      color: #1e2025 !important;
+      background: rgba(255, 255, 255, 0.98) !important;
+      border: 1px solid #e5e7eb !important;
+      border-radius: 16px !important;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.14) !important;
+      color: #111827 !important;
       padding: 0 !important;
     }
     .leaflet-popup-tip {
-      background: rgba(255, 255, 255, 0.96) !important;
+      background: #ffffff !important;
       border: 1px solid #e5e7eb !important;
     }
     .leaflet-popup-content {
-      margin: 15px !important;
+      margin: 14px !important;
       line-height: 1.4 !important;
     }
     .leaflet-container a.leaflet-popup-close-button {
@@ -187,14 +125,12 @@
       color: #111827 !important;
     }
 
-    /* Minimalist Light Leaflet Attribution */
     .leaflet-control-attribution {
       background: rgba(255, 255, 255, 0.85) !important;
-      backdrop-filter: blur(10px) !important;
       color: #475569 !important;
       font-size: 10px !important;
-      border-radius: 10px 0 0 0 !important;
-      padding: 3px 10px !important;
+      border-radius: 8px 0 0 0 !important;
+      padding: 2px 8px !important;
       border-top: 1px solid #e2e8f0 !important;
       border-left: 1px solid #e2e8f0 !important;
     }
@@ -204,7 +140,7 @@
       text-decoration: none !important;
     }
 
-    /* High-Contrast Floating Price Pill Map Markers */
+    /* High-Contrast Speech-Bubble Map Markers */
     .modern-park-pin {
       background: transparent !important;
       border: none !important;
@@ -227,55 +163,53 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 9999px;
       border: 1.5px solid #ffffff;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.22);
       font-weight: 800;
       font-size: 11px;
       line-height: 1.15;
       letter-spacing: 0.01em;
       white-space: nowrap;
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
     .modern-marker-wrap:hover .marker-pill,
     .modern-marker-wrap.is-selected .marker-pill {
-      transform: scale(1.12);
-      box-shadow: 0 0 0 2px #FFCA20, 0 2px 6px rgba(15, 23, 42, 0.22);
+      transform: scale(1.1);
+      box-shadow: 0 0 0 2px #ffffff, 0 6px 14px rgba(15, 23, 42, 0.26);
     }
     .marker-pin-tip {
       width: 0;
       height: 0;
-      border-left: 4px solid transparent;
-      border-right: 4px solid transparent;
-      border-top: 5px solid var(--border);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid var(--border);
       margin-top: -1px;
     }
 
-
-    /* Slide up bottom card */
     @keyframes slide-up {
       from { transform: translateY(100%); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
     }
     .animate-slide-up {
-      animation: slide-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: slide-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* Leaflet street polylines without dark drop-shadow halos */
-    .leaflet-interactive.street-legal,
-    .leaflet-interactive.street-paid,
-    .leaflet-interactive.street-danger {
-      filter: none;
-    }
-
-    /* Simple Startup Splash Animation Styles */
     @keyframes splash-logo-in {
       0% { transform: scale(0.94) translateY(8px); opacity: 0; }
       100% { transform: scale(1) translateY(0); opacity: 1; }
     }
     .splash-logo-enter {
       animation: splash-logo-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .leaflet-interactive.street-legal,
+    .leaflet-interactive.street-paid,
+    .leaflet-interactive.street-danger {
+      filter: none;
     }
 
     /* Clean Light Scrollbar */
@@ -284,8 +218,7 @@
       height: 6px;
     }
     ::-webkit-scrollbar-track {
-      background: #f1f5f9;
-      border-radius: 10px;
+      background: #f8fafc;
     }
     ::-webkit-scrollbar-thumb {
       background: #cbd5e1;
@@ -296,19 +229,16 @@
     }
   </style>
 </head>
-<body class="text-[#1e2025] min-h-screen flex flex-col selection:bg-[#FFCA20] selection:text-[#111827] pb-20 md:pb-6 relative overflow-x-hidden">
+<body class="bg-white text-[#111827] min-h-screen flex flex-col selection:bg-[#FFCA20] selection:text-[#111827] antialiased">
 
   <!-- ================= SIMPLE CLEAN APP LOADING PAGE ================= -->
   <div id="appIntroSplash" class="fixed inset-0 z-[9999] bg-[#F5F9FC] flex flex-col items-center justify-center p-6 select-none overflow-hidden transition-all duration-500 ease-out">
     <div class="relative z-10 flex flex-col items-center text-center max-w-xs w-full mx-auto splash-logo-enter">
-      <!-- Brand Logo (ParkKaro — Find. Park. Relax.) -->
       <img
         src="/static/parkkaro-splash-logo.jpg?v=1"
         alt="ParkKaro — Find. Park. Relax."
         class="w-60 sm:w-64 h-auto object-contain mb-7 pointer-events-none"
       />
-
-      <!-- Clean Minimal Progress Bar -->
       <div class="w-48 sm:w-56">
         <div class="w-full h-1.5 bg-slate-200/90 rounded-full overflow-hidden mb-2.5">
           <div id="splashProgressBar" class="h-full bg-gradient-to-r from-[#FFCA20] to-[#1C4178] rounded-full w-0 transition-all duration-200 ease-out"></div>
@@ -320,435 +250,292 @@
     </div>
   </div>
 
-  <!-- Soft Daylight Ambient Gradients matching Home Theme -->
-  <div class="fixed top-0 left-1/4 w-[500px] h-[500px] bg-[#FFCA20]/15 rounded-full blur-[150px] pointer-events-none -z-10"></div>
-  <div class="fixed bottom-0 right-1/4 w-[550px] h-[550px] bg-[#1C4178]/10 rounded-full blur-[150px] pointer-events-none -z-10"></div>
+  <!-- ================= TOP CLEAN WHITE NAVBAR ================= -->
+  <header class="sticky top-0 z-40 w-full bg-white border-b border-[#E5E7EB]">
+    <div class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Left: Yellow pill logo badge -->
+      <button type="button" onclick="resetMapView()"
+        class="inline-flex items-center justify-center bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-base sm:text-[17px] tracking-tight px-4 py-1.5 rounded-full transition-colors shrink-0 cursor-pointer"
+        aria-label="parkkaro reset map">
+        parkkaro
+      </button>
 
-  <!-- ================= TOP LIGHT FROSTED NAVIGATION ISLAND ================= -->
-  <header class="sticky top-0 z-40 px-3 sm:px-6 py-3">
-    <div class="max-w-7xl mx-auto glass-panel rounded-3xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      
-      <!-- Brand Logo: parkkaro -->
-      <div class="flex items-center space-x-3 cursor-pointer" onclick="resetMapView()">
-        <div class="inline-flex items-center transition-all group">
-          <img src="/static/parkkaro-logo.png?v=3" alt="parkkaro" class="h-8 sm:h-9 w-auto transition-transform duration-300 group-hover:scale-[1.03]" />
-        </div>
-        <div class="hidden lg:block">
-          <div class="flex items-center space-x-1.5">
-            <span class="bg-[#1C4178] text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-              LIVE MAP
-            </span>
-          </div>
-          <p class="text-[10px] text-[#5A6270] font-semibold mt-0.5">Live Street Intelligence • Find Legal Parking</p>
-        </div>
-      </div>
+      <!-- Right: Navigation Links + User Account Pill -->
+      <div class="flex items-center gap-4 sm:gap-7">
+        <nav class="flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
+          <a href="/home" class="hover:text-[#111827] transition-colors whitespace-nowrap">Home</a>
+          <a href="/" id="navMapBtn" class="text-[#111827] font-bold border-b-2 border-[#FFCA20] py-1 whitespace-nowrap">Live Map</a>
+          <a href="/attendant" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] text-xs font-extrabold hover:bg-[#FFCA20] transition-colors whitespace-nowrap">Guard Portal</a>
+          <a href="/home#about" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">About Us</a>
+          <a href="/home#safety" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Safety</a>
+          <a href="/home#contact" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Contact Us</a>
+        </nav>
 
-      <!-- Navigation Tabs: Home, Live Map -->
-      <nav class="flex items-center glass-pill p-1 rounded-2xl">
-        <a href="/home" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-[#4B5563] hover:text-[#111827]">
-          <i data-lucide="home" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Home</span>
-        </a>
-        <a href="/" id="navMapBtn" class="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-black transition-all bg-[#FFCA20] text-[#111827] shadow-sm">
-          <i data-lucide="map" class="w-3.5 h-3.5"></i>
-          <span>Live Map</span>
-        </a>
-      </nav>
-
-      <!-- Account Actions -->
-      <div class="flex items-center space-x-2 sm:space-x-3">
-        <!-- Driver Auth / Verified Status Pill -->
-        <a href="/auth" id="headerAuthBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-amber-50/80 hover:bg-amber-100 text-[#1C4178] border border-amber-200/80 shadow-sm" title="Verified Driver Account">
-          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
-          <span id="headerAuthText" class="truncate max-w-[120px]">Driver Auth</span>
-        </a>
-
-        <!-- Sign In / Account Dashboard Link -->
-        <a id="navAccountLink" href="/login" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[#111827] text-xs font-bold transition-all">
-          <i data-lucide="user-circle" class="w-3.5 h-3.5 text-[#1C4178]"></i>
-          <span id="navAccountText">Sign In</span>
+        <a id="navAccountLink" href="/auth"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors shrink-0">
+          <i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>
+          <span id="navAccountText" class="truncate max-w-[110px]">Sign In</span>
         </a>
       </div>
     </div>
   </header>
 
-  <!-- ================= ACTIVE SESSIONS ROYAL NAVY BANNER (HOME CONTRAST BAND) ================= -->
-  <div id="activeSessionsSection" class="hidden max-w-7xl mx-auto px-4 sm:px-6 w-full mb-3 animate-fade-in">
-    <div class="navy-panel rounded-3xl p-4">
-      <div class="flex items-center justify-between mb-2.5">
+  <!-- ================= SEARCH & FILTER BAR ROW ================= -->
+  <section class="w-full bg-white border-b border-[#E5E7EB]">
+    <form onsubmit="handleSearchSubmit(event)" class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pt-3 pb-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+      <!-- City Search / Filter -->
+      <div class="lg:col-span-4 relative flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+        <i data-lucide="map-pin" class="w-4 h-4 text-slate-500 shrink-0 mr-2.5"></i>
+        <input
+          type="text"
+          id="citySearchInput"
+          list="cityOptionsList"
+          oninput="handleCityInput(this.value)"
+          placeholder="e.g. Indore, Chandigarh, Goa, Panaji"
+          class="w-full bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none"
+        />
+        <datalist id="cityOptionsList">
+          <option value="All Cities"></option>
+          <option value="Indore"></option>
+          <option value="Chandigarh"></option>
+          <option value="Goa"></option>
+          <option value="Panaji"></option>
+        </datalist>
+      </div>
+
+      <!-- Landmark or Parking Zone -->
+      <div class="lg:col-span-4 relative flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+        <i data-lucide="disc" class="w-4 h-4 text-slate-500 shrink-0 mr-2.5"></i>
+        <input
+          type="text"
+          id="searchInput"
+          oninput="handleSearch(this.value)"
+          placeholder="Landmark or Parking Zone"
+          class="w-full bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none"
+        />
+      </div>
+
+      <!-- Vehicle Type Dropdown -->
+      <div class="lg:col-span-2 relative flex flex-col justify-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+        <label for="vehicleFilterSelect" class="text-[10px] font-medium text-slate-500 leading-none mb-0.5">Vehicle Type</label>
+        <div class="relative flex items-center">
+          <select
+            id="vehicleFilterSelect"
+            onchange="setVehicleFilter(this.value)"
+            class="w-full appearance-none bg-transparent text-xs sm:text-[13px] font-bold text-[#111827] pr-5 focus:outline-none cursor-pointer"
+          >
+            <option value="all">2W Bike / 4W Car</option>
+            <option value="car">4W Car Only</option>
+            <option value="bike">2W Bike Only</option>
+          </select>
+          <i data-lucide="chevron-down" class="w-4 h-4 text-slate-600 absolute right-0 pointer-events-none"></i>
+        </div>
+      </div>
+
+      <!-- Search Button -->
+      <div class="lg:col-span-2">
+        <button type="submit"
+          class="w-full h-11 sm:h-12 bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-bold text-sm rounded-xl transition-all shadow-sm cursor-pointer">
+          Search
+        </button>
+      </div>
+    </form>
+
+    <!-- Quick Filter Chips & Popular Landmarks Strip -->
+    <div class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pb-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+        <button type="button" onclick="setQuickFilter('ALL')" id="filterChip-ALL" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#1C4178] text-white shadow-sm transition-all whitespace-nowrap">
+          All Spots
+        </button>
+        <button type="button" onclick="setQuickFilter('AVAILABLE')" id="filterChip-AVAILABLE" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-emerald-700 hover:bg-emerald-50 border border-emerald-200 transition-all whitespace-nowrap flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Free Now
+        </button>
+        <button type="button" onclick="setQuickFilter('BUDGET')" id="filterChip-BUDGET" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-[#374151] hover:bg-slate-200 border border-slate-200 transition-all whitespace-nowrap">
+          🏷️ ≤ ₹20/hr
+        </button>
+        <button type="button" onclick="setQuickFilter('FREE')" id="filterChip-FREE" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-[#374151] hover:bg-slate-200 border border-slate-200 transition-all whitespace-nowrap">
+          ✨ Free Street
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+        <span class="text-slate-500 font-semibold shrink-0 flex items-center gap-1">
+          <i data-lucide="sparkles" class="w-3 h-3 text-[#FFCA20]"></i> Popular:
+        </span>
+        <div id="landmarkPillsList" class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="quickSearchLandmark('Sector 17')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Sector 17</button>
+          <button type="button" onclick="quickSearchLandmark('Patto Plaza')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Patto Plaza</button>
+          <button type="button" onclick="quickSearchLandmark('Rajwada')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Rajwada</button>
+          <button type="button" onclick="quickSearchLandmark('Calangute')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Calangute</button>
+          <button type="button" onclick="quickSearchLandmark('56 Dukan')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">56 Dukan</button>
+          <button type="button" onclick="quickSearchLandmark('Elante Mall')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Elante Mall</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ACTIVE SESSIONS BANNER (SHOWN ONLY WHEN ACTIVE) ================= -->
+  <div id="activeSessionsSection" class="hidden w-full bg-[#1C4178] border-b border-blue-900 px-4 sm:px-6 py-2.5">
+    <div class="max-w-[1440px] mx-auto">
+      <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2">
-          <span class="relative flex h-2.5 w-2.5">
+          <span class="relative flex h-2 w-2">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FFCA20] opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FFCA20]"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#FFCA20]"></span>
           </span>
           <span class="text-xs font-black uppercase tracking-wider text-white">
             Active Parking Meters (<span id="activeSessionsCount">0</span>)
           </span>
         </div>
-        <span class="text-[11px] text-blue-200 font-mono font-semibold">Auto-releases slot on completion</span>
+        <span class="text-[11px] text-blue-200 font-mono">Auto-releases slot on completion</span>
       </div>
-      <div id="activeSessionsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div id="activeSessionsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ================= MAIN SPLIT-PANE EXPLORER (LEFT LIST, RIGHT MAP) ================= -->
+  <main id="mapViewContainer" class="flex-1 flex flex-col lg:flex-row w-full max-w-[1440px] mx-auto overflow-hidden">
+
+    <!-- LEFT SIDEBAR: SORT TABS + SCROLLABLE PARKING CARDS -->
+    <aside class="w-full lg:w-[370px] xl:w-[400px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#E5E7EB] flex flex-col lg:h-[calc(100vh-134px)] min-h-[380px]">
+      <!-- 3-Tab Sort Switcher -->
+      <div class="grid grid-cols-3 border-b border-[#E5E7EB] bg-white shrink-0 px-2">
+        <button type="button" id="sortClosestBtn" onclick="setSortBy('closest')"
+          class="py-3 text-xs sm:text-[13px] font-bold text-emerald-600 border-b-2 border-emerald-600 transition-colors text-center">
+          Closest
+        </button>
+        <button type="button" id="sortAvailabilityBtn" onclick="setSortBy('availability')"
+          class="py-3 text-xs sm:text-[13px] font-semibold text-[#1E2025] hover:text-[#111827] border-b-2 border-transparent transition-colors text-center">
+          Most Free
+        </button>
+        <button type="button" id="sortPriceBtn" onclick="setSortBy('price')"
+          class="py-3 text-xs sm:text-[13px] font-semibold text-[#1E2025] hover:text-[#111827] border-b-2 border-transparent transition-colors text-center">
+          Cheapest
+        </button>
+      </div>
+
+      <!-- Hidden metadata counters kept updated safely for quick diagnostics -->
+      <span id="spotsBadgeCount" class="sr-only">0</span>
+      <span id="statTotalSpots" class="sr-only">0</span>
+      <span id="statCarSlots" class="sr-only">0</span>
+      <span id="statBikeSlots" class="sr-only">0</span>
+      <span id="statDangerZones" class="sr-only">0</span>
+
+      <!-- Scrollable Cards Container -->
+      <div id="spotsContainer" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#FAFBFC]">
         <!-- Rendered dynamically -->
       </div>
-    </div>
-  </div>
+    </aside>
 
-  <!-- ================= VIEW 1: MAP & SPOTS EXPLORER ================= -->
-  <div id="mapViewContainer" class="flex-1 flex flex-col">
-    
-    <!-- CRISP WHITE STATS STRIP WITH YELLOW ACCENT TOP BAR -->
-    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-1 pb-2">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <!-- Monitored Spots -->
-        <div class="glass-card border-t-4 border-t-[#FFCA20] rounded-2xl p-3 flex items-center justify-between">
-          <div>
-            <p class="text-[10px] font-bold text-[#5A6270] uppercase tracking-wider">Monitored Zones</p>
-            <p id="statTotalSpots" class="text-lg font-black text-[#1C4178] mt-0.5">5</p>
-          </div>
-          <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#1C4178] flex items-center justify-center border border-blue-100">
-            <i data-lucide="map-pin" class="w-4 h-4"></i>
-          </div>
-        </div>
+    <!-- RIGHT PANE: FULL-BLEED INTERACTIVE LEAFLET MAP -->
+    <section class="flex-1 relative min-h-[460px] lg:h-[calc(100vh-134px)] bg-[#EEF2F6]">
+      <div id="map" class="w-full h-full z-0 street-vibrant-tiles"></div>
 
-        <!-- Available Car Slots -->
-        <div class="glass-card border-t-4 border-t-[#10B981] rounded-2xl p-3 flex items-center justify-between">
-          <div>
-            <p class="text-[10px] font-bold text-[#5A6270] uppercase tracking-wider">Car Slots Free</p>
-            <p id="statCarSlots" class="text-lg font-black text-emerald-600 mt-0.5">--</p>
-          </div>
-          <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
-            <i data-lucide="car" class="w-4 h-4"></i>
-          </div>
-        </div>
-
-        <!-- Available Bike Slots -->
-        <div class="glass-card border-t-4 border-t-[#1C4178] rounded-2xl p-3 flex items-center justify-between">
-          <div>
-            <p class="text-[10px] font-bold text-[#5A6270] uppercase tracking-wider">Bike Slots Free</p>
-            <p id="statBikeSlots" class="text-lg font-black text-[#1C4178] mt-0.5">--</p>
-          </div>
-          <div class="w-8 h-8 rounded-xl bg-slate-100 text-[#1C4178] flex items-center justify-center border border-slate-200">
-            <i data-lucide="bike" class="w-4 h-4"></i>
-          </div>
-        </div>
-
-        <!-- Danger / Tow Zones -->
-        <div class="glass-card border-t-4 border-t-rose-500 rounded-2xl p-3 flex items-center justify-between">
-          <div>
-            <p class="text-[10px] font-bold text-[#5A6270] uppercase tracking-wider">Tow-Away Zones</p>
-            <p id="statDangerZones" class="text-lg font-black text-rose-600 mt-0.5">1</p>
-          </div>
-          <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100">
-            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- MAIN TWO-COLUMN DASHBOARD (MAP 7 Cols, SPOTS LIST 5 Cols) -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-2 flex flex-col gap-4">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        
-        <!-- LEFT: INTERACTIVE MAP (7 COLS) WITH FLOATING GLASS OVERLAYS -->
-        <div class="lg:col-span-7 flex flex-col gap-3 relative">
-          
-          <!-- Leaflet Map Container -->
-          <div class="relative w-full h-[500px] lg:h-[620px] rounded-3xl overflow-hidden border-2 border-slate-200 shadow-xl bg-slate-100">
-            <div id="map" class="w-full h-full z-0 street-vibrant-tiles"></div>
-
-            <!-- FLOATING GLASS OVERLAY: Top Floating Island (City + Rule Filter) -->
-            <div class="absolute top-4 left-4 right-4 z-[400] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-              <!-- City Switcher Glass Capsule -->
-              <div class="glass-panel p-1 rounded-2xl flex items-center gap-1 pointer-events-auto">
-                <button onclick="setCityFilter('All')" class="map-city-pill px-3 py-1.5 rounded-xl text-xs font-black bg-[#FFCA20] text-[#111827] shadow-sm" data-city="All">
-                  All Cities
-                </button>
-                <button onclick="setCityFilter('Indore')" class="map-city-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-[#4B5563] hover:text-[#111827]" data-city="Indore">
-                  Indore
-                </button>
-                <button onclick="setCityFilter('Chandigarh')" class="map-city-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-[#4B5563] hover:text-[#111827]" data-city="Chandigarh">
-                  Chandigarh
-                </button>
-                <button onclick="setCityFilter('Goa')" class="map-city-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-[#4B5563] hover:text-[#111827]" data-city="Goa">
-                  Goa
-                </button>
-              </div>
-
-              <!-- Pin Type & Map Actions Capsule -->
-              <div class="glass-panel p-1 rounded-2xl flex items-center gap-1.5 pointer-events-auto">
-                <button id="deliveryModeBtn" onclick="toggleDeliveryMode()" class="px-2.5 py-1 rounded-xl glass-pill hover:bg-slate-200/80 text-xs font-bold text-[#374151] transition-all flex items-center gap-1.5" title="Delivery / Commercial loading mode">
-                  <i data-lucide="truck" class="w-3.5 h-3.5 text-amber-600"></i>
-                  <span class="hidden sm:inline">Delivery</span>
-                </button>
-
-                <select id="ruleTypeFilter" onchange="renderUI()" class="bg-transparent text-xs font-bold text-[#1E2025] px-2 py-1.5 focus:outline-none cursor-pointer">
-                  <option value="ALL" class="bg-white text-slate-900">All Street Rules</option>
-                  <option value="ALLOWED" class="bg-white text-slate-900">🟢 Legal Parking</option>
-                  <option value="PAID" class="bg-white text-slate-900">🔵 Metered Paid</option>
-                  <option value="NO_PARKING" class="bg-white text-slate-900">🔴 Tow-Away Zone</option>
-                </select>
-
-                <button onclick="resetMapView()" title="Fit all zones" class="p-1.5 rounded-xl hover:bg-slate-200/70 text-[#374151] transition-colors">
-                  <i data-lucide="maximize" class="w-4 h-4"></i>
-                </button>
-
-                <button onclick="fetchData()" title="Reload data" class="p-1.5 rounded-xl hover:bg-slate-200/70 text-[#374151] transition-colors">
-                  <i data-lucide="refresh-cw" class="w-4 h-4" id="refreshIcon"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- FLOATING GLASS OVERLAY: Map View / Layer Switcher (Satellite vs Street vs Midnight) -->
-            <div class="absolute top-16 right-4 z-[400] glass-panel p-1 rounded-2xl flex items-center gap-1 shadow-xl pointer-events-auto">
-              <button id="mapLayerSatelliteBtn" onclick="switchMapLayer('satellite')" class="map-layer-pill px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 text-[#4B5563] hover:text-[#111827]" title="Photorealistic Aerial Satellite Imagery">
-                <i data-lucide="satellite" class="w-3.5 h-3.5"></i>
-                <span class="font-bold">Satellite</span>
-              </button>
-              <button id="mapLayerStreetBtn" onclick="switchMapLayer('street')" class="map-layer-pill px-2.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm" title="Vibrant Full-Color Street Map">
-                <i data-lucide="map" class="w-3.5 h-3.5"></i>
-                <span class="font-bold">Street</span>
-              </button>
-              <button id="mapLayerMidnightBtn" onclick="switchMapLayer('midnight')" class="map-layer-pill px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 text-[#4B5563] hover:text-[#111827]" title="Midnight Dark Navigation Mode">
-                <i data-lucide="moon" class="w-3.5 h-3.5"></i>
-                <span class="font-bold">Midnight</span>
-              </button>
-            </div>
-
-            <!-- FLOATING GLASS OVERLAY: Street Legend Capsule -->
-            <div class="absolute bottom-4 left-4 z-[400] glass-panel px-3.5 py-2.5 rounded-2xl flex items-center gap-3.5 text-[11px] font-bold shadow-lg">
-              <div class="flex items-center gap-1.5">
-                <span class="w-3 h-1.5 rounded-full bg-emerald-500"></span>
-                <span class="text-[#1E2025]">Legal Street</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <span class="w-3 h-1.5 rounded-full bg-[#1C4178]"></span>
-                <span class="text-[#1E2025]">Metered Paid</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <span class="w-3 h-1.5 rounded-full bg-rose-500"></span>
-                <span class="text-[#1E2025]">Tow-Away Zone</span>
-              </div>
-            </div>
-
-            <!-- Modern Floating Zoom & Map Layer Glass Controls -->
-            <div class="absolute bottom-4 right-4 z-[400] flex flex-col gap-1.5">
-              <button onclick="leafletMap.zoomIn()" class="w-9 h-9 rounded-2xl glass-panel hover:bg-[#FFCA20] text-[#111827] flex items-center justify-center transition-all shadow-lg active:scale-90" title="Zoom in">
-                <i data-lucide="plus" class="w-4 h-4"></i>
-              </button>
-              <button onclick="leafletMap.zoomOut()" class="w-9 h-9 rounded-2xl glass-panel hover:bg-[#FFCA20] text-[#111827] flex items-center justify-center transition-all shadow-lg active:scale-90" title="Zoom out">
-                <i data-lucide="minus" class="w-4 h-4"></i>
-              </button>
-              <button onclick="cycleMapLayer()" class="w-9 h-9 rounded-2xl glass-panel hover:bg-[#1C4178] hover:text-white text-[#1C4178] flex items-center justify-center transition-all shadow-lg active:scale-90" title="Cycle Map Layer (Satellite / Street / Midnight)">
-                <i data-lucide="layers" class="w-4 h-4" id="mapThemeIcon"></i>
-              </button>
-            </div>
-
-            <!-- ================= TRANSLUCENT SPOT BOTTOM SHEET ================= -->
-            <div id="spotBottomCard" class="hidden absolute bottom-3 left-3 right-3 z-[410] glass-panel rounded-3xl p-4 shadow-2xl border-2 border-slate-200 animate-slide-up">
-              <!-- Top Drag / Handle Indicator -->
-              <div class="w-12 h-1 bg-slate-300 rounded-full mx-auto -mt-1 mb-2.5"></div>
-
-              <!-- Top Row: Name, Badge, Close -->
-              <div class="flex items-start justify-between gap-3 mb-2.5">
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap mb-1">
-                    <span id="bottomCardCity" class="text-[10px] font-black text-[#1C4178] uppercase tracking-widest">INDORE</span>
-                    <span id="bottomCardDistance" class="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">📍 0.8 km away</span>
-                    <span id="bottomCardDifficulty" class="text-[10px] font-black px-2 py-0.5 rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200">🟢 AVAILABLE</span>
-                  </div>
-                  <h3 id="bottomCardName" class="text-base font-black text-[#111827] truncate mt-0.5">Spot Name</h3>
-                  <p id="bottomCardAddress" class="text-xs text-[#5A6270] truncate">Address</p>
-                </div>
-
-                <div class="flex items-center gap-2 shrink-0">
-                  <span id="bottomCardBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-[#FFF8DC] text-[#111827] border border-[#FFCA20]">
-                    ₹20/hr
-                  </span>
-                  <button onclick="closeBottomCard()" class="w-8 h-8 rounded-full glass-pill hover:bg-slate-200 text-[#4B5563] hover:text-[#111827] flex items-center justify-center transition-colors">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Middle Row: Capacity & Booked-Until Timer -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
-                <!-- Car Slots -->
-                <div class="glass-pill rounded-2xl p-2.5 flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <i data-lucide="car" class="w-4 h-4 text-[#1C4178]"></i>
-                    <div>
-                      <p class="text-[10px] text-[#5A6270] uppercase font-bold">Car Slots</p>
-                      <p id="bottomCardCarSlots" class="text-xs font-black text-[#111827] font-mono">10 / 10</p>
-                    </div>
-                  </div>
-                  <span id="bottomCardCarStatus" class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Plenty</span>
-                </div>
-
-                <!-- Bike Slots -->
-                <div class="glass-pill rounded-2xl p-2.5 flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <i data-lucide="bike" class="w-4 h-4 text-[#1C4178]"></i>
-                    <div>
-                      <p class="text-[10px] text-[#5A6270] uppercase font-bold">Bike Slots</p>
-                      <p id="bottomCardBikeSlots" class="text-xs font-black text-[#111827] font-mono">25 / 25</p>
-                    </div>
-                  </div>
-                  <span id="bottomCardBikeStatus" class="text-[10px] font-bold text-[#1C4178] bg-blue-100 px-2 py-0.5 rounded-full">Available</span>
-                </div>
-
-                <!-- Booked-Until Timer -->
-                <div class="glass-pill rounded-2xl p-2.5 flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <i data-lucide="timer" class="w-4 h-4 text-amber-600"></i>
-                    <div>
-                      <p class="text-[10px] text-[#5A6270] uppercase font-bold">Booked Until</p>
-                      <p id="bottomCardTimer" class="text-xs font-black text-[#111827] font-mono">Open / Available</p>
-                    </div>
-                  </div>
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                </div>
-              </div>
-
-              <!-- Nearest Alternative Spots Strip -->
-              <div class="mb-3 pt-2 border-t border-slate-200">
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#5A6270] mb-1.5 flex items-center gap-1.5">
-                  <i data-lucide="compass" class="w-3.5 h-3.5 text-[#1C4178]"></i> Nearest Alternative Legal Spots
-                </p>
-                <div id="bottomCardNearestSpots" class="flex gap-2 overflow-x-auto pb-1 text-xs">
-                  <!-- Rendered dynamically -->
-                </div>
-              </div>
-
-              <!-- CTA Row -->
-              <div class="flex items-center gap-2">
-                <button id="bottomCardBookBtn" onclick="openBookingModal(selectedSpot ? selectedSpot.id : 0)" class="flex-1 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-md transition-all active:scale-95 flex items-center justify-center gap-2">
-                  <i data-lucide="bookmark-check" class="w-4 h-4"></i>
-                  <span>Book Slot Now</span>
-                </button>
-                <button onclick="openDirections(selectedSpot)" class="px-4 py-3.5 rounded-2xl bg-[#1C4178] hover:bg-[#153360] text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm">
-                  <i data-lucide="navigation" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
-                  <span>Directions</span>
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- RIGHT: PARKING SPOTS LIST (5 COLS) -->
-        <div class="lg:col-span-5 flex flex-col gap-3">
-          <!-- Search & Filter Box -->
-          <div class="glass-panel p-3.5 rounded-3xl flex flex-col gap-2.5">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-black text-[#111827] flex items-center gap-2">
-                <i data-lucide="layers" class="w-4 h-4 text-[#1C4178]"></i>
-                <span>Parking Locations</span>
-                <span id="spotsBadgeCount" class="text-[11px] bg-[#FFCA20] text-[#111827] px-2 py-0.5 rounded-full font-mono font-black">0</span>
-              </h2>
-              
-              <div class="flex items-center gap-1">
-                <button onclick="setSortBy('availability')" class="text-[11px] font-bold text-[#4B5563] hover:text-[#111827] px-2.5 py-1 rounded-lg hover:bg-slate-100 transition-colors">
-                  Most Free
-                </button>
-                <button onclick="setSortBy('price')" class="text-[11px] font-bold text-[#4B5563] hover:text-[#111827] px-2.5 py-1 rounded-lg hover:bg-slate-100 transition-colors">
-                  Lowest Price
-                </button>
-              </div>
-            </div>
-
-            <!-- Search Input -->
-            <div class="relative">
-              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-[#64748B]"></i>
-              <input
-                type="text"
-                id="searchInput"
-                oninput="handleSearch(this.value)"
-                placeholder="Search street, spots, landmarks..."
-                class="w-full glass-pill rounded-2xl pl-10 pr-3.5 py-2.5 text-xs text-[#111827] placeholder-[#64748B] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]"
-              />
-            </div>
-
-            <!-- Quick Filter Chips -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px]">
-              <button onclick="setQuickFilter('ALL')" id="filterChip-ALL" class="quick-filter-chip px-2.5 py-1 rounded-xl font-bold bg-[#1C4178] text-white shadow-sm transition-all whitespace-nowrap">
-                All Spots
-              </button>
-              <button onclick="setQuickFilter('CAR')" id="filterChip-CAR" class="quick-filter-chip px-2.5 py-1 rounded-xl font-bold bg-[#F4F5F7] text-[#4B5563] hover:text-[#111827] border border-slate-200 transition-all whitespace-nowrap flex items-center gap-1">
-                <i data-lucide="car" class="w-3 h-3"></i> Cars
-              </button>
-              <button onclick="setQuickFilter('BIKE')" id="filterChip-BIKE" class="quick-filter-chip px-2.5 py-1 rounded-xl font-bold bg-[#F4F5F7] text-[#4B5563] hover:text-[#111827] border border-slate-200 transition-all whitespace-nowrap flex items-center gap-1">
-                <i data-lucide="bike" class="w-3 h-3"></i> Bikes
-              </button>
-              <button onclick="setQuickFilter('AVAILABLE')" id="filterChip-AVAILABLE" class="quick-filter-chip px-2.5 py-1 rounded-xl font-bold bg-[#F4F5F7] text-emerald-700 hover:text-emerald-900 border border-emerald-200 transition-all whitespace-nowrap flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Free Now
-              </button>
-              <button onclick="setQuickFilter('BUDGET')" id="filterChip-BUDGET" class="quick-filter-chip px-2.5 py-1 rounded-xl font-bold bg-[#F4F5F7] text-[#4B5563] hover:text-[#111827] border border-slate-200 transition-all whitespace-nowrap flex items-center gap-1">
-                🏷️ ≤ ₹20/hr
-              </button>
-              <button onclick="setQuickFilter('FREE')" id="filterChip-FREE" class="quick-filter-chip px-2.5 py-1 rounded-xl font-bold bg-[#F4F5F7] text-[#4B5563] hover:text-[#111827] border border-slate-200 transition-all whitespace-nowrap">
-                ✨ Free Street
-              </button>
-            </div>
-
-            <!-- Popular Landmark Suggestions -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-[10px]">
-              <span class="text-[#64748B] font-bold shrink-0 flex items-center gap-1">
-                <i data-lucide="sparkles" class="w-3 h-3 text-[#FFCA20]"></i> Popular:
-              </span>
-              <div id="landmarkPillsList" class="flex items-center gap-1.5 shrink-0">
-                <button onclick="quickSearchLandmark('Sector 17')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
-                  Sector 17
-                </button>
-                <button onclick="quickSearchLandmark('Elante Mall')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
-                  Elante Mall
-                </button>
-                <button onclick="quickSearchLandmark('PGI')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
-                  PGI OPD
-                </button>
-                <button onclick="quickSearchLandmark('Rock Garden')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
-                  Rock Garden
-                </button>
-                <button onclick="quickSearchLandmark('ISBT')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
-                  ISBT 43
-                </button>
-                <button onclick="quickSearchLandmark('Rajwada')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
-                  Rajwada
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Spots Cards Container (Scrollable) -->
-          <div id="spotsContainer" class="flex flex-col gap-3 max-h-[520px] overflow-y-auto pr-1">
-            <!-- Rendered dynamically -->
-          </div>
-        </div>
-
-      </div>
-    </main>
-  </div>
-
-  <!-- Feedback & Contact Footer Strip -->
-  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-2 pb-4">
-    <div class="glass-panel rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2.5 text-[#5A6270] font-semibold">
-        <img src="/static/parkkaro-logo.png?v=3" alt="parkkaro" class="h-6 w-auto" />
-        <span>Smart Parking Network • Indore, Chandigarh &amp; Goa</span>
-      </div>
-      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-        <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=parkkaro99%40gmail.com&amp;su=ParkKaro%20Feedback" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-bold text-[#1C4178] hover:underline">
-          <i data-lucide="mail" class="w-3.5 h-3.5"></i>
-          <span>Feedback: parkkaro99@gmail.com</span>
-        </a>
-        <button type="button" onclick="openFeedbackModal()" class="px-3 py-1 rounded-full bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black transition-colors">
-          Send Feedback
+      <!-- Top-Right Clean Layer Toggle: Street | Satellite -->
+      <div class="absolute top-4 right-4 z-[400] bg-white rounded-xl border border-slate-200 shadow-md p-1 flex items-center gap-1">
+        <button id="mapLayerStreetBtn" type="button" onclick="switchMapLayer('street')"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm">
+          <i data-lucide="map" class="w-3.5 h-3.5"></i>
+          <span>Street</span>
         </button>
-        <a href="/home#contact" class="px-3 py-1 rounded-full bg-[#F4F5F7] hover:bg-slate-200 border border-slate-200 text-[#1C4178] font-bold transition-colors">
-          Contact Us
-        </a>
+        <button id="mapLayerSatelliteBtn" type="button" onclick="switchMapLayer('satellite')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:text-[#111827]">
+          <i data-lucide="satellite" class="w-3.5 h-3.5"></i>
+          <span>Satellite</span>
+        </button>
       </div>
-    </div>
-  </footer>
+
+      <!-- Bottom-Right Stacked Zoom Controls (+ / -) -->
+      <div class="absolute bottom-6 right-4 z-[400] bg-white border border-slate-200 rounded-xl shadow-md overflow-hidden flex flex-col divide-y divide-slate-200">
+        <button type="button" onclick="leafletMap && leafletMap.zoomIn()"
+          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors" title="Zoom in" aria-label="Zoom in">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+        </button>
+        <button type="button" onclick="leafletMap && leafletMap.zoomOut()"
+          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors" title="Zoom out" aria-label="Zoom out">
+          <i data-lucide="minus" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- ================= SPOT DETAIL FLOATING CARD ================= -->
+      <div id="spotBottomCard" class="hidden absolute bottom-4 left-4 right-16 max-w-2xl z-[410] bg-white rounded-2xl p-4 shadow-2xl border border-slate-200 animate-slide-up">
+        <div class="flex items-start justify-between gap-3 mb-2.5">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap mb-1">
+              <span id="bottomCardCity" class="text-[10px] font-black text-[#1C4178] uppercase tracking-widest">INDORE</span>
+              <span id="bottomCardDistance" class="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">0.8 km away</span>
+              <span id="bottomCardDifficulty" class="text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200">AVAILABLE</span>
+            </div>
+            <h3 id="bottomCardName" class="text-base font-black text-[#111827] truncate mt-0.5">Spot Name</h3>
+            <p id="bottomCardAddress" class="text-xs text-[#5A6270] truncate">Address</p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="bottomCardBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-[#FFF8DC] text-[#111827] border border-[#FFCA20]">
+              ₹20/hr
+            </span>
+            <button type="button" onclick="closeBottomCard()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-[#111827] flex items-center justify-center transition-colors">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="car" class="w-4 h-4 text-[#1C4178]"></i>
+              <div>
+                <p class="text-[10px] text-[#5A6270] uppercase font-bold">Car Slots</p>
+                <p id="bottomCardCarSlots" class="text-xs font-black text-[#111827] font-mono">10 / 10</p>
+              </div>
+            </div>
+            <span id="bottomCardCarStatus" class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Free</span>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="bike" class="w-4 h-4 text-[#1C4178]"></i>
+              <div>
+                <p class="text-[10px] text-[#5A6270] uppercase font-bold">Bike Slots</p>
+                <p id="bottomCardBikeSlots" class="text-xs font-black text-[#111827] font-mono">25 / 25</p>
+              </div>
+            </div>
+            <span id="bottomCardBikeStatus" class="text-[10px] font-bold text-[#1C4178] bg-blue-100 px-2 py-0.5 rounded-full">Free</span>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="timer" class="w-4 h-4 text-amber-600"></i>
+              <div>
+                <p class="text-[10px] text-[#5A6270] uppercase font-bold">Status</p>
+                <p id="bottomCardTimer" class="text-xs font-black text-[#111827] font-mono">Available</p>
+              </div>
+            </div>
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          </div>
+        </div>
+
+        <div class="mb-3 pt-2 border-t border-slate-100">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#5A6270] mb-1.5 flex items-center gap-1.5">
+            <i data-lucide="compass" class="w-3.5 h-3.5 text-[#1C4178]"></i> Nearest Alternative Spots
+          </p>
+          <div id="bottomCardNearestSpots" class="flex gap-2 overflow-x-auto pb-1 text-xs"></div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="bottomCardBookBtn" onclick="openBookingModal(selectedSpot ? selectedSpot.id : 0)" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-sm transition-all flex items-center justify-center gap-2">
+            <i data-lucide="bookmark-check" class="w-4 h-4"></i>
+            <span>Book Slot Now</span>
+          </button>
+          <button type="button" onclick="openDirections(selectedSpot)" class="px-4 py-2.5 rounded-xl bg-[#1C4178] hover:bg-[#153360] text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="navigation" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
+            <span>Directions</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
 
   <!-- ================= BOOKING MODAL (WHITE & YELLOW HOME THEME) ================= -->
   <div id="bookingModal" class="hidden fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
@@ -1059,10 +846,12 @@
     let allSpots = [...DEFAULT_SPOTS];
     let activeBookings = [];
     let currentCityFilter = "All";
+    let currentCitySearchText = "";
     let currentSearchQuery = "";
+    let currentVehicleFilter = "all";
     let currentRuleFilter = "ALL";
     let currentQuickFilter = "ALL";
-    let currentSortBy = "default";
+    let currentSortBy = "closest";
     let selectedSpot = null;
     let selectedVehicleType = "car";
     let selectedDuration = 1;
@@ -1073,25 +862,16 @@
     let streetLinesLayerGroup = null;
     let deliveryModeActive = false;
 
-    // Simulated user coordinates (central Indore by default)
+    const CITY_ANCHORS = {
+      All: { lat: 22.7196, lng: 75.8577 },
+      Indore: { lat: 22.7196, lng: 75.8577 },
+      Chandigarh: { lat: 30.7398, lng: 76.7827 },
+      Goa: { lat: 15.4989, lng: 73.8278 },
+      Panaji: { lat: 15.4958, lng: 73.8278 }
+    };
     const userLocation = { lat: 22.7196, lng: 75.8577 };
 
-    function toggleDeliveryMode() {
-      deliveryModeActive = !deliveryModeActive;
-      const btn = document.getElementById('deliveryModeBtn');
-      if (btn) {
-        if (deliveryModeActive) {
-          btn.className = "px-2.5 py-1 rounded-xl bg-[#FFCA20] text-[#111827] border border-[#EAB308] text-xs font-black transition-all flex items-center gap-1.5 shadow-sm";
-          showToast("🚚 Delivery Mode Active: Highlighting legal quick loading & drop-off zones", "info");
-        } else {
-          btn.className = "px-2.5 py-1 rounded-xl glass-pill hover:bg-slate-200/80 text-xs font-bold text-[#374151] transition-all flex items-center gap-1.5";
-          showToast("Delivery mode deactivated", "info");
-        }
-      }
-      renderUI();
-    }
-
-    // Map Layers Setup (Satellite vs Vibrant Street vs Midnight)
+    // Map Layers Setup (Street vs Satellite)
     let currentMapLayer = 'street';
     let streetTileLayer = null;
     let satelliteTileLayer = null;
@@ -1099,88 +879,75 @@
     function switchMapLayer(mode) {
       currentMapLayer = mode;
       const mapElem = document.getElementById('map');
-      
-      const buttons = {
-        satellite: document.getElementById('mapLayerSatelliteBtn'),
-        street: document.getElementById('mapLayerStreetBtn'),
-        midnight: document.getElementById('mapLayerMidnightBtn')
-      };
 
-      Object.entries(buttons).forEach(([key, btn]) => {
-        if (!btn) return;
-        if (key === mode) {
-          btn.className = 'map-layer-pill px-2.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm';
-        } else {
-          btn.className = 'map-layer-pill px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 text-[#4B5563] hover:text-[#111827]';
-        }
-      });
+      const streetBtn = document.getElementById('mapLayerStreetBtn');
+      const satBtn = document.getElementById('mapLayerSatelliteBtn');
+      if (streetBtn) {
+        streetBtn.className = mode === 'street'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:text-[#111827]';
+      }
+      if (satBtn) {
+        satBtn.className = mode === 'satellite'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:text-[#111827]';
+      }
 
       if (!leafletMap) return;
 
       if (mode === 'satellite') {
         if (leafletMap.hasLayer(streetTileLayer)) leafletMap.removeLayer(streetTileLayer);
         if (!leafletMap.hasLayer(satelliteTileLayer)) satelliteTileLayer.addTo(leafletMap);
-        mapElem.classList.remove('dark-nav-tiles');
-        mapElem.classList.remove('street-vibrant-tiles');
+        mapElem.classList.remove('dark-nav-tiles', 'street-vibrant-tiles');
         mapElem.classList.add('satellite-tiles');
-        showToast('🛰️ Satellite Imagery Activated', 'info');
-      } else if (mode === 'street') {
-        if (leafletMap.hasLayer(satelliteTileLayer)) leafletMap.removeLayer(satelliteTileLayer);
-        if (!leafletMap.hasLayer(streetTileLayer)) streetTileLayer.addTo(leafletMap);
-        mapElem.classList.remove('dark-nav-tiles');
-        mapElem.classList.remove('satellite-tiles');
-        mapElem.classList.add('street-vibrant-tiles');
-        showToast('🗺️ Vibrant Street Map Activated', 'info');
       } else if (mode === 'midnight') {
         if (leafletMap.hasLayer(satelliteTileLayer)) leafletMap.removeLayer(satelliteTileLayer);
         if (!leafletMap.hasLayer(streetTileLayer)) streetTileLayer.addTo(leafletMap);
-        mapElem.classList.remove('street-vibrant-tiles');
-        mapElem.classList.remove('satellite-tiles');
+        mapElem.classList.remove('street-vibrant-tiles', 'satellite-tiles');
         mapElem.classList.add('dark-nav-tiles');
-        showToast('🌙 Midnight Dark Map Activated', 'info');
+      } else {
+        if (leafletMap.hasLayer(satelliteTileLayer)) leafletMap.removeLayer(satelliteTileLayer);
+        if (!leafletMap.hasLayer(streetTileLayer)) streetTileLayer.addTo(leafletMap);
+        mapElem.classList.remove('dark-nav-tiles', 'satellite-tiles');
+        mapElem.classList.add('street-vibrant-tiles');
       }
 
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
     }
 
     function cycleMapLayer() {
-      const sequence = ['street', 'satellite', 'midnight'];
-      const nextIdx = (sequence.indexOf(currentMapLayer) + 1) % sequence.length;
-      switchMapLayer(sequence[nextIdx]);
+      switchMapLayer(currentMapLayer === 'street' ? 'satellite' : 'street');
     }
 
     function downloadPassReceipt() {
-      showToast('📲 Digital Parking Pass saved!', 'success');
+      showToast('Digital Parking Pass saved!', 'success');
     }
 
     let lastMarkerSignature = '';
 
-    // Initialize Map with 2026 Navigation Styling & Multi-Layer Engine
+    // Initialize Map
     function initMap() {
       if (leafletMap) return;
 
       leafletMap = L.map('map', {
         center: [22.7196, 75.8577],
-        zoom: 6,
+        zoom: 12,
         zoomControl: false
       });
 
       markersLayerGroup = L.layerGroup().addTo(leafletMap);
       streetLinesLayerGroup = L.layerGroup().addTo(leafletMap);
 
-      // Street Layer (Full Color Vibrant OpenStreetMap)
       streetTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19
       });
 
-      // Satellite Layer (Esri Photorealistic World Imagery)
       satelliteTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+        attribution: 'Tiles &copy; Esri',
         maxZoom: 19
       });
 
-      // Activate current layer
       switchMapLayer(currentMapLayer);
 
       leafletMap.on('zoomend moveend', () => {
@@ -1188,54 +955,59 @@
       });
     }
 
-    function classifySpotMarker(spot) {
+    function classifySpotMarker(spot, isSelected = false) {
       const ruleType = ((spot && spot.rule_type) || 'ALLOWED').toUpperCase();
       const price = spot && spot.price_per_hour ? Number(spot.price_per_hour) : 0;
       const isNoParking = ruleType === 'NO_PARKING';
+
+      let tagText = 'FREE';
+      if (isNoParking) tagText = 'NO PARK';
+      else if (price > 0) tagText = `₹${price}/hr`;
+      else if (spot && spot.is_paid) tagText = 'PAID';
+
+      if (isSelected) {
+        return {
+          badgeBg: '#FFCA20',
+          badgeBorder: '#FFCA20',
+          badgeText: '#111827',
+          tagText,
+          lineColor: '#FFCA20',
+          lineClass: 'street-legal'
+        };
+      }
 
       if (isNoParking) {
         return {
           badgeBg: '#e11d48',
           badgeBorder: '#e11d48',
           badgeText: '#ffffff',
-          tagText: 'NO PARK',
+          tagText,
           lineColor: '#e11d48',
           lineClass: 'street-danger'
         };
       }
-      if (price > 0) {
+      if (price > 0 || (spot && spot.is_paid)) {
         return {
           badgeBg: '#1C4178',
           badgeBorder: '#1C4178',
           badgeText: '#ffffff',
-          tagText: `₹${price}/hr`,
-          lineColor: '#1C4178',
-          lineClass: 'street-paid'
-        };
-      }
-      if (spot && spot.is_paid) {
-        return {
-          badgeBg: '#1C4178',
-          badgeBorder: '#1C4178',
-          badgeText: '#ffffff',
-          tagText: 'PAID',
+          tagText,
           lineColor: '#1C4178',
           lineClass: 'street-paid'
         };
       }
       return {
-        badgeBg: '#059669',
-        badgeBorder: '#059669',
+        badgeBg: '#16A34A',
+        badgeBorder: '#16A34A',
         badgeText: '#ffffff',
-        tagText: 'FREE',
-        lineColor: '#10b981',
+        tagText,
+        lineColor: '#16A34A',
         lineClass: 'street-legal'
       };
     }
 
-    // Clean Floating Price Pill Creator (no dark halos or beacon rings)
     function createMapIcon(spot, isSelected) {
-      const style = classifySpotMarker(spot);
+      const style = classifySpotMarker(spot, isSelected);
 
       const html = `
         <div class="modern-marker-wrap ${isSelected ? 'is-selected' : ''}" style="--border: ${style.badgeBorder};">
@@ -1255,9 +1027,8 @@
       });
     }
 
-    // Distance Calculation (Haversine formula in km)
     function calcDistanceKm(lat1, lon1, lat2, lon2) {
-      const R = 6371; // km
+      const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
       const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
@@ -1267,7 +1038,6 @@
       return (R * c).toFixed(1);
     }
 
-    // Fetch Spots and Active Bookings from Backend
     async function fetchData() {
       const refreshIcon = document.getElementById('refreshIcon');
       if (refreshIcon) refreshIcon.classList.add('animate-spin');
@@ -1303,6 +1073,7 @@
     function getFilteredSpots() {
       const ruleFilterEl = document.getElementById('ruleTypeFilter');
       const activeRule = ruleFilterEl ? ruleFilterEl.value : currentRuleFilter;
+      const anchor = CITY_ANCHORS[currentCityFilter] || userLocation;
 
       return allSpots.filter(spot => {
         if (currentCityFilter !== "All") {
@@ -1313,6 +1084,20 @@
           } else if (sc !== fc) {
             return false;
           }
+        }
+        if (currentCitySearchText) {
+          const c = (spot.city || "").toLowerCase();
+          if (currentCitySearchText === "goa") {
+            if (!c.includes("goa") && !c.includes("panaji")) return false;
+          } else if (!c.includes(currentCitySearchText)) {
+            return false;
+          }
+        }
+        if (currentVehicleFilter === "car" && spot.rule_type !== "NO_PARKING" && Number(spot.total_car_slots) <= 0) {
+          return false;
+        }
+        if (currentVehicleFilter === "bike" && spot.rule_type !== "NO_PARKING" && Number(spot.total_bike_slots) <= 0) {
+          return false;
         }
         if (deliveryModeActive && spot.rule_type === 'NO_PARKING') {
           return false;
@@ -1332,12 +1117,7 @@
           const matchRule = spot.rule_description && spot.rule_description.toLowerCase().includes(q);
           if (!matchName && !matchCity && !matchAddr && !matchRule) return false;
         }
-
-        if (currentQuickFilter === "CAR") {
-          if ((spot.total_car_slots || 0) <= 0) return false;
-        } else if (currentQuickFilter === "BIKE") {
-          if ((spot.total_bike_slots || 0) <= 0) return false;
-        } else if (currentQuickFilter === "AVAILABLE") {
+        if (currentQuickFilter === "AVAILABLE") {
           if (spot.rule_type === "NO_PARKING" || ((spot.available_car_slots || 0) <= 0 && (spot.available_bike_slots || 0) <= 0)) return false;
         } else if (currentQuickFilter === "BUDGET") {
           const p = Number(spot.price_per_hour) || 0;
@@ -1346,21 +1126,48 @@
           const isPaidSpot = (spot.rule_type === "PAID" || spot.is_paid || Number(spot.price_per_hour) > 0);
           if (spot.rule_type === "NO_PARKING" || isPaidSpot) return false;
         }
-
         return true;
       }).sort((a, b) => {
         if (currentSortBy === "availability") {
           return (b.available_car_slots + b.available_bike_slots) - (a.available_car_slots + a.available_bike_slots);
         } else if (currentSortBy === "price") {
-          return a.price_per_hour - b.price_per_hour;
+          const aNoPark = a.rule_type === 'NO_PARKING' ? 1 : 0;
+          const bNoPark = b.rule_type === 'NO_PARKING' ? 1 : 0;
+          if (aNoPark !== bNoPark) return aNoPark - bNoPark;
+          const diff = Number(a.price_per_hour) - Number(b.price_per_hour);
+          if (diff !== 0) return diff;
+        } else if (currentSortBy === "closest") {
+          const aUnnamed = /^Unnamed Parking/i.test(a.name || '') ? 1 : 0;
+          const bUnnamed = /^Unnamed Parking/i.test(b.name || '') ? 1 : 0;
+          if (aUnnamed !== bUnnamed) return aUnnamed - bUnnamed;
+          const dA = parseFloat(calcDistanceKm(anchor.lat, anchor.lng, a.latitude, a.longitude));
+          const dB = parseFloat(calcDistanceKm(anchor.lat, anchor.lng, b.latitude, b.longitude));
+          if (dA !== dB) return dA - dB;
         }
         return getSpotDisplayPriority(b) - getSpotDisplayPriority(a) || a.id - b.id;
+      });
+    }
+
+    function updateSortTabUI() {
+      const map = {
+        closest: document.getElementById('sortClosestBtn'),
+        availability: document.getElementById('sortAvailabilityBtn'),
+        price: document.getElementById('sortPriceBtn')
+      };
+      Object.entries(map).forEach(([key, btn]) => {
+        if (!btn) return;
+        if (key === currentSortBy) {
+          btn.className = 'py-3 text-xs sm:text-[13px] font-bold text-emerald-600 border-b-2 border-emerald-600 transition-colors text-center';
+        } else {
+          btn.className = 'py-3 text-xs sm:text-[13px] font-semibold text-[#1E2025] hover:text-[#111827] border-b-2 border-transparent transition-colors text-center';
+        }
       });
     }
 
     // Render Everything
     function renderUI() {
       const filtered = getFilteredSpots();
+      updateSortTabUI();
 
       document.getElementById('spotsBadgeCount').innerText = filtered.length;
       document.getElementById('statTotalSpots').innerText = allSpots.length;
@@ -1380,10 +1187,9 @@
       if (selectedSpot) {
         updateBottomCard(selectedSpot);
       }
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
     }
 
-    // Render Active Sessions (inside Royal Navy Banner)
     function renderActiveSessions() {
       const container = document.getElementById('activeSessionsList');
       const section = document.getElementById('activeSessionsSection');
@@ -1403,28 +1209,24 @@
         const diffMinutes = Math.max(0, Math.round((endTime.getTime() - now.getTime()) / 60000));
 
         return `
-          <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-md">
+          <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-2.5 flex items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-1.5 text-xs text-[#FFCA20]">
                 <i data-lucide="${b.vehicle_type === 'car' ? 'car' : 'bike'}" class="w-3.5 h-3.5"></i>
-                <span class="font-black text-white uppercase">${escapeHtml(b.user_name)}</span>
+                <span class="font-bold text-white uppercase">${escapeHtml(b.user_name)}</span>
                 <span class="text-blue-200 font-medium">• ${escapeHtml(b.city || '')}</span>
               </div>
-              <div class="text-xs font-bold text-white/90 truncate max-w-[200px] mt-0.5">
-                ${escapeHtml(b.spot_name || 'Parking Zone')}
-              </div>
-              <div class="flex items-center gap-1 text-[11px] text-[#FFCA20] font-mono mt-1 font-bold">
-                <i data-lucide="clock" class="w-3 h-3"></i>
-                <span>${diffMinutes} mins remaining</span>
+              <div class="text-xs font-semibold text-white/90 truncate max-w-[200px] mt-0.5">
+                ${escapeHtml(b.spot_name || 'Parking Zone')} · ${diffMinutes}m left
               </div>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="viewParkingPass(${b.id})" title="View Digital Pass" class="p-2 rounded-xl bg-white/15 hover:bg-[#FFCA20] text-white hover:text-[#111827] transition-colors">
+              <button onclick="viewParkingPass(${b.id})" title="View Digital Pass" class="p-1.5 rounded-lg bg-white/15 hover:bg-[#FFCA20] text-white hover:text-[#111827] transition-colors">
                 <i data-lucide="ticket" class="w-4 h-4"></i>
               </button>
-              <button onclick="endBooking(${b.id})" class="px-2.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black transition-all shadow-sm">
-                End Park
+              <button onclick="endBooking(${b.id})" class="px-2.5 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition-all">
+                End
               </button>
             </div>
           </div>
@@ -1432,138 +1234,119 @@
       }).join('');
     }
 
-    // Render Cards in Sidebar (Park Karo Crisp White + Yellow Home Theme)
+    // Render Compact Cards in Left Sidebar
     function renderSpotsList(spots) {
       const container = document.getElementById('spotsContainer');
       if (spots.length === 0) {
         container.innerHTML = `
-          <div class="p-8 text-center glass-panel rounded-3xl">
-            <i data-lucide="info" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
-            <p class="text-xs font-semibold text-[#5A6270]">No spots match your filters.</p>
+          <div class="p-8 text-center bg-white border border-slate-200 rounded-xl">
+            <i data-lucide="info" class="w-7 h-7 text-slate-400 mx-auto mb-2"></i>
+            <p class="text-xs font-semibold text-[#5A6270]">No parking spots match your filters.</p>
           </div>
         `;
         return;
       }
 
-      container.innerHTML = spots.map(spot => {
+      const cardsHtml = spots.map((spot, idx) => {
         const isNoParking = spot.rule_type === "NO_PARKING";
-        const isPaid = spot.is_paid;
-        const isSelected = selectedSpot && selectedSpot.id === spot.id;
+        const isPaid = spot.is_paid || Number(spot.price_per_hour) > 0;
+        const isSelected = selectedSpot ? selectedSpot.id === spot.id : idx === 0;
 
         const totalCars = spot.total_car_slots || 0;
         const availCars = spot.available_car_slots || 0;
-        const totalBikes = spot.total_bike_slots || 0;
-        const availBikes = spot.available_bike_slots || 0;
-
         const occupiedCars = totalCars > 0 ? (spot.occupied_car_slots ?? Math.max(0, totalCars - availCars)) : 0;
         const occPercent = totalCars > 0 ? Math.min(100, Math.max(0, Math.round((occupiedCars / totalCars) * 100))) : 0;
 
-        const carPercent = totalCars > 0 ? (availCars / totalCars) * 100 : 0;
-        const bikePercent = totalBikes > 0 ? (availBikes / totalBikes) * 100 : 0;
+        const carPercent = totalCars > 0 ? Math.min(100, (availCars / totalCars) * 100) : 0;
+        const bikePercent = spot.total_bike_slots > 0 ? Math.min(100, (spot.available_bike_slots / spot.total_bike_slots) * 100) : 0;
 
-        // Occupancy Status Badge with Pulse Animation
-        let occBadge = '';
+        let badgeHtml = '';
         if (isNoParking) {
-          occBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200">
-            <i data-lucide="alert-triangle" class="w-3 h-3 text-rose-600"></i> Tow-Away
+          badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+            <i data-lucide="alert-triangle" class="w-3 h-3"></i> Tow-Away
           </span>`;
         } else if (totalCars > 0 && availCars === 0) {
-          occBadge = `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">
-            <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span> 100% Full
+          badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0">
+            100% Full
           </span>`;
         } else if (totalCars > 0 && availCars <= 5) {
-          occBadge = `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-900 border border-amber-300">
-            <span class="relative flex h-2 w-2">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-            </span>
-            Fast Filling (${availCars} Left)
+          badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-300 shrink-0">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> ${availCars} Left
           </span>`;
-        } else if (totalCars > 0) {
-          occBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${availCars} Free
+        } else if (!isPaid) {
+          badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+            <i data-lucide="check-circle" class="w-3 h-3"></i> Free Street
+          </span>`;
+        } else {
+          badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+            <i data-lucide="check-circle" class="w-3 h-3"></i> ${availCars > 0 ? `${availCars} Free` : 'Verified'}
           </span>`;
         }
 
-        let priceBadge = '';
-        if (spot.price_per_hour > 0) {
-          priceBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-50 text-[#1C4178] border border-blue-200">
-            ₹${spot.price_per_hour}/hr
-          </span>`;
-        } else if (isPaid) {
-          priceBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-50 text-[#1C4178] border border-blue-200">
-            Paid Lot
-          </span>`;
-        } else if (!isNoParking) {
-          priceBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <i data-lucide="check-circle" class="w-3 h-3"></i> Free Street
-          </span>`;
-        }
+        const priceLabel = isNoParking
+          ? `<span class="text-sm font-black text-rose-600 uppercase">Restricted</span>`
+          : spot.price_per_hour > 0
+          ? `<span class="text-base sm:text-[17px] font-black text-[#111827]">₹${spot.price_per_hour}/hr</span>`
+          : spot.is_paid
+          ? `<span class="text-base sm:text-[17px] font-black text-[#111827]">PAID</span>`
+          : `<span class="text-base sm:text-[17px] font-black text-[#111827]">FREE</span>`;
+
+        const hasSlots = spot.available_car_slots > 0 || spot.available_bike_slots > 0;
 
         return `
           <div
             id="spot-card-${spot.id}"
             onclick="focusSpot(${spot.id})"
-            class="group rounded-3xl glass-card p-4 cursor-pointer transition-all ${
+            class="group bg-white rounded-xl p-3.5 cursor-pointer transition-all ${
               isSelected
-                ? 'border-[#FFCA20] ring-2 ring-[#FFCA20]/60 shadow-lg'
-                : 'hover:border-[#FFCA20]'
+                ? 'border-2 border-[#FFCA20] shadow-md'
+                : 'border border-[#E2E8F0] hover:border-[#FFCA20]/70 hover:shadow-sm'
             }"
           >
-            <div class="flex items-start justify-between gap-2 mb-1.5">
+            <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <span class="text-[10px] font-black text-[#1C4178] uppercase tracking-widest">${escapeHtml(spot.city)}</span>
-                <h3 class="text-sm font-black text-[#111827] group-hover:text-[#1C4178] transition-colors truncate">${escapeHtml(spot.name)}</h3>
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">${escapeHtml(spot.city)}</span>
+                <h3 class="text-[15px] font-extrabold text-[#111827] leading-snug group-hover:text-[#1C4178] transition-colors">${escapeHtml(spot.name)}</h3>
               </div>
-              <div class="flex flex-col items-end gap-1 shrink-0">
-                ${priceBadge}
-                ${occBadge}
-              </div>
+              ${badgeHtml}
             </div>
 
-            <div class="flex items-center gap-1.5 text-xs text-[#5A6270] mb-2.5">
-              <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0 text-[#1C4178]"></i>
-              <span class="truncate">${escapeHtml(spot.address || 'Central City Zone')}</span>
+            <div class="flex items-center gap-1 text-xs text-slate-500 mt-0.5 mb-2.5">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0 text-slate-400"></i>
+              <span class="truncate">${escapeHtml(spot.address || `${spot.city}, India`)}</span>
             </div>
 
             ${!isNoParking ? `
-              <!-- Live Occupancy Bar -->
               ${totalCars > 0 ? `
-                <div class="mb-2 bg-[#F8FAFC] border border-slate-200/90 rounded-xl p-2">
-                  <div class="flex items-center justify-between text-[11px] mb-1">
-                    <span class="font-bold text-[#5A6270] flex items-center gap-1">
-                      <i data-lucide="activity" class="w-3 h-3 text-[#1C4178]"></i> Live Occupancy
-                    </span>
-                    <span class="font-extrabold font-mono text-[11px] ${occPercent >= 90 ? 'text-rose-600' : occPercent >= 70 ? 'text-amber-600' : 'text-emerald-700'}">
-                      ${occPercent}% Full (${availCars} car free)
-                    </span>
+                <div class="mb-2 bg-[#F8FAFC] border border-slate-200/80 rounded-lg px-2.5 py-1.5">
+                  <div class="flex items-center justify-between text-[10px] mb-1">
+                    <span class="font-bold text-slate-500">Live Occupancy</span>
+                    <span class="font-mono font-bold ${occPercent >= 90 ? 'text-rose-600' : occPercent >= 70 ? 'text-amber-600' : 'text-emerald-700'}">${occPercent}% Full</span>
                   </div>
-                  <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                    <div class="h-full rounded-full transition-all duration-500 ${occPercent >= 90 ? 'bg-rose-500' : occPercent >= 70 ? 'bg-[#FFCA20]' : 'bg-emerald-500'}" style="width: ${occPercent}%"></div>
+                  <div class="w-full bg-slate-200 rounded-full h-1 overflow-hidden">
+                    <div class="h-full rounded-full transition-all ${occPercent >= 90 ? 'bg-rose-500' : occPercent >= 70 ? 'bg-[#FFCA20]' : 'bg-emerald-500'}" style="width: ${occPercent}%"></div>
                   </div>
                 </div>
               ` : ''}
-
-              <!-- Cars & Bikes Mini Slot Breakdown -->
-              <div class="grid grid-cols-2 gap-2 mb-2.5">
-                <div class="bg-[#F4F5F7] border border-slate-200 rounded-xl p-2">
-                  <div class="flex items-center justify-between text-[11px] text-[#5A6270] mb-1">
-                    <span class="flex items-center gap-1 font-bold">
-                      <i data-lucide="car" class="w-3 h-3 text-[#1C4178]"></i> Car
+              <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <div class="flex items-center justify-between text-[11px] mb-1">
+                    <span class="flex items-center gap-1 font-medium text-slate-600">
+                      <i data-lucide="car" class="w-3.5 h-3.5 text-slate-500"></i> Car
                     </span>
-                    <span class="font-black font-mono text-[#111827]">${availCars}/${totalCars}</span>
+                    <span class="font-bold text-[#111827]">${spot.available_car_slots}/${spot.total_car_slots}</span>
                   </div>
                   <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                    <div class="h-full rounded-full transition-all ${availCars > 2 ? 'bg-emerald-500' : 'bg-[#FFCA20]'}" style="width: ${carPercent}%"></div>
+                    <div class="h-full rounded-full transition-all ${spot.available_car_slots > 2 ? 'bg-emerald-500' : 'bg-[#FFCA20]'}" style="width: ${carPercent}%"></div>
                   </div>
                 </div>
 
-                <div class="bg-[#F4F5F7] border border-slate-200 rounded-xl p-2">
-                  <div class="flex items-center justify-between text-[11px] text-[#5A6270] mb-1">
-                    <span class="flex items-center gap-1 font-bold">
-                      <i data-lucide="bike" class="w-3 h-3 text-[#1C4178]"></i> Bike
+                <div>
+                  <div class="flex items-center justify-between text-[11px] mb-1">
+                    <span class="flex items-center gap-1 font-medium text-slate-600">
+                      <i data-lucide="bike" class="w-3.5 h-3.5 text-slate-500"></i> Bike
                     </span>
-                    <span class="font-black font-mono text-[#111827]">${availBikes}/${totalBikes}</span>
+                    <span class="font-bold text-[#111827]">${spot.available_bike_slots}/${spot.total_bike_slots}</span>
                   </div>
                   <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                     <div class="h-full rounded-full bg-[#1C4178] transition-all" style="width: ${bikePercent}%"></div>
@@ -1571,54 +1354,62 @@
                 </div>
               </div>
             ` : `
-              <div class="bg-rose-50 border border-rose-200 rounded-xl p-2 mb-2.5 text-xs text-rose-700 font-semibold flex items-center gap-1.5">
+              <div class="bg-rose-50 border border-rose-200 rounded-lg p-2 mb-2.5 text-xs text-rose-700 font-semibold flex items-center gap-1.5">
                 <i data-lucide="shield-alert" class="w-3.5 h-3.5 shrink-0 text-rose-600"></i>
                 <span class="truncate">Strict tow-away zone. Violators fined.</span>
               </div>
             `}
 
-            <!-- Action Buttons: Locate, Maps Navigation, Book -->
-            <div class="grid grid-cols-3 gap-1.5 pt-1">
-              <button
-                onclick="event.stopPropagation(); focusSpot(${spot.id})"
-                class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-xs font-bold text-[#1E2025] bg-[#F4F5F7] hover:bg-slate-200 border border-slate-200 transition-colors"
-                title="Locate on Map"
-              >
-                <i data-lucide="navigation" class="w-3.5 h-3.5 text-[#1C4178]"></i> Locate
-              </button>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              ${priceLabel}
 
-              <a
-                href="https://www.google.com/maps/dir/?api=1&destination=${spot.latitude},${spot.longitude}"
-                target="_blank"
-                rel="noopener noreferrer"
-                onclick="event.stopPropagation();"
-                class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-xs font-bold text-white bg-[#1C4178] hover:bg-[#153360] transition-colors shadow-sm active:scale-95"
-                title="Open GPS Navigation in Google Maps"
-              >
-                <i data-lucide="compass" class="w-3.5 h-3.5 text-[#FFCA20]"></i> Maps
-              </a>
-
-              ${!isNoParking ? `
-                <button
-                  onclick="event.stopPropagation(); openBookingModal(${spot.id})"
-                  ${availCars === 0 && availBikes === 0 ? 'disabled' : ''}
-                  class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-xs font-black transition-all shadow-sm ${
-                    availCars > 0 || availBikes > 0
-                      ? 'bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] active:scale-95'
-                      : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-                  }"
+              <div class="flex items-center gap-1.5">
+                <a
+                  href="https://www.google.com/maps/dir/?api=1&destination=${spot.latitude},${spot.longitude}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onclick="event.stopPropagation();"
+                  class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#1C4178] hover:bg-[#153360] text-white transition-colors shadow-sm"
+                  title="Navigate in Google Maps"
                 >
-                  ${availCars > 0 || availBikes > 0 ? 'Book' : 'Full'}
-                </button>
-              ` : `
-                <div class="inline-flex items-center justify-center text-[10px] font-bold text-rose-600 bg-rose-50 rounded-xl">
-                  Tow Zone
-                </div>
-              `}
+                  <i data-lucide="compass" class="w-3.5 h-3.5 text-[#FFCA20]"></i> Maps
+                </a>
+
+                ${!isNoParking ? `
+                  <button
+                    type="button"
+                    onclick="event.stopPropagation(); openBookingModal(${spot.id})"
+                    ${!hasSlots ? 'disabled' : ''}
+                    class="px-4 py-2 rounded-xl text-xs sm:text-[13px] font-bold transition-all ${
+                      hasSlots
+                        ? 'bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] shadow-sm active:scale-[0.98]'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }"
+                  >
+                    ${hasSlots ? 'Book Slot' : 'Full'}
+                  </button>
+                ` : `
+                  <button
+                    type="button"
+                    onclick="event.stopPropagation(); focusSpot(${spot.id})"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                  >
+                    View Zone
+                  </button>
+                `}
+              </div>
             </div>
           </div>
         `;
       }).join('');
+
+      container.innerHTML = cardsHtml + `
+        <div class="pt-2 pb-1 text-center">
+          <button type="button" onclick="openFeedbackModal()" class="text-[11px] font-semibold text-slate-500 hover:text-[#1C4178] underline underline-offset-2">
+            Report a spot issue or send feedback
+          </button>
+        </div>
+      `;
     }
 
     function getSpotDisplayPriority(spot) {
@@ -1798,7 +1589,7 @@
                   box-shadow: 0 4px 12px rgba(255, 202, 32, 0.35);
                   transition: all 0.2s;
                 ">
-                  Book &amp; Details →
+                  Reserve &amp; Details →
                 </button>
                 <a href="https://www.google.com/maps/dir/?api=1&destination=${spot.latitude},${spot.longitude}" target="_blank" rel="noopener noreferrer" style="
                   background: #1C4178;
@@ -1811,7 +1602,6 @@
                   display: inline-flex;
                   align-items: center;
                   justify-content: center;
-                  box-shadow: 0 4px 12px rgba(28, 65, 120, 0.25);
                 " title="Navigate in Google Maps">
                   📍 Maps
                 </a>
@@ -2020,6 +1810,7 @@
       'Chandigarh': ['Sector 17', 'Elante Mall', 'PGI OPD', 'Rock Garden', 'ISBT 43', 'Sukhna Lake'],
       'Indore': ['Rajwada', '56 Dukan', 'Kothari Market', 'Vijay Nagar', 'Bhawarkuan', 'Sapna Sangeeta'],
       'Goa': ['Patto Plaza', 'Calangute', 'Baga Beach', 'Miramar', 'Anjuna', 'Madgaon'],
+      'Panaji': ['Patto Plaza', 'Church Square', 'Kala Academy', 'Miramar', 'Azad Maidan'],
       'All': ['Sector 17', 'Patto Plaza', 'Rajwada', 'Calangute', '56 Dukan', 'Elante Mall']
     };
 
@@ -2028,7 +1819,7 @@
       if (!container) return;
       const list = CITY_LANDMARKS[city] || CITY_LANDMARKS['All'];
       container.innerHTML = list.map(name => `
-        <button onclick="quickSearchLandmark('${escapeHtml(name)}')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
+        <button type="button" onclick="quickSearchLandmark('${escapeHtml(name)}')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">
           ${escapeHtml(name)}
         </button>
       `).join('');
@@ -2038,11 +1829,11 @@
       currentQuickFilter = filter;
       document.querySelectorAll('.quick-filter-chip').forEach(btn => {
         btn.classList.remove('bg-[#1C4178]', 'text-white', 'shadow-sm');
-        btn.classList.add('bg-[#F4F5F7]', 'text-[#4B5563]');
+        btn.classList.add('bg-[#F4F5F7]', 'text-[#374151]');
       });
       const activeBtn = document.getElementById(`filterChip-${filter}`);
       if (activeBtn) {
-        activeBtn.classList.remove('bg-[#F4F5F7]', 'text-[#4B5563]');
+        activeBtn.classList.remove('bg-[#F4F5F7]', 'text-[#374151]');
         activeBtn.classList.add('bg-[#1C4178]', 'text-white', 'shadow-sm');
       }
       renderUI();
@@ -2052,13 +1843,11 @@
       currentSearchQuery = landmarkName;
       const searchInput = document.getElementById('searchInput');
       if (searchInput) searchInput.value = landmarkName;
-      
       const filtered = getFilteredSpots();
       renderUI();
-
       if (filtered.length > 0 && leafletMap) {
         const topSpot = filtered[0];
-        leafletMap.flyTo([topSpot.latitude, topSpot.longitude], 16, { animate: true, duration: 1.2 });
+        leafletMap.flyTo([topSpot.latitude, topSpot.longitude], 16, { animate: true, duration: 1.1 });
         focusSpot(topSpot.id);
       }
     }
@@ -2066,17 +1855,44 @@
     // Filter Handlers
     function setCityFilter(city) {
       currentCityFilter = city;
-      document.querySelectorAll('.map-city-pill').forEach(btn => {
-        if (btn.dataset.city === city) {
-          btn.className = "map-city-pill px-3 py-1.5 rounded-xl text-xs font-black bg-[#FFCA20] text-[#111827] shadow-sm";
-        } else {
-          btn.className = "map-city-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-[#4B5563] hover:text-[#111827]";
-        }
-      });
+      currentCitySearchText = '';
+      const cityInput = document.getElementById('citySearchInput');
+      if (cityInput) cityInput.value = city === 'All' ? '' : city;
       selectedSpot = null;
       document.getElementById('spotBottomCard').classList.add('hidden');
       updateLandmarkPills(city);
       renderUI();
+      resetMapView();
+    }
+
+    function handleCityInput(val) {
+      const cleaned = (val || '').trim();
+      const lower = cleaned.toLowerCase();
+      if (!cleaned || lower === 'all' || lower === 'all cities') {
+        currentCityFilter = 'All';
+        currentCitySearchText = '';
+      } else if (lower === 'indore' || lower === 'chandigarh' || lower === 'goa' || lower === 'panaji') {
+        currentCityFilter = lower.charAt(0).toUpperCase() + lower.slice(1);
+        currentCitySearchText = '';
+      } else {
+        currentCityFilter = 'All';
+        currentCitySearchText = lower;
+      }
+      updateLandmarkPills(currentCityFilter);
+      renderUI();
+    }
+
+    function setVehicleFilter(val) {
+      currentVehicleFilter = val || 'all';
+      renderUI();
+    }
+
+    function handleSearchSubmit(e) {
+      if (e) e.preventDefault();
+      const cityInput = document.getElementById('citySearchInput');
+      const searchInput = document.getElementById('searchInput');
+      if (cityInput) handleCityInput(cityInput.value);
+      if (searchInput) currentSearchQuery = searchInput.value;
       resetMapView();
     }
 
@@ -2102,12 +1918,13 @@
       document.getElementById('modalBikeAvailable').innerText = spot.available_bike_slots;
       document.getElementById('bookingError').classList.add('hidden');
 
-      // Dismiss map popups and hide docked bottom card so modal is completely unobstructed
       if (leafletMap) leafletMap.closePopup();
       const bottomCard = document.getElementById('spotBottomCard');
       if (bottomCard) bottomCard.classList.add('hidden');
 
-      if (spot.available_car_slots === 0 && spot.available_bike_slots > 0) {
+      if (currentVehicleFilter === 'bike' && spot.available_bike_slots > 0) {
+        selectVehicleType('bike');
+      } else if (spot.available_car_slots === 0 && spot.available_bike_slots > 0) {
         selectVehicleType('bike');
       } else {
         selectVehicleType('car');
@@ -2315,22 +2132,35 @@
       });
     }
 
-    // Simple App Startup Loading Screen
+    // App Startup Loading Splash Animation
     function runSplashAnimation() {
       const progressBar = document.getElementById('splashProgressBar');
+      const progressPct = document.getElementById('splashProgressPct');
       const statusText = document.getElementById('splashStatusText');
-      if (!progressBar) return;
+      if (!progressBar || !progressPct || !statusText) return;
+
+      const milestones = [
+        { at: 15, text: 'Connecting to PostGIS Geospatial Engine...' },
+        { at: 45, text: 'Calibrating Satellite Imagery & Street Cartography...' },
+        { at: 80, text: 'Indexing 140+ Live Parking Sensors & Zones...' },
+        { at: 100, text: 'Spatial Grid Synchronized • Ready' }
+      ];
 
       const startTime = performance.now();
-      const duration = 1100; // 1.1 seconds
+      const duration = 1600; // 1.6 seconds
 
       function step(now) {
         const elapsed = now - startTime;
         const progress = Math.min(100, Math.round((elapsed / duration) * 100));
-
+        
         progressBar.style.width = `${progress}%`;
-        if (statusText && progress >= 95) {
-          statusText.innerText = 'Ready';
+        progressPct.innerText = `${progress}%`;
+
+        for (let i = milestones.length - 1; i >= 0; i--) {
+          if (progress >= milestones[i].at) {
+            statusText.innerText = milestones[i].text;
+            break;
+          }
         }
 
         if (progress < 100) {
@@ -2338,7 +2168,7 @@
         } else {
           setTimeout(() => {
             dismissSplash();
-          }, 220);
+          }, 400);
         }
       }
 
@@ -2350,10 +2180,11 @@
       if (!splash || splash.classList.contains('splash-dismissed')) return;
       splash.classList.add('splash-dismissed');
       splash.style.opacity = '0';
+      splash.style.transform = 'scale(1.06)';
       splash.style.pointerEvents = 'none';
       setTimeout(() => {
         splash.style.display = 'none';
-      }, 500);
+      }, 700);
     }
 
     function openFeedbackModal() {
@@ -2464,14 +2295,47 @@
         const userStr = localStorage.getItem('parkkaro_user');
         if (userStr) {
           const user = JSON.parse(userStr);
-          const authText = document.getElementById('headerAuthText');
-          const authBtn = document.getElementById('headerAuthBtn');
-          if (user && user.is_verified && authText) {
-            authText.innerText = user.full_name ? user.full_name.split(' ')[0] : 'Verified';
-            authBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-sm";
+          const link = document.getElementById('navAccountLink');
+          const txt = document.getElementById('navAccountText');
+          if (user && txt && link) {
+            const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
+            txt.innerText = firstName || (user.role === 'developer' ? 'Dev Panel' : 'Account');
+            link.href = user.role === 'developer' ? '/dev-dashboard' : '/dashboard';
           }
         }
       } catch (_) {}
+    }
+
+    // Simple App Startup Loading Screen
+    function runSplashAnimation() {
+      const progressBar = document.getElementById('splashProgressBar');
+      const statusText = document.getElementById('splashStatusText');
+      if (!progressBar) return;
+
+      const startTime = performance.now();
+      const duration = 1100;
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(100, Math.round((elapsed / duration) * 100));
+        progressBar.style.width = `${progress}%`;
+        if (statusText && progress >= 95) statusText.innerText = 'Ready';
+        if (progress < 100) {
+          requestAnimationFrame(step);
+        } else {
+          setTimeout(dismissSplash, 220);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function dismissSplash() {
+      const splash = document.getElementById('appIntroSplash');
+      if (!splash || splash.classList.contains('splash-dismissed')) return;
+      splash.classList.add('splash-dismissed');
+      splash.style.opacity = '0';
+      splash.style.pointerEvents = 'none';
+      setTimeout(() => { splash.style.display = 'none'; }, 500);
     }
 
     // Startup
@@ -2482,9 +2346,9 @@
         window.location.replace('/auth' + window.location.search + oauthHash);
         return;
       }
-      lucide.createIcons();
-      checkVerifiedDriverStatus();
+      if (window.lucide) lucide.createIcons();
       runSplashAnimation();
+      checkVerifiedDriverStatus();
       initMap();
       applyQueryParams();
       fetchData().then(() => {
@@ -2496,8 +2360,10 @@
           const link = document.getElementById('navAccountLink');
           const txt = document.getElementById('navAccountText');
           if (me && link && txt) {
-            link.href = me.role === 'developer' ? '/dev-dashboard' : '/dashboard';
-            txt.innerText = me.role === 'developer' ? 'Dev Panel' : 'Dashboard';
+            const user = me.user || me;
+            const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
+            link.href = user.role === 'developer' ? '/dev-dashboard' : '/dashboard';
+            txt.innerText = firstName || (user.role === 'developer' ? 'Dev Panel' : 'Account');
           }
         })
         .catch(() => {});

@@ -1,79 +1,70 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Car, LogIn } from "lucide-react";
+import { UserCircle } from "lucide-react";
+import { fetchMe, getBackendOrigin } from "@/lib/api";
+import { AuthUser } from "@/types";
 
 interface NavbarProps {
-  selectedCity: string;
-  onSelectCity: (city: string) => void;
-  availableCities: string[];
+  selectedCity?: string;
+  onSelectCity?: (city: string) => void;
+  availableCities?: string[];
   backendStatus?: "connected" | "connecting" | "error";
-  totalSpots: number;
+  totalSpots?: number;
 }
 
-export default function Navbar({
-  selectedCity,
-  onSelectCity,
-  availableCities,
-  totalSpots,
-}: NavbarProps) {
+export default function Navbar({ onSelectCity }: NavbarProps) {
+  const [backendOrigin, setBackendOrigin] = useState("http://127.0.0.1:8000");
+  const [user, setUser] = useState<AuthUser | null>(null);
+
+  useEffect(() => {
+    setBackendOrigin(getBackendOrigin());
+    fetchMe()
+      .then((me) => setUser(me))
+      .catch(() => setUser(null));
+  }, []);
+
+  const firstName = user?.full_name ? user.full_name.trim().split(" ")[0] : "";
+  const accountHref = user ? (user.role === "developer" ? "/dev-dashboard" : "/dashboard") : "/login";
+  const accountLabel = user ? firstName || (user.role === "developer" ? "Dev Panel" : "Account") : "Sign In";
+
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand */}
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-            <Car className="w-6 h-6 stroke-[2.2]" />
-          </div>
-          <div>
-            <div className="flex items-center space-x-1.5">
-              <span className="text-xl font-black tracking-tight text-slate-900">
-                Park<span className="text-blue-600">Karo</span>
-              </span>
-              <span className="bg-blue-100 text-blue-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wider">
-                Live Test
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 -mt-0.5">Find • Check • Park</p>
-          </div>
-        </div>
+    <header className="sticky top-0 z-40 w-full bg-white border-b border-[#E5E7EB]">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <button
+          type="button"
+          onClick={() => onSelectCity && onSelectCity("All")}
+          className="inline-flex items-center justify-center bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] px-4 py-1.5 rounded-full font-black text-base sm:text-[17px] tracking-tight transition-colors shrink-0"
+        >
+          parkkaro
+        </button>
 
-        {/* City Filter Tabs */}
-        <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-          <button
-            onClick={() => onSelectCity("All")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              selectedCity === "All"
-                ? "bg-white text-blue-600 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            All Cities ({totalSpots})
-          </button>
-          {availableCities.map((city) => (
-            <button
-              key={city}
-              onClick={() => onSelectCity(city)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                selectedCity === city
-                  ? "bg-white text-blue-600 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {city}
-            </button>
-          ))}
-        </div>
+        <div className="flex items-center gap-4 sm:gap-7">
+          <nav className="flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
+            <a href={`${backendOrigin}/home`} className="hover:text-[#111827] transition-colors whitespace-nowrap">
+              Home
+            </a>
+            <Link href="/" className="text-[#111827] font-bold border-b-2 border-[#FFCA20] py-1 whitespace-nowrap">
+              Live Map
+            </Link>
+            <a href={`${backendOrigin}/home#about`} className="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">
+              About Us
+            </a>
+            <a href={`${backendOrigin}/home#safety`} className="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">
+              Safety
+            </a>
+            <a href={`${backendOrigin}/home#contact`} className="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">
+              Contact Us
+            </a>
+          </nav>
 
-        {/* Account */}
-        <div className="flex items-center space-x-2">
           <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+            href={accountHref}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors shrink-0"
           >
-            <LogIn className="w-3.5 h-3.5 text-[#FFCA20]" />
-            <span>Sign In</span>
+            <UserCircle className="w-4 h-4 text-emerald-700" />
+            <span className="truncate max-w-[110px]">{accountLabel}</span>
           </Link>
         </div>
       </div>
