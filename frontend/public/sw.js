@@ -1,4 +1,4 @@
-const CACHE_NAME = 'parkkaro-v2026-13';
+const CACHE_NAME = 'parkkaro-v2026-15';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
@@ -49,10 +49,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML pages so latest 2026 updates load immediately
+  // Network-first for HTML pages (bypass HTTP cache so latest updates load immediately)
   if (event.request.mode === 'navigate' || event.request.destination === 'document') {
     event.respondWith(
-      fetch(event.request)
+      fetch(new Request(event.request, { cache: 'no-store' }))
         .then((networkRes) => {
           return caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, networkRes.clone());

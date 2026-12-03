@@ -290,14 +290,23 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+_NO_STORE_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+}
+
+
+def _html_file_response(path: Path, media_type=None) -> FileResponse:
+    return FileResponse(str(path), media_type=media_type, headers=_NO_STORE_HEADERS)
+
 
 @app.get("/home", include_in_schema=False)
 def serve_home():
     """Serves the ParkKaro marketing landing page."""
     home_file = STATIC_DIR / "home.html"
     if home_file.exists():
-        return FileResponse(str(home_file))
-    return FileResponse(str(STATIC_DIR / "index.html"))
+        return _html_file_response(home_file)
+    return _html_file_response(STATIC_DIR / "index.html")
 
 
 @app.get("/", include_in_schema=False)
@@ -306,7 +315,7 @@ def serve_ui():
     """Serves the main ParkKaro interactive web UI."""
     index_file = STATIC_DIR / "index.html"
     if index_file.exists():
-        return FileResponse(str(index_file))
+        return _html_file_response(index_file)
     return {"message": "ParkKaro API is running. UI file not found in static folder."}
 
 
@@ -315,10 +324,10 @@ def serve_login_page():
     """Serves the login/signup UI page."""
     login_file = STATIC_DIR / "login.html"
     if login_file.exists():
-        return FileResponse(str(login_file))
+        return _html_file_response(login_file)
     auth_file = STATIC_DIR / "auth.html"
     if auth_file.exists():
-        return FileResponse(str(auth_file))
+        return _html_file_response(auth_file)
     raise HTTPException(status_code=404, detail="login.html not found")
 
 
@@ -328,11 +337,11 @@ def serve_auth():
     """Serves the ParkKaro Verified Driver Signup & Login Page."""
     auth_file = STATIC_DIR / "auth.html"
     if auth_file.exists():
-        return FileResponse(str(auth_file))
+        return _html_file_response(auth_file)
     login_file = STATIC_DIR / "login.html"
     if login_file.exists():
-        return FileResponse(str(login_file))
-    return FileResponse(str(STATIC_DIR / "index.html"))
+        return _html_file_response(login_file)
+    return _html_file_response(STATIC_DIR / "index.html")
 
 
 @app.get("/dashboard", include_in_schema=False)
@@ -340,7 +349,7 @@ def serve_user_dashboard():
     """Serves the user dashboard UI page."""
     dash_file = STATIC_DIR / "dashboard.html"
     if dash_file.exists():
-        return FileResponse(str(dash_file))
+        return _html_file_response(dash_file)
     raise HTTPException(status_code=404, detail="dashboard.html not found")
 
 
@@ -349,7 +358,7 @@ def serve_dev_dashboard():
     """Serves the developer dashboard UI page (API calls strictly enforced server-side)."""
     dev_file = STATIC_DIR / "dev-dashboard.html"
     if dev_file.exists():
-        return FileResponse(str(dev_file))
+        return _html_file_response(dev_file)
     raise HTTPException(status_code=404, detail="dev-dashboard.html not found")
 
 
@@ -373,7 +382,7 @@ def serve_manifest():
 def serve_sw():
     sw_file = STATIC_DIR / "sw.js"
     if sw_file.exists():
-        return FileResponse(str(sw_file), media_type="application/javascript")
+        return _html_file_response(sw_file, media_type="application/javascript")
     raise HTTPException(status_code=404, detail="sw.js not found")
 
 
