@@ -274,13 +274,14 @@
 
       <!-- Right: Navigation Links + User Account Pill -->
       <div class="flex items-center gap-4 sm:gap-7">
-        <nav class="flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
-          <a href="/home" class="hover:text-[#111827] transition-colors whitespace-nowrap">Home</a>
-          <a href="/" id="navMapBtn" class="text-[#111827] font-bold border-b-2 border-[#FFCA20] py-1 whitespace-nowrap">Live Map</a>
+        <nav id="mainNavLinks" class="relative flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
+          <a href="/home" data-index-nav class="hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Home</a>
+          <a href="/" id="navMapBtn" data-index-nav class="text-[#111827] font-bold py-1 whitespace-nowrap">Live Map</a>
           <a id="navGuardPortalLink" href="/attendant" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] text-xs font-extrabold hover:bg-[#FFCA20] transition-colors whitespace-nowrap">Guard Portal</a>
-          <a href="/home#about" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">About Us</a>
-          <a href="/home#safety" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Safety</a>
-          <a href="/home#contact" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Contact Us</a>
+          <a href="/home#about" data-index-nav class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">About Us</a>
+          <a href="/home#safety" data-index-nav class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Safety</a>
+          <a href="/home#contact" data-index-nav class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Contact Us</a>
+          <span id="indexNavActiveBar" aria-hidden="true" class="pointer-events-none absolute bottom-0 h-[2px] bg-[#FFCA20] rounded-full transition-all duration-200 ease-out" style="left:0;width:0;"></span>
         </nav>
 
         <div id="navAccountWrapper" class="relative shrink-0">
@@ -3078,6 +3079,7 @@
       if (guardLink) {
         const canGuard = Boolean(meData.can_access_guard_portal || (user && user.can_access_guard_portal));
         guardLink.classList.toggle('hidden', !canGuard);
+        if (window._repositionIndexNavBar) requestAnimationFrame(window._repositionIndexNavBar);
       }
     }
 
@@ -3888,8 +3890,29 @@
       if (evt.key === 'Escape') closeCityDropdown();
     });
 
+    function _initIndexNavIndicator() {
+      const nav = document.getElementById('mainNavLinks');
+      const bar = document.getElementById('indexNavActiveBar');
+      const activeEl = document.getElementById('navMapBtn');
+      if (!nav || !bar || !activeEl) return;
+      const move = (el) => {
+        if (!el || el.offsetWidth === 0) return;
+        bar.style.left = `${el.offsetLeft}px`;
+        bar.style.width = `${el.offsetWidth}px`;
+      };
+      nav.querySelectorAll('a[data-index-nav]').forEach(a => {
+        a.addEventListener('mouseenter', () => move(a));
+        a.addEventListener('focus', () => move(a));
+      });
+      nav.addEventListener('mouseleave', () => move(activeEl));
+      window.addEventListener('resize', () => move(activeEl));
+      window._repositionIndexNavBar = () => move(activeEl);
+      requestAnimationFrame(() => move(activeEl));
+    }
+
     // Startup
     window.addEventListener('DOMContentLoaded', () => {
+      _initIndexNavIndicator();
       const oauthHash = window.location.hash || '';
       const oauthParams = new URLSearchParams(window.location.search || '');
       if (oauthHash.includes('access_token=') || oauthParams.has('code') || oauthHash.includes('error_description=') || oauthParams.has('error_description')) {

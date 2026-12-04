@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { UserCircle } from "lucide-react";
 import { fetchMe, getBackendOrigin } from "@/lib/api";
@@ -20,6 +20,20 @@ interface NavbarProps {
 export default function Navbar({ onSelectCity }: NavbarProps) {
   const [backendOrigin, setBackendOrigin] = useState("http://127.0.0.1:8000");
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [barStyle, setBarStyle] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+  const mapLinkRef = useRef<HTMLAnchorElement>(null);
+
+  const moveBarTo = useCallback((el: HTMLElement | null) => {
+    if (!el || el.offsetWidth === 0) return;
+    setBarStyle({ left: el.offsetLeft, width: el.offsetWidth });
+  }, []);
+
+  useEffect(() => {
+    moveBarTo(mapLinkRef.current);
+    const onResize = () => moveBarTo(mapLinkRef.current);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [moveBarTo]);
 
   useEffect(() => {
     let active = true;
@@ -66,22 +80,57 @@ export default function Navbar({ onSelectCity }: NavbarProps) {
         </button>
 
         <div className="flex items-center gap-4 sm:gap-7">
-          <nav className="flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
-            <a href={`${backendOrigin}/home`} className="hover:text-[#111827] transition-colors whitespace-nowrap">
+          <nav
+            onMouseLeave={() => moveBarTo(mapLinkRef.current)}
+            className="relative flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]"
+            aria-label="Main navigation"
+          >
+            <a
+              href={`${backendOrigin}/home`}
+              onMouseEnter={(e) => moveBarTo(e.currentTarget)}
+              onFocus={(e) => moveBarTo(e.currentTarget)}
+              className="hover:text-[#111827] py-1 transition-colors whitespace-nowrap"
+            >
               Home
             </a>
-            <Link href="/" className="text-[#111827] font-bold border-b-2 border-[#FFCA20] py-1 whitespace-nowrap">
+            <Link
+              ref={mapLinkRef}
+              href="/"
+              onMouseEnter={(e) => moveBarTo(e.currentTarget)}
+              onFocus={(e) => moveBarTo(e.currentTarget)}
+              className="text-[#111827] font-bold py-1 whitespace-nowrap"
+            >
               Live Map
             </Link>
-            <a href={`${backendOrigin}/home#about`} className="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">
+            <a
+              href={`${backendOrigin}/home#about`}
+              onMouseEnter={(e) => moveBarTo(e.currentTarget)}
+              onFocus={(e) => moveBarTo(e.currentTarget)}
+              className="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap"
+            >
               About Us
             </a>
-            <a href={`${backendOrigin}/home#safety`} className="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">
+            <a
+              href={`${backendOrigin}/home#safety`}
+              onMouseEnter={(e) => moveBarTo(e.currentTarget)}
+              onFocus={(e) => moveBarTo(e.currentTarget)}
+              className="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap"
+            >
               Safety
             </a>
-            <a href={`${backendOrigin}/home#contact`} className="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">
+            <a
+              href={`${backendOrigin}/home#contact`}
+              onMouseEnter={(e) => moveBarTo(e.currentTarget)}
+              onFocus={(e) => moveBarTo(e.currentTarget)}
+              className="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap"
+            >
               Contact Us
             </a>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 h-[2px] bg-[#FFCA20] rounded-full transition-all duration-200 ease-out"
+              style={{ left: barStyle.left, width: barStyle.width }}
+            />
           </nav>
 
           {user ? (
