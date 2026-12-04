@@ -137,15 +137,60 @@ def _send_otp_or_http_error(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
-def _clear_login_failures_bg(ip_address: str, email: str) -> None:
-    """Clear login failure counters asynchronously using an isolated DB session."""
+def _record_success_auth_bg(
+    *,
+    user_id: int,
+    ip_address: str,
+    email: str,
+    identifier: Optional[str],
+    auth_method: str,
+    user_agent: Optional[str],
+    rate_limit_key: str,
+    clear_failures: bool,
+) -> None:
+    """Persist successful login attempt history and clear failure flags after response return."""
     bg_db = SessionLocal()
     try:
-        clear_login_failures(bg_db, ip_address, email)
-    except Exception:
+        if clear_failures:
+            clear_login_failures(bg_db, ip_address, rate_limit_key, user_id=user_id, commit=False)
+        user_row = bg_db.query(User).filter(User.id == user_id).first()
+        record_login_attempt(
+            bg_db,
+            ip_address=ip_address,
+            email=(user_row.email if user_row else email),
+            status_value="success",
+            auth_method=auth_method,
+            user=user_row,
+            identifier=identifier,
+            failure_reason=None,
+            user_agent=user_agent,
+            rate_limit_key=rate_limit_key,
+            rate_limit_active=False,
+            commit=True,
+        )
+    except Exception as exc:
         bg_db.rollback()
+        print(f"Background login attempt logging warning: {type(exc).__name__}: {exc}")
     finally:
         bg_db.close()
+
+
+def _apply_attempt_preview(
+    auth_response: AuthResponse,
+    *,
+    ip_address: str,
+    auth_method: str,
+) -> AuthResponse:
+    """Populate Pydantic user timestamp fields without synchronously writing to the database."""
+    if auth_response.user is not None:
+        now = datetime.now(timezone.utc)
+        auth_response.user.last_attempt_at = now
+        auth_response.user.last_attempt_status = "success"
+        auth_response.user.last_login_at = now
+        auth_response.user.last_login_method = auth_method[:32]
+        auth_response.user.last_login_ip = (ip_address or "unknown")[:64]
+        auth_response.user.login_attempt_count = int(auth_response.user.login_attempt_count or 0) + 1
+    return auth_response
 
 
 def _send_signup_otp_bg(*, email: str, full_name: Optional[str], code: str, expires_minutes: int) -> None:
@@ -345,28 +390,28 @@ def verify_account(
         )
 
     if user.is_verified:
-        if fail_count > 0:
-            clear_login_failures(db, client_ip, verify_rate_key, commit=False)
-        record_login_attempt(
-            db,
+        background_tasks.add_task(
+            _record_success_auth_bg,
+            user_id=user.id,
             ip_address=client_ip,
             email=user.email,
-            status_value="success",
-            auth_method="email_otp",
-            user=user,
             identifier=clean_email,
+            auth_method="email_otp",
             user_agent=user_agent,
             rate_limit_key=verify_rate_key,
-            rate_limit_active=False,
-            commit=True,
+            clear_failures=fail_count > 0,
         )
         token = create_access_token(user_id=user.id, role=user.role)
         set_auth_cookie(response, token)
-        return _build_auth_response(
-            user,
-            status_value="already_verified",
-            message="Your email is already verified! You can proceed to book parking slots.",
-            token=token,
+        return _apply_attempt_preview(
+            _build_auth_response(
+                user,
+                status_value="already_verified",
+                message="Your email is already verified! You can proceed to book parking slots.",
+                token=token,
+            ),
+            ip_address=client_ip,
+            auth_method="email_otp",
         )
 
     aware_exp = _utc_aware(getattr(user, "verification_expires_at", None))
@@ -394,7 +439,7 @@ def verify_account(
         )
 
     if fail_count > 0:
-        clear_login_failures(db, client_ip, verify_rate_key, commit=False)
+        clear_login_failures(db, client_ip, verify_rate_key, user_id=user.id, commit=False)
     user.is_verified = True
     user.verification_code = None
     user.verification_expires_at = None
@@ -661,32 +706,31 @@ def login(
             verification_code_hint=None,
         )
 
-    if fail_count > 0:
-        clear_login_failures(db, client_ip, clean_ident, commit=False)
-    record_login_attempt(
-        db,
+    background_tasks.add_task(
+        _record_success_auth_bg,
+        user_id=user.id,
         ip_address=client_ip,
         email=user.email,
-        status_value="success",
-        auth_method="password",
-        user=user,
         identifier=raw_ident.strip(),
-        failure_reason=None,
+        auth_method="password",
         user_agent=user_agent,
         rate_limit_key=clean_ident,
-        rate_limit_active=False,
-        commit=True,
+        clear_failures=fail_count > 0,
     )
     token = create_access_token(user_id=user.id, role=user.role)
     set_auth_cookie(response, token)
     request.state.auth_user_id = user.id
     request.state.auth_user_role = user.role
 
-    return _build_auth_response(
-        user,
-        status_value="authenticated",
-        message="Welcome back to ParkKaro! Verified driver session active.",
-        token=token,
+    return _apply_attempt_preview(
+        _build_auth_response(
+            user,
+            status_value="authenticated",
+            message="Welcome back to ParkKaro! Verified driver session active.",
+            token=token,
+        ),
+        ip_address=client_ip,
+        auth_method="password",
     )
 
 
@@ -1126,6 +1170,7 @@ def oauth_supabase_login(
     clean_email = identity["email"]
     user = db.query(User).filter(User.email == clean_email).first()
 
+    needs_commit = False
     if user:
         if not user.is_active:
             record_failed_login(
@@ -1159,6 +1204,7 @@ def oauth_supabase_login(
             changed = True
         if changed:
             db.flush()
+            needs_commit = True
     else:
         # New OAuth users always start as standard "user" role; never allow client role escalation.
         user = User(
@@ -1175,31 +1221,57 @@ def oauth_supabase_login(
         )
         db.add(user)
         db.flush()
+        needs_commit = True
 
-    if fail_count > 0:
-        clear_login_failures(db, client_ip, oauth_rate_key, commit=False)
-    record_login_attempt(
-        db,
-        ip_address=client_ip,
-        email=user.email,
-        status_value="success",
-        auth_method="google_oauth",
-        user=user,
-        identifier=clean_email,
-        failure_reason=None,
-        user_agent=user_agent,
-        rate_limit_key=oauth_rate_key,
-        rate_limit_active=False,
-        commit=True,
-    )
+    if needs_commit:
+        if fail_count > 0:
+            clear_login_failures(db, client_ip, oauth_rate_key, user_id=user.id, commit=False)
+        record_login_attempt(
+            db,
+            ip_address=client_ip,
+            email=user.email,
+            status_value="success",
+            auth_method="google_oauth",
+            user=user,
+            identifier=clean_email,
+            failure_reason=None,
+            user_agent=user_agent,
+            rate_limit_key=oauth_rate_key,
+            rate_limit_active=False,
+            commit=True,
+        )
+        auth_resp = _build_auth_response(
+            user,
+            status_value="authenticated",
+            message="Signed in with Google! Your ParkKaro driver session is active.",
+            token=None,
+        )
+    else:
+        background_tasks.add_task(
+            _record_success_auth_bg,
+            user_id=user.id,
+            ip_address=client_ip,
+            email=user.email,
+            identifier=clean_email,
+            auth_method="google_oauth",
+            user_agent=user_agent,
+            rate_limit_key=oauth_rate_key,
+            clear_failures=fail_count > 0,
+        )
+        auth_resp = _apply_attempt_preview(
+            _build_auth_response(
+                user,
+                status_value="authenticated",
+                message="Signed in with Google! Your ParkKaro driver session is active.",
+                token=None,
+            ),
+            ip_address=client_ip,
+            auth_method="google_oauth",
+        )
+
     token = create_access_token(user_id=user.id, role=user.role)
     set_auth_cookie(response, token)
     request.state.auth_user_id = user.id
     request.state.auth_user_role = user.role
-
-    return _build_auth_response(
-        user,
-        status_value="authenticated",
-        message="Signed in with Google! Your ParkKaro driver session is active.",
-        token=token,
-    )
+    auth_resp.token = token
+    return auth_resp

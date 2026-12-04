@@ -94,12 +94,23 @@ def _ensure_schema_ready() -> None:
             "SELECT table_name, column_name FROM information_schema.columns "
             "WHERE table_schema = 'public' AND table_name IN ('active_bookings', 'users', 'parking_spots', 'login_attempts')"
         )).fetchall()
+        idx_rows = conn.execute(text(
+            "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'login_attempts'"
+        )).fetchall()
         conn.rollback()
 
     existing_cols = {"active_bookings": set(), "users": set(), "parking_spots": set(), "login_attempts": set()}
     for tbl, col in col_rows:
         if tbl in existing_cols:
             existing_cols[tbl].add(col)
+
+    existing_attempt_indexes = {row[0] for row in idx_rows}
+    needed_attempt_indexes = {
+        "ix_login_attempts_ip_active_created",
+        "ix_login_attempts_recent_desc",
+        "ix_login_attempts_user_id",
+        "ix_login_attempts_rate_key",
+    }
 
     missing_tables = set(Base.metadata.tables.keys()) - existing_tables
     need_alter_bookings = not required_columns["active_bookings"].issubset(existing_cols["active_bookings"])
@@ -109,12 +120,24 @@ def _ensure_schema_ready() -> None:
         "login_attempts" in existing_tables
         and not required_columns["login_attempts"].issubset(existing_cols["login_attempts"])
     )
-    if not missing_tables and not need_alter_bookings and not need_alter_spots and not need_alter_users and not need_alter_attempts:
+    need_index_attempts = (
+        "login_attempts" in existing_tables
+        and not needed_attempt_indexes.issubset(existing_attempt_indexes)
+    )
+    if (
+        not missing_tables
+        and not need_alter_bookings
+        and not need_alter_spots
+        and not need_alter_users
+        and not need_alter_attempts
+        and not need_index_attempts
+    ):
         return
 
     if missing_tables:
         Base.metadata.create_all(bind=engine, checkfirst=True)
-    if not (need_alter_bookings or need_alter_spots or need_alter_users or need_alter_attempts):
+        need_index_attempts = True
+    if not (need_alter_bookings or need_alter_spots or need_alter_users or need_alter_attempts or need_index_attempts):
         return
 
     with engine.begin() as conn:
@@ -173,6 +196,23 @@ def _ensure_schema_ready() -> None:
                 "ADD COLUMN IF NOT EXISTS rate_limit_key VARCHAR(255), "
                 "ADD COLUMN IF NOT EXISTS rate_limit_active BOOLEAN DEFAULT TRUE, "
                 "ADD COLUMN IF NOT EXISTS recent_attempt_at TIMESTAMPTZ DEFAULT NOW();"
+            ))
+        if need_index_attempts or need_alter_attempts:
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_login_attempts_ip_active_created "
+                "ON login_attempts (ip_address, rate_limit_active, created_at DESC);"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_login_attempts_recent_desc "
+                "ON login_attempts (recent_attempt_at DESC);"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_login_attempts_user_id "
+                "ON login_attempts (user_id);"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_login_attempts_rate_key "
+                "ON login_attempts (rate_limit_key);"
             ))
 
 

@@ -295,7 +295,7 @@ def check_login_rate_limit(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many login attempts. Please wait a minute before trying again.",
         )
-    return pair_count
+    return ip_count
 
 
 def record_login_attempt(
@@ -390,14 +390,20 @@ def clear_login_failures(
     ip_address: str,
     email: str,
     *,
+    user_id: Optional[int] = None,
     commit: bool = True,
 ) -> None:
     """Reset active failed-attempt rate limits after successful auth without deleting history."""
     ip_key = (ip_address or "unknown")[:64]
     rate_key = normalize_email(email)[:254]
+    target_filter = (
+        or_(_rate_key_filter(rate_key), LoginAttempt.user_id == user_id)
+        if user_id is not None
+        else _rate_key_filter(rate_key)
+    )
     db.query(LoginAttempt).filter(
         LoginAttempt.ip_address == ip_key,
-        _rate_key_filter(rate_key),
+        target_filter,
         LoginAttempt.rate_limit_active.is_(True),
     ).update({"rate_limit_active": False}, synchronize_session=False)
     if commit:
