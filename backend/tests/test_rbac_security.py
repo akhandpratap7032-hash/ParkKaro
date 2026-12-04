@@ -600,6 +600,32 @@ class RBACSecurityTestSuite(unittest.TestCase):
                 self.assertEqual(r_ver.status_code, 200, r_ver.text)
                 self.assertTrue(r_ver.json()["user"]["is_phone_verified"])
 
+    def test_13_tab_bearer_token_takes_precedence_over_cookie_and_sync_cookie(self):
+        c = self._new_client()
+        r_a = c.post("/api/auth/login", json={"email": self.user_a_email, "password": self.user_password})
+        self.assertEqual(r_a.status_code, 200)
+        token_a = r_a.json()["token"]
+        self.assertTrue(token_a)
+
+        # Overwrite browser cookie with Developer account (simulating Tab 2 switching accounts)
+        r_dev = c.post("/api/auth/login", json={"email": self.dev_email, "password": self.dev_password})
+        self.assertEqual(r_dev.status_code, 200)
+
+        # Cookie-only request sees Dev account; Tab 1 sending Bearer token_a still sees User A
+        self.assertEqual(c.get("/api/auth/me").json()["email"], self.dev_email)
+        me_tab1 = c.get("/api/auth/me", headers={"Authorization": f"Bearer {token_a}"})
+        self.assertEqual(me_tab1.status_code, 200)
+        self.assertEqual(me_tab1.json()["email"], self.user_a_email)
+
+        # Tampered Bearer token must return 401 and never fall back to Dev cookie
+        tampered = c.get("/api/auth/me", headers={"Authorization": "Bearer invalid.tab.token"})
+        self.assertEqual(tampered.status_code, 401)
+
+        # sync-cookie aligns HttpOnly cookie with Tab 1's verified Bearer token
+        synced = c.post("/api/auth/sync-cookie", headers={"Authorization": f"Bearer {token_a}"})
+        self.assertEqual(synced.status_code, 200)
+        self.assertEqual(c.get("/api/auth/me").json()["email"], self.user_a_email)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -2,6 +2,7 @@ const CACHE_NAME = 'parkkaro-v2026-34';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
+  '/static/tab-session.js?v=1',
   '/static/favicon.png?v=4',
   '/static/parkkaro-splash-logo.jpg?v=1',
   '/static/parkkaro-logo.png?v=3',

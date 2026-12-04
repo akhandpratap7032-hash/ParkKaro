@@ -14,6 +14,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/tab-session.js?v=1"></script>
   <!-- Preconnect to Supabase Auth to eliminate cold DNS/TLS wait on Google Sign-In -->
   <link rel="preconnect" href="https://isatsybreksmsliwmipj.supabase.co" crossorigin>
   <!-- Supabase Auth JS (Google OAuth) -->
@@ -456,7 +457,7 @@
               <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
               <span>Developer Console</span>
             </a>
-            <a href="/attendant" id="loggedInGuardLink" class="hidden sm:col-span-2 py-2.5 px-3 bg-[#FFF8DC] hover:bg-[#FFCA20] border border-[#FFCA20] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
+            <a href="/attendant" id="loggedInGuardLink" onclick="return window.ParkKaroSession ? ParkKaroSession.openWithCookieSync(event, '/attendant') : true;" class="hidden sm:col-span-2 py-2.5 px-3 bg-[#FFF8DC] hover:bg-[#FFCA20] border border-[#FFCA20] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
               <i data-lucide="shield-check" class="w-4 h-4 text-[#1C4178]"></i>
               <span>Open Guard Portal</span>
             </a>
@@ -598,8 +599,7 @@
     }
 
     function _authFetchHeaders(extra = {}) {
-      const savedToken = localStorage.getItem('parkkaro_token');
-      return savedToken ? { ...extra, 'Authorization': `Bearer ${savedToken}` } : extra;
+      return window.ParkKaroSession ? ParkKaroSession.authHeaders(extra) : { ...extra };
     }
 
     function _validatePhoneClient(raw) {
@@ -779,8 +779,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Verification failed");
 
-        if (data.token) localStorage.setItem('parkkaro_token', data.token);
-        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (window.ParkKaroSession) ParkKaroSession.setTabSession(data.token, data.user);
 
         showAlert(data.message || "Verified! Opening Live Map...", "success");
         window.location.replace(safeNextUrl || '/');
@@ -858,8 +857,7 @@
         if (!res.ok) throw new Error(data.detail || "Login failed");
 
         if (!data.is_verified) {
-          localStorage.removeItem('parkkaro_token');
-          localStorage.removeItem('parkkaro_user');
+          if (window.ParkKaroSession) ParkKaroSession.clearCurrentTabOnly();
           const targetEmail = (data.user && data.user.email) || payload.email_or_phone;
           document.getElementById('verifyEmail').value = targetEmail;
           document.getElementById('verifyCode').value = '';
@@ -871,8 +869,7 @@
           return;
         }
 
-        if (data.token) localStorage.setItem('parkkaro_token', data.token);
-        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (window.ParkKaroSession) ParkKaroSession.setTabSession(data.token, data.user);
 
         showAlert(data.message || "Signed in! Opening Live Map...", "success");
         window.location.replace(safeNextUrl || '/');
@@ -1039,7 +1036,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Could not save phone number");
-        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (data.user && window.ParkKaroSession) ParkKaroSession.updateTabUser(data.user);
         _renderPhoneCardState(data.user || data);
         showAlert(data.message || "Phone number saved.", "success");
       } catch (err) {
@@ -1081,7 +1078,7 @@
           return;
         }
         if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
-        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (data.user && window.ParkKaroSession) ParkKaroSession.updateTabUser(data.user);
         _renderPhoneCardState(data.user || data);
         if (data.status !== 'phone_already_verified') {
           document.getElementById('phoneOtpBox').classList.remove('hidden');
@@ -1133,7 +1130,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Phone verification failed");
-        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (data.user && window.ParkKaroSession) ParkKaroSession.updateTabUser(data.user);
         _renderPhoneCardState(data.user || data);
         showAlert(data.message || "Phone verified!", "success");
       } catch (err) {
@@ -1357,8 +1354,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Google sign-in failed");
 
-        if (data.token) localStorage.setItem('parkkaro_token', data.token);
-        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (window.ParkKaroSession) ParkKaroSession.setTabSession(data.token, data.user);
         Object.keys(localStorage).forEach(k => {
           if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
         });
@@ -1376,7 +1372,7 @@
 
     async function handleLogout() {
       try {
-        await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include' });
+        await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include', headers: _authFetchHeaders() });
       } catch (_) {}
       try {
         if (_supabaseClient) await _supabaseClient.auth.signOut({ scope: 'local' });
@@ -1384,8 +1380,7 @@
       Object.keys(localStorage).forEach(k => {
         if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
       });
-      localStorage.removeItem('parkkaro_token');
-      localStorage.removeItem('parkkaro_user');
+      if (window.ParkKaroSession) ParkKaroSession.clearTabSession();
       window.history.replaceState({}, document.title, window.location.pathname);
       switchAuthTab('login');
       showAlert("You have been signed out.", "info");
@@ -1409,16 +1404,16 @@
       }
       const handledOAuth = await _completeOAuthCallbackIfPresent();
       if (handledOAuth) return;
+      if (window.ParkKaroSession && ParkKaroSession.isTabLoggedOut()) return;
       try {
-        const savedToken = localStorage.getItem('parkkaro_token');
-        const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
+        const headers = _authFetchHeaders();
         const res = await fetch(`${API_BASE_URL}/api/auth/me`, { credentials: 'include', cache: 'no-store', headers });
         if (res.ok) {
           const data = await res.json();
-          const user = data.user || data;
+          const user = window.ParkKaroSession ? ParkKaroSession.pinFromMeResponse(data) : (data.user || data);
           if (user) {
             user.avatar_url = user.avatar_url || data.avatar_url || null;
-            try { localStorage.setItem('parkkaro_user', JSON.stringify(user)); } catch (_) {}
+            if (window.ParkKaroSession) ParkKaroSession.updateTabUser(user);
           }
           if (user && user.is_verified) {
             if (requestedAuthTab === 'account') {

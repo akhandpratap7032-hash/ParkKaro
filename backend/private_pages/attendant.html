@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/static/tab-session.js?v=1"></script>
 
   <style>
     :root {
@@ -408,6 +409,20 @@
       populateLotDropdown(false);
     }
 
+    function compareLotsByName(a, b) {
+      const nameCmp = (a.name || '').trim().localeCompare((b.name || '').trim(), undefined, {
+        numeric: true,
+        sensitivity: 'base'
+      });
+      if (nameCmp !== 0) return nameCmp;
+      const cityCmp = (a.city || '').trim().localeCompare((b.city || '').trim(), undefined, {
+        numeric: true,
+        sensitivity: 'base'
+      });
+      if (cityCmp !== 0) return cityCmp;
+      return (a.spot_id || 0) - (b.spot_id || 0);
+    }
+
     function populateLotDropdown(selectFirstIfUnmatched = false) {
       const select = document.getElementById('spotSelect');
       const query = (document.getElementById('lotSearchInput').value || '').trim().toLowerCase();
@@ -428,15 +443,7 @@
           if (!matchName && !matchAddr) return false;
         }
         return true;
-      }).sort((a, b) => {
-        const score = (s) => {
-          const unnamed = /^Unnamed Parking/i.test(s.name || '') ? 0 : 1;
-          const priced = (s.price_per_hour || 0) > 0 ? 2 : 0;
-          const hasCars = (s.total_car_slots || 0) > 0 ? 4 : 0;
-          return hasCars + priced + unnamed;
-        };
-        return score(b) - score(a) || (b.total_car_slots || 0) - (a.total_car_slots || 0);
-      });
+      }).sort(compareLotsByName);
 
       select.innerHTML = '';
       if (filtered.length === 0) {
@@ -460,7 +467,8 @@
       } else if (savedId && filtered.some(s => s.spot_id == savedId)) {
         select.value = savedId;
       } else if (selectFirstIfUnmatched || !currentSpotId) {
-        const bestDefault = filtered.find(s => (s.total_car_slots || 0) > 0 && (s.total_bike_slots || 0) > 0)
+        const bestDefault = filtered.find(s => !/^Unnamed Parking/i.test(s.name || '') && (s.total_car_slots || 0) > 0 && (s.total_bike_slots || 0) > 0)
+          || filtered.find(s => (s.total_car_slots || 0) > 0 && (s.total_bike_slots || 0) > 0)
           || filtered.find(s => (s.total_car_slots || 0) > 0)
           || filtered[0];
         select.value = bestDefault.spot_id;
@@ -472,6 +480,7 @@
     }
 
     function _attendantHeaders(extra = {}) {
+      if (window.ParkKaroSession) return ParkKaroSession.authHeaders(extra);
       try {
         const tok = localStorage.getItem('parkkaro_token');
         return tok ? { ...extra, 'Authorization': `Bearer ${tok}` } : extra;

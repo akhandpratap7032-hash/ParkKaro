@@ -45,6 +45,7 @@
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/tab-session.js?v=1"></script>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -351,6 +352,7 @@
             <a href="/" id="navMapBtn" data-index-nav class="text-[#111827] font-bold py-1 whitespace-nowrap">Live
               Map</a>
             <a id="navGuardPortalLink" href="/attendant"
+              onclick="return window.ParkKaroSession ? ParkKaroSession.openWithCookieSync(event, '/attendant') : true;"
               class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] text-xs font-extrabold hover:bg-[#FFCA20] transition-colors whitespace-nowrap">Guard
               Portal</a>
             <a href="/home#about" data-index-nav
@@ -3679,12 +3681,7 @@
     }
 
     function _bookingAuthHeaders(extra = {}) {
-      const headers = { ...extra };
-      try {
-        const tok = localStorage.getItem('parkkaro_token');
-        if (tok) headers['Authorization'] = `Bearer ${tok}`;
-      } catch (_) { }
-      return headers;
+      return window.ParkKaroSession ? ParkKaroSession.authHeaders(extra) : { ...extra };
     }
 
     function _validateBookingPhoneClient(raw) {
@@ -3837,11 +3834,12 @@
 
     async function handleNavbarLogout() {
       try {
-        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      } catch (_) { }
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers: _bookingAuthHeaders() });
+      } catch (_) {}
+      if (window.ParkKaroSession) {
+        ParkKaroSession.clearTabSession();
+      }
       try {
-        localStorage.removeItem('parkkaro_token');
-        localStorage.removeItem('parkkaro_user');
         Object.keys(localStorage).forEach(k => {
           if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
         });
@@ -3942,6 +3940,14 @@
     });
 
     async function refreshAuthUser() {
+      if (window.ParkKaroSession && ParkKaroSession.isTabLoggedOut()) {
+        authChecked = true;
+        currentAuthUser = null;
+        activeBookings = [];
+        applyAuthUserToNavbar(null);
+        renderActiveSessions();
+        return null;
+      }
       try {
         const res = await fetch('/api/auth/me', {
           credentials: 'include',
@@ -3952,21 +3958,22 @@
         if (res.status === 401) {
           currentAuthUser = null;
           activeBookings = [];
-          try {
-            localStorage.removeItem('parkkaro_token');
-            localStorage.removeItem('parkkaro_user');
-          } catch (_) { }
+          if (window.ParkKaroSession) {
+            ParkKaroSession.clearCurrentTabOnly();
+          }
           applyAuthUserToNavbar(null);
           renderActiveSessions();
           return null;
         }
         if (!res.ok) return currentAuthUser;
         const me = await res.json();
-        const user = me.user || me;
+        const user = window.ParkKaroSession ? ParkKaroSession.pinFromMeResponse(me) : (me.user || me);
         user.avatar_url = user.avatar_url || me.avatar_url || null;
         user.can_access_guard_portal = Boolean(me.can_access_guard_portal || user.can_access_guard_portal);
         currentAuthUser = user;
-        try { localStorage.setItem('parkkaro_user', JSON.stringify(user)); } catch (_) { }
+        if (window.ParkKaroSession) {
+          ParkKaroSession.updateTabUser(user);
+        }
         applyAuthUserToNavbar(me);
         return user;
       } catch (_) {
@@ -4077,7 +4084,7 @@
         if (st.is_phone_verified && st.phone_number) {
           currentAuthUser.is_phone_verified = true;
           currentAuthUser.phone_number = st.phone_number;
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) { }
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
           clearBookingOtpCooldown();
           renderBookingPhoneState();
           return;
@@ -4175,7 +4182,7 @@
 
         if (data.user) {
           currentAuthUser = { ...(currentAuthUser || {}), ...data.user };
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) { }
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         }
         if (data.status === 'phone_already_verified') {
           changingBookingPhone = false;
@@ -4245,10 +4252,11 @@
         delete msgEl.dataset.customMsg;
         if (data.user) {
           currentAuthUser = { ...(currentAuthUser || {}), ...data.user };
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) { }
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         } else if (currentAuthUser) {
           currentAuthUser.is_phone_verified = true;
           currentAuthUser.phone_number = normPhone || currentAuthUser.phone_number;
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         }
         renderBookingPhoneState();
         if (!options.silentToast) {
@@ -4496,7 +4504,7 @@
         const newBooking = data;
         if (currentAuthUser) {
           currentAuthUser.vehicle_number = newBooking.vehicle_number || vehicleNumber;
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) { }
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         }
 
         closeBookingModal();
@@ -4785,13 +4793,10 @@
 
     function checkVerifiedDriverStatus() {
       try {
-        const userStr = localStorage.getItem('parkkaro_user');
-        if (userStr) {
-          const user = JSON.parse(userStr);
-          if (user) {
-            currentAuthUser = user;
-            applyAuthUserToNavbar(user);
-          }
+        const user = window.ParkKaroSession ? ParkKaroSession.getTabUser() : null;
+        if (user) {
+          currentAuthUser = user;
+          applyAuthUserToNavbar(user);
         }
       } catch (_) { }
     }

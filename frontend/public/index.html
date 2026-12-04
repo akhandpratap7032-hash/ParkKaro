@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Park Karo — Smart Parking Intelligence & Live Map</title>
-  
+
   <!-- PWA Meta Tags -->
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/static/favicon.png?v=4">
@@ -37,16 +38,21 @@
   </script>
 
   <!-- Leaflet CSS & JS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/tab-session.js?v=1"></script>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap"
+    rel="stylesheet">
 
   <style>
     :root {
@@ -65,6 +71,7 @@
       color: #111827;
       -webkit-font-smoothing: antialiased;
     }
+
     .font-mono {
       font-family: 'JetBrains Mono', monospace;
     }
@@ -72,6 +79,7 @@
     #navAccountTooltip {
       display: none;
     }
+
     #navAccountWrapper[data-signed-in="1"]:hover:not([data-menu-open="1"]) #navAccountTooltip,
     #navAccountWrapper[data-signed-in="1"]:focus-within:not([data-menu-open="1"]) #navAccountTooltip {
       display: block;
@@ -90,17 +98,21 @@
       background: #eef2f6 !important;
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
+
     .dark-nav-tiles .leaflet-tile-pane {
       filter: invert(100%) hue-rotate(180deg) brightness(84%) contrast(125%) saturate(30%);
       transition: filter 0.3s ease;
     }
+
     .dark-nav-tiles .leaflet-tile {
       border: none !important;
     }
+
     .street-vibrant-tiles .leaflet-tile-pane {
       filter: saturate(108%) contrast(103%) brightness(102%);
       transition: filter 0.3s ease;
     }
+
     .satellite-tiles .leaflet-tile-pane {
       filter: saturate(112%) contrast(108%) brightness(98%);
       transition: filter 0.3s ease;
@@ -115,20 +127,24 @@
       color: #111827 !important;
       padding: 0 !important;
     }
+
     .leaflet-popup-tip {
       background: #ffffff !important;
       border: 1px solid #e5e7eb !important;
     }
+
     .leaflet-popup-content {
       margin: 14px !important;
       line-height: 1.4 !important;
     }
+
     .leaflet-container a.leaflet-popup-close-button {
       color: #64748b !important;
       top: 10px !important;
       right: 12px !important;
       font-size: 16px !important;
     }
+
     .leaflet-container a.leaflet-popup-close-button:hover {
       color: #111827 !important;
     }
@@ -142,6 +158,7 @@
       border-top: 1px solid #e2e8f0 !important;
       border-left: 1px solid #e2e8f0 !important;
     }
+
     .leaflet-control-attribution a {
       color: #1c4178 !important;
       font-weight: 600;
@@ -153,6 +170,7 @@
       background: transparent !important;
       border: none !important;
     }
+
     .modern-marker-wrap {
       position: relative;
       display: inline-flex;
@@ -163,10 +181,12 @@
       cursor: pointer;
       user-select: none;
     }
+
     .modern-marker-wrap:hover,
     .modern-marker-wrap.is-selected {
       z-index: 1000 !important;
     }
+
     .marker-pill {
       display: inline-flex;
       align-items: center;
@@ -182,11 +202,13 @@
       white-space: nowrap;
       transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
+
     .modern-marker-wrap:hover .marker-pill,
     .modern-marker-wrap.is-selected .marker-pill {
       transform: scale(1.1);
       box-shadow: 0 0 0 2px #ffffff, 0 6px 14px rgba(15, 23, 42, 0.26);
     }
+
     .marker-pin-tip {
       width: 0;
       height: 0;
@@ -197,24 +219,49 @@
     }
 
     @keyframes slide-up {
-      from { transform: translateY(100%); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+      from {
+        transform: translateY(100%);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
     }
+
     .animate-slide-up {
       animation: slide-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     @keyframes splash-logo-in {
-      0% { transform: scale(0.94) translateY(8px); opacity: 0; }
-      100% { transform: scale(1) translateY(0); opacity: 1; }
+      0% {
+        transform: scale(0.94) translateY(8px);
+        opacity: 0;
+      }
+
+      100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+      }
     }
+
     .splash-logo-enter {
       animation: splash-logo-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+
     @keyframes user-loc-pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45), 0 2px 6px rgba(15, 23, 42, 0.3); }
-      50% { box-shadow: 0 0 0 10px rgba(37, 99, 235, 0), 0 2px 6px rgba(15, 23, 42, 0.3); }
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45), 0 2px 6px rgba(15, 23, 42, 0.3);
+      }
+
+      50% {
+        box-shadow: 0 0 0 10px rgba(37, 99, 235, 0), 0 2px 6px rgba(15, 23, 42, 0.3);
+      }
     }
+
     .user-location-dot {
       width: 18px;
       height: 18px;
@@ -223,8 +270,15 @@
       border: 3px solid #FFFFFF;
       animation: user-loc-pulse 2s infinite;
     }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
 
     .leaflet-interactive.street-legal,
     .leaflet-interactive.street-paid,
@@ -237,31 +291,36 @@
       width: 6px;
       height: 6px;
     }
+
     ::-webkit-scrollbar-track {
       background: #f8fafc;
     }
+
     ::-webkit-scrollbar-thumb {
       background: #cbd5e1;
       border-radius: 10px;
     }
+
     ::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
   </style>
 </head>
-<body class="bg-white text-[#111827] min-h-screen lg:h-screen lg:overflow-hidden flex flex-col selection:bg-[#FFCA20] selection:text-[#111827] antialiased">
+
+<body
+  class="bg-white text-[#111827] min-h-screen lg:h-screen lg:overflow-hidden flex flex-col selection:bg-[#FFCA20] selection:text-[#111827] antialiased">
 
   <!-- ================= SIMPLE CLEAN APP LOADING PAGE ================= -->
-  <div id="appIntroSplash" class="fixed inset-0 z-[9999] bg-[#F5F9FC] flex flex-col items-center justify-center p-6 select-none overflow-hidden transition-all duration-500 ease-out">
+  <div id="appIntroSplash"
+    class="fixed inset-0 z-[9999] bg-[#F5F9FC] flex flex-col items-center justify-center p-6 select-none overflow-hidden transition-all duration-500 ease-out">
     <div class="relative z-10 flex flex-col items-center text-center max-w-xs w-full mx-auto splash-logo-enter">
-      <img
-        src="/static/parkkaro-splash-logo.jpg?v=1"
-        alt="ParkKaro — Find. Park. Relax."
-        class="w-60 sm:w-64 h-auto object-contain mb-7 pointer-events-none"
-      />
+      <img src="/static/parkkaro-splash-logo.jpg?v=1" alt="ParkKaro — Find. Park. Relax."
+        class="w-60 sm:w-64 h-auto object-contain mb-7 pointer-events-none" />
       <div class="w-48 sm:w-56">
         <div class="w-full h-1.5 bg-slate-200/90 rounded-full overflow-hidden mb-2.5">
-          <div id="splashProgressBar" class="h-full bg-gradient-to-r from-[#FFCA20] to-[#1C4178] rounded-full w-0 transition-all duration-200 ease-out"></div>
+          <div id="splashProgressBar"
+            class="h-full bg-gradient-to-r from-[#FFCA20] to-[#1C4178] rounded-full w-0 transition-all duration-200 ease-out">
+          </div>
         </div>
         <p id="splashStatusText" class="text-xs font-semibold text-[#5A6270] tracking-wide">
           Loading parking spots...
@@ -271,272 +330,281 @@
   </div>
 
   <!-- ================= FIXED UP PANEL (NAVBAR + SEARCH + FILTERS + ACTIVE METERS) ================= -->
-  <div id="topFixedPanel" class="sticky top-0 z-[1200] w-full shrink-0 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
-  <!-- ================= TOP CLEAN WHITE NAVBAR ================= -->
-  <header class="w-full bg-white border-b border-[#E5E7EB]">
-    <div class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <!-- Left: Yellow pill logo badge -->
-      <button type="button" onclick="resetMapView()"
-        class="inline-flex items-center justify-center bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-base sm:text-[17px] tracking-tight px-4 py-1.5 rounded-full transition-colors shrink-0 cursor-pointer"
-        aria-label="parkkaro reset map">
-        parkkaro
-      </button>
+  <div id="topFixedPanel"
+    class="sticky top-0 z-[1200] w-full shrink-0 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
+    <!-- ================= TOP CLEAN WHITE NAVBAR ================= -->
+    <header class="w-full bg-white border-b border-[#E5E7EB]">
+      <div class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <!-- Left: Yellow pill logo badge -->
+        <button type="button" onclick="resetMapView()"
+          class="inline-flex items-center justify-center bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-base sm:text-[17px] tracking-tight px-4 py-1.5 rounded-full transition-colors shrink-0 cursor-pointer"
+          aria-label="parkkaro reset map">
+          parkkaro
+        </button>
 
-      <!-- Right: Navigation Links + User Account Pill -->
-      <div class="flex items-center gap-4 sm:gap-7">
-        <nav id="mainNavLinks" class="relative flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
-          <a href="/home" data-index-nav class="hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Home</a>
-          <a href="/" id="navMapBtn" data-index-nav class="text-[#111827] font-bold py-1 whitespace-nowrap">Live Map</a>
-          <a id="navGuardPortalLink" href="/attendant" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] text-xs font-extrabold hover:bg-[#FFCA20] transition-colors whitespace-nowrap">Guard Portal</a>
-          <a href="/home#about" data-index-nav class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">About Us</a>
-          <a href="/home#safety" data-index-nav class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Safety</a>
-          <a href="/home#contact" data-index-nav class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Contact Us</a>
-          <span id="indexNavActiveBar" aria-hidden="true" class="pointer-events-none absolute bottom-0 h-[2px] bg-[#FFCA20] rounded-full transition-all duration-200 ease-out" style="left:0;width:0;"></span>
-        </nav>
+        <!-- Right: Navigation Links + User Account Pill -->
+        <div class="flex items-center gap-4 sm:gap-7">
+          <nav id="mainNavLinks"
+            class="relative flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]"
+            aria-label="Main navigation">
+            <a href="/home" data-index-nav
+              class="hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Home</a>
+            <a href="/" id="navMapBtn" data-index-nav class="text-[#111827] font-bold py-1 whitespace-nowrap">Live
+              Map</a>
+            <a id="navGuardPortalLink" href="/attendant"
+              onclick="return window.ParkKaroSession ? ParkKaroSession.openWithCookieSync(event, '/attendant') : true;"
+              class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] text-xs font-extrabold hover:bg-[#FFCA20] transition-colors whitespace-nowrap">Guard
+              Portal</a>
+            <a href="/home#about" data-index-nav
+              class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">About Us</a>
+            <a href="/home#safety" data-index-nav
+              class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Safety</a>
+            <a href="/home#contact" data-index-nav
+              class="hidden md:inline-block hover:text-[#111827] py-1 transition-colors whitespace-nowrap">Contact
+              Us</a>
+            <span id="indexNavActiveBar" aria-hidden="true"
+              class="pointer-events-none absolute bottom-0 h-[2px] bg-[#FFCA20] rounded-full transition-all duration-200 ease-out"
+              style="left:0;width:0;"></span>
+          </nav>
 
-        <div id="navAccountWrapper" class="relative shrink-0">
-          <a id="navAccountLink" href="/auth"
-            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-all shrink-0">
-            <span id="navAccountAvatar" class="inline-flex items-center justify-center shrink-0">
-              <i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>
-            </span>
-            <span id="navAccountText" class="truncate max-w-[110px]">Sign In</span>
-            <i id="navAccountChevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 text-emerald-700"></i>
-          </a>
-          <div id="navAccountTooltip" role="tooltip"
-            class="absolute right-0 top-[calc(100%+8px)] rounded-lg bg-[#3C4043] text-white px-3 py-2 shadow-lg pointer-events-none whitespace-nowrap z-[1220] text-left">
-            <p class="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
-            <p id="navTooltipName" class="text-xs font-medium leading-snug text-[#BDC1C6]"></p>
-            <p id="navTooltipEmail" class="text-xs font-normal leading-snug text-[#BDC1C6]"></p>
-          </div>
-          <div id="navAccountDropdown"
-            class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-[1210] text-slate-900">
-            <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
-              <div id="navDropdownAvatar" class="shrink-0"></div>
-              <div class="min-w-0">
-                <p id="navDropdownName" class="text-sm font-black text-slate-900 truncate">Driver</p>
-                <p id="navDropdownEmail" class="text-[11px] text-slate-500 truncate"></p>
+          <div id="navAccountWrapper" class="relative shrink-0">
+            <a id="navAccountLink" href="/auth"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-all shrink-0">
+              <span id="navAccountAvatar" class="inline-flex items-center justify-center shrink-0">
+                <i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>
+              </span>
+              <span id="navAccountText" class="truncate max-w-[110px]">Sign In</span>
+              <i id="navAccountChevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 text-emerald-700"></i>
+            </a>
+            <div id="navAccountTooltip" role="tooltip"
+              class="absolute right-0 top-[calc(100%+8px)] rounded-lg bg-[#3C4043] text-white px-3 py-2 shadow-lg pointer-events-none whitespace-nowrap z-[1220] text-left">
+              <p class="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
+              <p id="navTooltipName" class="text-xs font-medium leading-snug text-[#BDC1C6]"></p>
+              <p id="navTooltipEmail" class="text-xs font-normal leading-snug text-[#BDC1C6]"></p>
+            </div>
+            <div id="navAccountDropdown"
+              class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-[1210] text-slate-900">
+              <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
+                <div id="navDropdownAvatar" class="shrink-0"></div>
+                <div class="min-w-0">
+                  <p id="navDropdownName" class="text-sm font-black text-slate-900 truncate">Driver</p>
+                  <p id="navDropdownEmail" class="text-[11px] text-slate-500 truncate"></p>
+                </div>
+              </div>
+              <div class="py-1 text-xs font-semibold">
+                <a href="/dashboard"
+                  class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
+                  <i data-lucide="layout-dashboard" class="w-4 h-4 text-[#1C4178]"></i>
+                  <span>Dashboard</span>
+                </a>
+                <a href="/auth?tab=account"
+                  class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
+                  <i data-lucide="user" class="w-4 h-4 text-emerald-600"></i>
+                  <span>Profile</span>
+                </a>
+                <a id="navDropdownDevLink" href="/dev-dashboard"
+                  class="hidden flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-[#1C4178]"></i>
+                  <span>Developer Console</span>
+                </a>
+              </div>
+              <div class="border-t border-slate-100 pt-1">
+                <button type="button" onclick="handleNavbarLogout()"
+                  class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 text-left">
+                  <i data-lucide="log-out" class="w-4 h-4"></i>
+                  <span>Sign Out</span>
+                </button>
               </div>
             </div>
-            <div class="py-1 text-xs font-semibold">
-              <a href="/dashboard" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
-                <i data-lucide="layout-dashboard" class="w-4 h-4 text-[#1C4178]"></i>
-                <span>Dashboard</span>
-              </a>
-              <a href="/auth?tab=account" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
-                <i data-lucide="user" class="w-4 h-4 text-emerald-600"></i>
-                <span>Profile</span>
-              </a>
-              <a id="navDropdownDevLink" href="/dev-dashboard" class="hidden flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
-                <i data-lucide="shield-check" class="w-4 h-4 text-[#1C4178]"></i>
-                <span>Developer Console</span>
-              </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= SEARCH & FILTER BAR ROW ================= -->
+    <section id="searchFilterSection" class="w-full bg-white border-b border-[#E5E7EB]">
+      <form onsubmit="handleSearchSubmit(event)"
+        class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pt-2.5 pb-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+        <!-- City / Location Search + Available Cities Dropdown + GPS Button -->
+        <div id="citySearchContainer"
+          class="lg:col-span-4 relative flex items-center h-10 sm:h-11 bg-white border border-[#E2E8F0] rounded-xl pl-3.5 pr-1.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+          <i data-lucide="map-pin" class="w-4 h-4 text-slate-500 shrink-0 mr-2"></i>
+          <input type="text" id="citySearchInput" autocomplete="off" onfocus="openCityDropdown({ showAll: true })"
+            onclick="openCityDropdown({ showAll: true })" oninput="handleCityInput(this.value)"
+            placeholder="City or area"
+            class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1" />
+          <button type="button" id="clearCityBtn" onclick="clearCitySearch(event)" title="Clear city"
+            aria-label="Clear city"
+            class="hidden shrink-0 p-1 rounded-lg text-slate-400 hover:text-[#111827] hover:bg-slate-100 transition-colors cursor-pointer">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+          <button type="button" id="cityDropdownToggleBtn" onclick="toggleCityDropdown(event)"
+            title="Show available cities" aria-label="Show available cities" aria-expanded="false"
+            class="shrink-0 p-1.5 mr-1 rounded-lg text-slate-500 hover:text-[#111827] hover:bg-slate-100 transition-colors cursor-pointer">
+            <i id="cityDropdownChevron" data-lucide="chevron-down"
+              class="w-4 h-4 transition-transform duration-150"></i>
+          </button>
+          <button type="button" id="useMyLocationBtn"
+            onclick="requestUserLocation({ manual: true, flyToOnFirstFix: true })"
+            title="Use my current GPS location to find nearby parking"
+            class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FFF8DC] hover:bg-[#FFCA20] text-[#111827] border border-[#FFCA20] text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap">
+            <i id="useMyLocationIcon" data-lucide="locate-fixed" class="w-3.5 h-3.5 text-[#1C4178]"></i>
+            <span id="useMyLocationText">Near Me</span>
+          </button>
+
+          <div id="cityDropdownMenu"
+            class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-[1300] bg-white border border-[#E2E8F0] rounded-2xl shadow-xl overflow-hidden">
+            <div
+              class="px-3.5 py-2 bg-[#FAFBFD] border-b border-slate-100 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500">
+              <span>Available Cities</span>
+              <span id="availableCitiesCountLabel" class="font-mono text-[#1C4178]"></span>
             </div>
-            <div class="border-t border-slate-100 pt-1">
-              <button type="button" onclick="handleNavbarLogout()"
-                class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 text-left">
-                <i data-lucide="log-out" class="w-4 h-4"></i>
-                <span>Sign Out</span>
-              </button>
+            <div id="cityDropdownOptions" class="max-h-64 overflow-y-auto py-1 divide-y divide-slate-100"></div>
+          </div>
+        </div>
+
+        <!-- Landmark or Parking Zone -->
+        <div id="landmarkSearchContainer"
+          class="lg:col-span-4 relative flex items-center h-10 sm:h-11 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+          <i data-lucide="disc" class="w-4 h-4 text-slate-500 shrink-0 mr-2.5"></i>
+          <input type="text" id="searchInput" autocomplete="off" onfocus="openLandmarkSuggestions()"
+            onclick="openLandmarkSuggestions()" oninput="handleSearch(this.value)"
+            onkeydown="handleLandmarkKeydown(event)" placeholder="Landmark or Parking Zone"
+            class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1" />
+          <button type="button" id="clearLandmarkBtn" onclick="clearLandmarkSearch(event)" title="Clear search"
+            aria-label="Clear search"
+            class="hidden shrink-0 p-1 rounded-lg text-slate-400 hover:text-[#111827] hover:bg-slate-100 transition-colors cursor-pointer">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+
+          <div id="landmarkDropdownMenu"
+            class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-[1300] bg-white border border-[#E2E8F0] rounded-2xl shadow-xl overflow-hidden">
+            <div
+              class="px-3.5 py-2 bg-[#FAFBFD] border-b border-slate-100 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500">
+              <span id="landmarkDropdownHeaderLabel">Saved Landmarks &amp; Parking Spots</span>
+              <span id="landmarkSuggestCountLabel" class="font-mono text-[#1C4178]"></span>
             </div>
+            <div id="landmarkDropdownOptions" class="max-h-72 overflow-y-auto py-1 divide-y divide-slate-100"></div>
           </div>
         </div>
-      </div>
-    </div>
-  </header>
 
-  <!-- ================= SEARCH & FILTER BAR ROW ================= -->
-  <section id="searchFilterSection" class="w-full bg-white border-b border-[#E5E7EB]">
-    <form onsubmit="handleSearchSubmit(event)" class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pt-2.5 pb-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
-      <!-- City / Location Search + Available Cities Dropdown + GPS Button -->
-      <div id="citySearchContainer" class="lg:col-span-4 relative flex items-center h-10 sm:h-11 bg-white border border-[#E2E8F0] rounded-xl pl-3.5 pr-1.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
-        <i data-lucide="map-pin" class="w-4 h-4 text-slate-500 shrink-0 mr-2"></i>
-        <input
-          type="text"
-          id="citySearchInput"
-          autocomplete="off"
-          onfocus="openCityDropdown({ showAll: true })"
-          onclick="openCityDropdown({ showAll: true })"
-          oninput="handleCityInput(this.value)"
-          placeholder="City or area"
-          class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1"
-        />
-        <button
-          type="button"
-          id="clearCityBtn"
-          onclick="clearCitySearch(event)"
-          title="Clear city"
-          aria-label="Clear city"
-          class="hidden shrink-0 p-1 rounded-lg text-slate-400 hover:text-[#111827] hover:bg-slate-100 transition-colors cursor-pointer"
-        >
-          <i data-lucide="x" class="w-3.5 h-3.5"></i>
-        </button>
-        <button
-          type="button"
-          id="cityDropdownToggleBtn"
-          onclick="toggleCityDropdown(event)"
-          title="Show available cities"
-          aria-label="Show available cities"
-          aria-expanded="false"
-          class="shrink-0 p-1.5 mr-1 rounded-lg text-slate-500 hover:text-[#111827] hover:bg-slate-100 transition-colors cursor-pointer"
-        >
-          <i id="cityDropdownChevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-150"></i>
-        </button>
-        <button
-          type="button"
-          id="useMyLocationBtn"
-          onclick="requestUserLocation({ manual: true, flyToOnFirstFix: true })"
-          title="Use my current GPS location to find nearby parking"
-          class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FFF8DC] hover:bg-[#FFCA20] text-[#111827] border border-[#FFCA20] text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <i id="useMyLocationIcon" data-lucide="locate-fixed" class="w-3.5 h-3.5 text-[#1C4178]"></i>
-          <span id="useMyLocationText">Near Me</span>
-        </button>
-
-        <div id="cityDropdownMenu"
-          class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-[1300] bg-white border border-[#E2E8F0] rounded-2xl shadow-xl overflow-hidden">
-          <div class="px-3.5 py-2 bg-[#FAFBFD] border-b border-slate-100 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500">
-            <span>Available Cities</span>
-            <span id="availableCitiesCountLabel" class="font-mono text-[#1C4178]"></span>
+        <!-- Vehicle Type Dropdown -->
+        <div
+          class="lg:col-span-2 relative flex flex-col justify-center h-10 sm:h-11 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+          <label for="vehicleFilterSelect" class="text-[10px] font-medium text-slate-500 leading-none mb-0.5">Vehicle
+            Type</label>
+          <div class="relative flex items-center">
+            <select id="vehicleFilterSelect" onchange="setVehicleFilter(this.value)"
+              class="w-full appearance-none bg-transparent text-xs sm:text-[13px] font-bold text-[#111827] pr-5 focus:outline-none cursor-pointer">
+              <option value="all">2W Bike / 4W Car</option>
+              <option value="car">4W Car Only</option>
+              <option value="bike">2W Bike Only</option>
+            </select>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-600 absolute right-0 pointer-events-none"></i>
           </div>
-          <div id="cityDropdownOptions" class="max-h-64 overflow-y-auto py-1 divide-y divide-slate-100"></div>
         </div>
-      </div>
 
-      <!-- Landmark or Parking Zone -->
-      <div id="landmarkSearchContainer" class="lg:col-span-4 relative flex items-center h-10 sm:h-11 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
-        <i data-lucide="disc" class="w-4 h-4 text-slate-500 shrink-0 mr-2.5"></i>
-        <input
-          type="text"
-          id="searchInput"
-          autocomplete="off"
-          onfocus="openLandmarkSuggestions()"
-          onclick="openLandmarkSuggestions()"
-          oninput="handleSearch(this.value)"
-          onkeydown="handleLandmarkKeydown(event)"
-          placeholder="Landmark or Parking Zone"
-          class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1"
-        />
-        <button
-          type="button"
-          id="clearLandmarkBtn"
-          onclick="clearLandmarkSearch(event)"
-          title="Clear search"
-          aria-label="Clear search"
-          class="hidden shrink-0 p-1 rounded-lg text-slate-400 hover:text-[#111827] hover:bg-slate-100 transition-colors cursor-pointer"
-        >
-          <i data-lucide="x" class="w-3.5 h-3.5"></i>
-        </button>
-
-        <div id="landmarkDropdownMenu"
-          class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-[1300] bg-white border border-[#E2E8F0] rounded-2xl shadow-xl overflow-hidden">
-          <div class="px-3.5 py-2 bg-[#FAFBFD] border-b border-slate-100 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500">
-            <span id="landmarkDropdownHeaderLabel">Saved Landmarks &amp; Parking Spots</span>
-            <span id="landmarkSuggestCountLabel" class="font-mono text-[#1C4178]"></span>
-          </div>
-          <div id="landmarkDropdownOptions" class="max-h-72 overflow-y-auto py-1 divide-y divide-slate-100"></div>
+        <!-- Search Button -->
+        <div class="lg:col-span-2">
+          <button type="submit"
+            class="w-full h-10 sm:h-11 bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-bold text-sm rounded-xl transition-all shadow-sm cursor-pointer">
+            Search
+          </button>
         </div>
-      </div>
+      </form>
 
-      <!-- Vehicle Type Dropdown -->
-      <div class="lg:col-span-2 relative flex flex-col justify-center h-10 sm:h-11 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
-        <label for="vehicleFilterSelect" class="text-[10px] font-medium text-slate-500 leading-none mb-0.5">Vehicle Type</label>
-        <div class="relative flex items-center">
-          <select
-            id="vehicleFilterSelect"
-            onchange="setVehicleFilter(this.value)"
-            class="w-full appearance-none bg-transparent text-xs sm:text-[13px] font-bold text-[#111827] pr-5 focus:outline-none cursor-pointer"
-          >
-            <option value="all">2W Bike / 4W Car</option>
-            <option value="car">4W Car Only</option>
-            <option value="bike">2W Bike Only</option>
-          </select>
-          <i data-lucide="chevron-down" class="w-4 h-4 text-slate-600 absolute right-0 pointer-events-none"></i>
+      <!-- Quick Filter Chips & Popular Landmarks Strip -->
+      <div class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pb-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+          <button type="button" onclick="setQuickFilter('ALL')" id="filterChip-ALL"
+            class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#1C4178] text-white shadow-sm transition-all whitespace-nowrap cursor-pointer">
+            All Spots
+          </button>
+          <button type="button" onclick="setQuickFilter('AVAILABLE')" id="filterChip-AVAILABLE"
+            class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-emerald-700 hover:bg-emerald-50 border border-emerald-200 transition-all whitespace-nowrap flex items-center gap-1 cursor-pointer">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Free Now
+          </button>
+          <button type="button" onclick="setQuickFilter('BUDGET')" id="filterChip-BUDGET"
+            class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-[#374151] hover:bg-slate-200 border border-slate-200 transition-all whitespace-nowrap cursor-pointer">
+            🏷️ ≤ ₹20/hr
+          </button>
+          <button type="button" onclick="setQuickFilter('FREE')" id="filterChip-FREE"
+            class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-[#374151] hover:bg-slate-200 border border-slate-200 transition-all whitespace-nowrap cursor-pointer">
+            ✨ Free Street
+          </button>
+          <button type="button" id="resetAllFiltersBtn" onclick="resetAllSearchFilters()"
+            class="hidden px-2.5 py-1 rounded-lg font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-all whitespace-nowrap flex items-center gap-1 cursor-pointer">
+            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+          </button>
         </div>
-      </div>
 
-      <!-- Search Button -->
-      <div class="lg:col-span-2">
-        <button type="submit"
-          class="w-full h-10 sm:h-11 bg-[#FFCA20] hover:bg-[#F2BC10] active:scale-[0.99] text-[#111827] font-bold text-sm rounded-xl transition-all shadow-sm cursor-pointer">
-          Search
-        </button>
-      </div>
-    </form>
-
-    <!-- Quick Filter Chips & Popular Landmarks Strip -->
-    <div class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pb-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
-        <button type="button" onclick="setQuickFilter('ALL')" id="filterChip-ALL" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#1C4178] text-white shadow-sm transition-all whitespace-nowrap cursor-pointer">
-          All Spots
-        </button>
-        <button type="button" onclick="setQuickFilter('AVAILABLE')" id="filterChip-AVAILABLE" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-emerald-700 hover:bg-emerald-50 border border-emerald-200 transition-all whitespace-nowrap flex items-center gap-1 cursor-pointer">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Free Now
-        </button>
-        <button type="button" onclick="setQuickFilter('BUDGET')" id="filterChip-BUDGET" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-[#374151] hover:bg-slate-200 border border-slate-200 transition-all whitespace-nowrap cursor-pointer">
-          🏷️ ≤ ₹20/hr
-        </button>
-        <button type="button" onclick="setQuickFilter('FREE')" id="filterChip-FREE" class="quick-filter-chip px-2.5 py-1 rounded-lg font-bold bg-[#F4F5F7] text-[#374151] hover:bg-slate-200 border border-slate-200 transition-all whitespace-nowrap cursor-pointer">
-          ✨ Free Street
-        </button>
-        <button type="button" id="resetAllFiltersBtn" onclick="resetAllSearchFilters()"
-          class="hidden px-2.5 py-1 rounded-lg font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-all whitespace-nowrap flex items-center gap-1 cursor-pointer">
-          <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
-        </button>
-      </div>
-
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
-        <span class="text-slate-500 font-semibold shrink-0 flex items-center gap-1">
-          <i data-lucide="sparkles" class="w-3 h-3 text-[#FFCA20]"></i> Popular:
-        </span>
-        <div id="landmarkPillsList" class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="quickSearchLandmark('Sector 17')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Sector 17</button>
-          <button type="button" onclick="quickSearchLandmark('Patto Plaza')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Patto Plaza</button>
-          <button type="button" onclick="quickSearchLandmark('Rajwada')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Rajwada</button>
-          <button type="button" onclick="quickSearchLandmark('Calangute')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Calangute</button>
-          <button type="button" onclick="quickSearchLandmark('56 Dukan')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">56 Dukan</button>
-          <button type="button" onclick="quickSearchLandmark('Elante Mall')" class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Elante Mall</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= COMPACT ACTIVE SESSIONS STRIP (SHOWN ONLY WHEN ACTIVE) ================= -->
-  <div id="activeSessionsSection" class="hidden w-full bg-[#1C4178] border-b border-blue-900 px-4 sm:px-6 py-1.5">
-    <div class="max-w-[1440px] mx-auto">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="relative flex h-2 w-2 shrink-0">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FFCA20] opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#FFCA20]"></span>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+          <span class="text-slate-500 font-semibold shrink-0 flex items-center gap-1">
+            <i data-lucide="sparkles" class="w-3 h-3 text-[#FFCA20]"></i> Popular:
           </span>
-          <span class="text-[11px] font-black uppercase tracking-wider text-white shrink-0">
-            Active Meters (<span id="activeSessionsCount">0</span>)
-          </span>
-          <span id="activeSessionsSummaryLine" class="hidden sm:inline text-[11px] text-blue-200 truncate">Auto-releases slot on completion</span>
+          <div id="landmarkPillsList" class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="quickSearchLandmark('Sector 17')"
+              class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Sector
+              17</button>
+            <button type="button" onclick="quickSearchLandmark('Patto Plaza')"
+              class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Patto
+              Plaza</button>
+            <button type="button" onclick="quickSearchLandmark('Rajwada')"
+              class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Rajwada</button>
+            <button type="button" onclick="quickSearchLandmark('Calangute')"
+              class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Calangute</button>
+            <button type="button" onclick="quickSearchLandmark('56 Dukan')"
+              class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">56
+              Dukan</button>
+            <button type="button" onclick="quickSearchLandmark('Elante Mall')"
+              class="px-2 py-0.5 rounded-lg bg-[#FAFBFD] border border-slate-200 text-[#1C4178] font-bold hover:bg-[#FFF8DC] hover:border-[#FFCA20] transition-colors whitespace-nowrap">Elante
+              Mall</button>
+          </div>
         </div>
-        <button type="button" id="toggleActiveMetersBtn" onclick="toggleActiveMetersPanel()"
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-bold text-[#FFCA20] transition-colors shrink-0 cursor-pointer">
-          <span id="toggleActiveMetersText">Hide</span>
-          <i id="toggleActiveMetersIcon" data-lucide="chevron-up" class="w-3 h-3"></i>
-        </button>
       </div>
-      <div id="activeSessionsList" class="mt-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </section>
+
+    <!-- ================= COMPACT ACTIVE SESSIONS STRIP (SHOWN ONLY WHEN ACTIVE) ================= -->
+    <div id="activeSessionsSection" class="hidden w-full bg-[#1C4178] border-b border-blue-900 px-4 sm:px-6 py-1.5">
+      <div class="max-w-[1440px] mx-auto">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="relative flex h-2 w-2 shrink-0">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FFCA20] opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-[#FFCA20]"></span>
+            </span>
+            <span class="text-[11px] font-black uppercase tracking-wider text-white shrink-0">
+              Active Meters (<span id="activeSessionsCount">0</span>)
+            </span>
+            <span id="activeSessionsSummaryLine"
+              class="hidden sm:inline text-[11px] text-blue-200 truncate">Auto-releases slot on completion</span>
+          </div>
+          <button type="button" id="toggleActiveMetersBtn" onclick="toggleActiveMetersPanel()"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-bold text-[#FFCA20] transition-colors shrink-0 cursor-pointer">
+            <span id="toggleActiveMetersText">Hide</span>
+            <i id="toggleActiveMetersIcon" data-lucide="chevron-up" class="w-3 h-3"></i>
+          </button>
+        </div>
+        <div id="activeSessionsList" class="mt-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
     </div>
-  </div>
   </div><!-- /#topFixedPanel -->
 
   <!-- ================= MAIN SPLIT-PANE EXPLORER (FIXED LEFT PANEL, RIGHT MAP) ================= -->
-  <main id="mapViewContainer" class="flex-1 min-h-0 flex flex-col lg:flex-row w-full max-w-[1440px] mx-auto overflow-hidden relative">
+  <main id="mapViewContainer"
+    class="flex-1 min-h-0 flex flex-col lg:flex-row w-full max-w-[1440px] mx-auto overflow-hidden relative">
 
     <!-- LEFT SIDE PANEL: PINNED HEADER + SORT TABS + COLLAPSIBLE NEARBY + SCROLLABLE CARDS -->
-    <aside id="leftSidePanel" class="w-full lg:w-[370px] xl:w-[400px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#E5E7EB] flex flex-col max-h-[52vh] lg:max-h-none lg:h-full min-h-0 transition-all duration-200">
+    <aside id="leftSidePanel"
+      class="w-full lg:w-[370px] xl:w-[400px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#E5E7EB] flex flex-col max-h-[52vh] lg:max-h-none lg:h-full min-h-0 transition-all duration-200">
       <!-- Fixed Left Panel Top Bar -->
-      <div class="shrink-0 px-3 sm:px-4 py-2 bg-[#FAFBFD] border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+      <div
+        class="shrink-0 px-3 sm:px-4 py-2 bg-[#FAFBFD] border-b border-[#E5E7EB] flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2 h-2 rounded-full bg-[#FFCA20] ring-2 ring-[#FFCA20]/30 shrink-0"></span>
           <span class="text-xs font-extrabold text-[#111827] truncate" id="sidebarContextTitle">All Parking Zones</span>
-          <span id="sidebarResultsBadge" class="px-2 py-0.5 rounded-full bg-[#1C4178] text-white text-[10px] font-mono font-bold shrink-0">0</span>
+          <span id="sidebarResultsBadge"
+            class="px-2 py-0.5 rounded-full bg-[#1C4178] text-white text-[10px] font-mono font-bold shrink-0">0</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" id="sidebarResetFiltersBtn" onclick="resetAllSearchFilters()"
@@ -576,7 +644,8 @@
       <span id="statDangerZones" class="sr-only">0</span>
 
       <!-- Smart Nearby Parking Suggestions Panel (Pinned & Collapsible inside Left Panel) -->
-      <div id="nearbySuggestionsPanel" class="shrink-0 border-b border-[#E5E7EB] bg-gradient-to-b from-[#FFFDF3] to-white px-3 sm:px-4 py-2">
+      <div id="nearbySuggestionsPanel"
+        class="shrink-0 border-b border-[#E5E7EB] bg-gradient-to-b from-[#FFFDF3] to-white px-3 sm:px-4 py-2">
         <!-- Rendered dynamically by renderNearbySuggestions() -->
       </div>
 
@@ -600,14 +669,17 @@
       </button>
 
       <!-- Pin Selection Helper Banner (visible only while Drop Pin mode is active) -->
-      <div id="mapPinBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-[410] bg-[#1C4178] text-white px-4 py-2 rounded-full shadow-lg border border-[#FFCA20] flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+      <div id="mapPinBanner"
+        class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-[410] bg-[#1C4178] text-white px-4 py-2 rounded-full shadow-lg border border-[#FFCA20] flex items-center gap-2 text-xs font-bold whitespace-nowrap">
         <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#FFCA20] animate-bounce"></i>
         <span>Tap anywhere on the map to set your location</span>
-        <button type="button" onclick="togglePinSelectMode(false)" class="ml-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-extrabold uppercase">Cancel</button>
+        <button type="button" onclick="togglePinSelectMode(false)"
+          class="ml-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-extrabold uppercase">Cancel</button>
       </div>
 
       <!-- Top-Right Clean Layer & Pin Toggle: Pin | Street | Satellite -->
-      <div class="absolute top-4 right-4 z-[400] bg-white rounded-xl border border-slate-200 shadow-md p-1 flex items-center gap-1">
+      <div
+        class="absolute top-4 right-4 z-[400] bg-white rounded-xl border border-slate-200 shadow-md p-1 flex items-center gap-1">
         <button id="mapPinModeBtn" type="button" onclick="togglePinSelectMode()"
           class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:bg-[#FFF8DC] hover:text-[#111827]"
           title="Tap anywhere on the map to find parking near that spot">
@@ -635,35 +707,45 @@
           <i data-lucide="locate-fixed" class="w-4 h-4"></i>
         </button>
       </div>
-      <div class="absolute bottom-3 right-3 z-[400] bg-white border border-slate-200 rounded-xl shadow-md overflow-hidden flex flex-col divide-y divide-slate-200">
+      <div
+        class="absolute bottom-3 right-3 z-[400] bg-white border border-slate-200 rounded-xl shadow-md overflow-hidden flex flex-col divide-y divide-slate-200">
         <button type="button" onclick="leafletMap && leafletMap.zoomIn()"
-          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors" title="Zoom in" aria-label="Zoom in">
+          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors"
+          title="Zoom in" aria-label="Zoom in">
           <i data-lucide="plus" class="w-4 h-4"></i>
         </button>
         <button type="button" onclick="leafletMap && leafletMap.zoomOut()"
-          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors" title="Zoom out" aria-label="Zoom out">
+          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors"
+          title="Zoom out" aria-label="Zoom out">
           <i data-lucide="minus" class="w-4 h-4"></i>
         </button>
       </div>
 
       <!-- ================= SPOT DETAIL FLOATING CARD (EXPANDED DOWN PANEL) ================= -->
-      <div id="spotBottomCard" class="hidden absolute bottom-3 left-3 right-14 max-w-2xl max-h-[calc(100%-24px)] overflow-y-auto no-scrollbar z-[420] bg-white rounded-2xl p-3.5 sm:p-4 shadow-2xl border border-slate-200 animate-slide-up">
+      <div id="spotBottomCard"
+        class="hidden absolute bottom-3 left-3 right-14 max-w-2xl max-h-[calc(100%-24px)] overflow-y-auto no-scrollbar z-[420] bg-white rounded-2xl p-3.5 sm:p-4 shadow-2xl border border-slate-200 animate-slide-up">
         <div class="flex items-start justify-between gap-3 mb-2">
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap mb-1">
-              <span id="bottomCardCity" class="text-[10px] font-black text-[#1C4178] uppercase tracking-widest">INDORE</span>
-              <span id="bottomCardDistance" class="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">0.8 km away</span>
-              <span id="bottomCardDifficulty" class="text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200">AVAILABLE</span>
+              <span id="bottomCardCity"
+                class="text-[10px] font-black text-[#1C4178] uppercase tracking-widest">INDORE</span>
+              <span id="bottomCardDistance"
+                class="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">0.8
+                km away</span>
+              <span id="bottomCardDifficulty"
+                class="text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200">AVAILABLE</span>
             </div>
             <h3 id="bottomCardName" class="text-base font-black text-[#111827] truncate mt-0.5">Spot Name</h3>
             <p id="bottomCardAddress" class="text-xs text-[#5A6270] truncate">Address</p>
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <span id="bottomCardBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-[#FFF8DC] text-[#111827] border border-[#FFCA20]">
+            <span id="bottomCardBadge"
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-[#FFF8DC] text-[#111827] border border-[#FFCA20]">
               ₹20/hr
             </span>
-            <button type="button" onclick="minimizeBottomCard()" title="Minimize to bottom bar" aria-label="Minimize to bottom bar"
+            <button type="button" onclick="minimizeBottomCard()" title="Minimize to bottom bar"
+              aria-label="Minimize to bottom bar"
               class="w-8 h-8 rounded-full bg-slate-100 hover:bg-[#FFF8DC] text-slate-600 hover:text-[#111827] flex items-center justify-center transition-colors cursor-pointer">
               <i data-lucide="chevron-down" class="w-4 h-4"></i>
             </button>
@@ -683,7 +765,8 @@
                 <p id="bottomCardCarSlots" class="text-xs font-black text-[#111827] font-mono">10 / 10</p>
               </div>
             </div>
-            <span id="bottomCardCarStatus" class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Free</span>
+            <span id="bottomCardCarStatus"
+              class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Free</span>
           </div>
 
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 flex items-center justify-between">
@@ -694,7 +777,8 @@
                 <p id="bottomCardBikeSlots" class="text-xs font-black text-[#111827] font-mono">25 / 25</p>
               </div>
             </div>
-            <span id="bottomCardBikeStatus" class="text-[10px] font-bold text-[#1C4178] bg-blue-100 px-2 py-0.5 rounded-full">Free</span>
+            <span id="bottomCardBikeStatus"
+              class="text-[10px] font-bold text-[#1C4178] bg-blue-100 px-2 py-0.5 rounded-full">Free</span>
           </div>
 
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 flex items-center justify-between">
@@ -710,18 +794,21 @@
         </div>
 
         <div class="mb-2.5 pt-2 border-t border-slate-100">
-          <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#5A6270] mb-1.5 flex items-center gap-1.5">
+          <p
+            class="text-[10px] font-extrabold uppercase tracking-wider text-[#5A6270] mb-1.5 flex items-center gap-1.5">
             <i data-lucide="compass" class="w-3.5 h-3.5 text-[#1C4178]"></i> Nearest Alternative Spots
           </p>
           <div id="bottomCardNearestSpots" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 text-xs"></div>
         </div>
 
         <div class="flex items-center gap-2">
-          <button id="bottomCardBookBtn" onclick="openBookingModal(selectedSpot ? selectedSpot.id : 0)" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-sm transition-all flex items-center justify-center gap-2">
+          <button id="bottomCardBookBtn" onclick="openBookingModal(selectedSpot ? selectedSpot.id : 0)"
+            class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-sm transition-all flex items-center justify-center gap-2">
             <i data-lucide="bookmark-check" class="w-4 h-4"></i>
             <span>Book Slot Now</span>
           </button>
-          <button type="button" onclick="openDirections(selectedSpot)" class="px-4 py-2.5 rounded-xl bg-[#1C4178] hover:bg-[#153360] text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm">
+          <button type="button" onclick="openDirections(selectedSpot)"
+            class="px-4 py-2.5 rounded-xl bg-[#1C4178] hover:bg-[#153360] text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm">
             <i data-lucide="navigation" class="w-3.5 h-3.5 text-[#FFCA20]"></i>
             <span>Directions</span>
           </button>
@@ -732,7 +819,8 @@
   </main>
 
   <!-- ================= FIXED DOWN PANEL (LIVE LEGEND + STATUS + SELECTED SPOT BAR) ================= -->
-  <footer id="bottomDockPanel" class="sticky bottom-0 z-[1050] shrink-0 w-full bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] px-3 sm:px-6 py-1.5">
+  <footer id="bottomDockPanel"
+    class="sticky bottom-0 z-[1050] shrink-0 w-full bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] px-3 sm:px-6 py-1.5">
     <div class="max-w-[1440px] mx-auto flex items-center justify-between gap-2 text-[11px]">
       <!-- Left: Compact Legend & Live Availability Summary -->
       <div class="flex items-center gap-2.5 sm:gap-4 min-w-0 overflow-x-auto no-scrollbar">
@@ -753,13 +841,16 @@
 
       <!-- Right: Selected Spot Mini-Dock + Quick Actions -->
       <div class="flex items-center gap-1.5 shrink-0">
-        <div id="bottomDockSelectedWrap" class="hidden items-center gap-1.5 bg-[#FFFDF3] border border-[#FFCA20] rounded-lg px-2 py-1">
-          <span id="bottomDockSelectedName" class="font-extrabold text-[#111827] max-w-[140px] sm:max-w-[220px] truncate"></span>
+        <div id="bottomDockSelectedWrap"
+          class="hidden items-center gap-1.5 bg-[#FFFDF3] border border-[#FFCA20] rounded-lg px-2 py-1">
+          <span id="bottomDockSelectedName"
+            class="font-extrabold text-[#111827] max-w-[140px] sm:max-w-[220px] truncate"></span>
           <button type="button" id="bottomDockExpandBtn" onclick="expandBottomCard()"
             class="px-2 py-0.5 rounded bg-[#1C4178] hover:bg-[#153360] text-white font-bold text-[10px] cursor-pointer">
             Details
           </button>
-          <button type="button" id="bottomDockQuickBookBtn" onclick="openBookingModal(selectedSpot ? selectedSpot.id : 0)"
+          <button type="button" id="bottomDockQuickBookBtn"
+            onclick="openBookingModal(selectedSpot ? selectedSpot.id : 0)"
             class="px-2 py-0.5 rounded bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-[10px] cursor-pointer">
             Book
           </button>
@@ -790,9 +881,11 @@
   </footer>
 
   <!-- ================= BOOKING MODAL (WHITE & YELLOW HOME THEME) ================= -->
-  <div id="bookingModal" class="hidden fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
-    <div class="bg-white rounded-3xl max-w-md w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200 text-[#111827]">
-      
+  <div id="bookingModal"
+    class="hidden fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
+    <div
+      class="bg-white rounded-3xl max-w-md w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200 text-[#111827]">
+
       <!-- Modal Header -->
       <div class="px-6 py-4 bg-[#1C4178] text-white flex items-center justify-between shrink-0">
         <div>
@@ -801,14 +894,16 @@
           </span>
           <h2 id="modalSpotName" class="text-base font-black text-white mt-0.5">Spot Name</h2>
         </div>
-        <button onclick="closeBookingModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors">
+        <button onclick="closeBookingModal()"
+          class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <!-- Auth Required Gate (shown only if not signed in) -->
       <div id="bookingAuthGate" class="hidden p-6 space-y-4 text-center">
-        <div class="w-12 h-12 rounded-2xl bg-[#FFF8DC] border border-[#FFCA20] text-[#1C4178] mx-auto flex items-center justify-center">
+        <div
+          class="w-12 h-12 rounded-2xl bg-[#FFF8DC] border border-[#FFCA20] text-[#1C4178] mx-auto flex items-center justify-center">
           <i data-lucide="shield-check" class="w-6 h-6"></i>
         </div>
         <div>
@@ -817,7 +912,8 @@
             Sign in first to enter your vehicle registration number and verify your mobile number.
           </p>
         </div>
-        <a id="bookingAuthLink" href="/auth?tab=login&next=%2F" class="block w-full py-3.5 rounded-2xl font-black text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-md transition-all">
+        <a id="bookingAuthLink" href="/auth?tab=login&next=%2F"
+          class="block w-full py-3.5 rounded-2xl font-black text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-md transition-all">
           Sign In / Create Account
         </a>
       </div>
@@ -826,20 +922,16 @@
       <form id="bookingForm" onsubmit="handleBookingSubmit(event)" class="p-5 sm:p-6 space-y-4 overflow-y-auto">
         <input type="hidden" id="bookingSpotId" />
 
-        <div id="bookingError" class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+        <div id="bookingError"
+          class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
 
         <!-- Driver Name -->
         <div>
           <label class="block text-xs font-black text-[#374151] uppercase tracking-wider mb-1.5">
             Driver Name <span class="text-rose-500">*</span>
           </label>
-          <input
-            type="text"
-            id="bookingUserName"
-            required
-            placeholder="e.g. Rahul Sharma"
-            class="w-full px-4 py-2.5 rounded-2xl bg-[#F4F5F7] border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-sm text-[#111827] placeholder-[#64748B]"
-          />
+          <input type="text" id="bookingUserName" required placeholder="e.g. Rahul Sharma"
+            class="w-full px-4 py-2.5 rounded-2xl bg-[#F4F5F7] border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-sm text-[#111827] placeholder-[#64748B]" />
         </div>
 
         <!-- Vehicle Registration Number -->
@@ -847,75 +939,57 @@
           <label class="block text-xs font-black text-[#374151] uppercase tracking-wider mb-1.5">
             Vehicle No. <span class="text-rose-500">*</span>
           </label>
-          <input
-            type="text"
-            id="bookingVehicleNumber"
-            required
-            maxlength="20"
+          <input type="text" id="bookingVehicleNumber" required maxlength="20"
             oninput="this.value = this.value.toUpperCase(); updateBookingSubmitState();"
             placeholder="e.g. MP 09 AB 1234"
-            class="w-full px-4 py-2.5 rounded-2xl bg-[#F4F5F7] border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] font-mono text-sm font-bold tracking-wider uppercase text-[#111827] placeholder-[#64748B]"
-          />
+            class="w-full px-4 py-2.5 rounded-2xl bg-[#F4F5F7] border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] font-mono text-sm font-bold tracking-wider uppercase text-[#111827] placeholder-[#64748B]" />
           <p class="text-[11px] text-[#5A6270] mt-1">Shown on your entry pass and verified at gate check-in.</p>
         </div>
 
         <!-- Phone Verification Section -->
-        <div id="bookingPhoneSection" class="rounded-2xl bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-2.5 transition-colors">
+        <div id="bookingPhoneSection"
+          class="rounded-2xl bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-2.5 transition-colors">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-black text-[#374151] uppercase tracking-wider flex items-center gap-1.5">
               <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#1C4178]"></i>
               <span>Phone Verification <span class="text-rose-500">*</span></span>
             </span>
-            <span id="bookingPhoneBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800">
+            <span id="bookingPhoneBadge"
+              class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800">
               Required
             </span>
           </div>
 
-          <div id="bookingPhoneVerifiedRow" class="hidden flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+          <div id="bookingPhoneVerifiedRow"
+            class="hidden flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
             <span id="bookingPhoneVerifiedText" class="text-xs font-bold text-emerald-900 font-mono"></span>
-            <button type="button" onclick="enableBookingPhoneChange()" class="text-[11px] font-bold text-[#1C4178] hover:underline shrink-0">
+            <button type="button" onclick="enableBookingPhoneChange()"
+              class="text-[11px] font-bold text-[#1C4178] hover:underline shrink-0">
               Change
             </button>
           </div>
 
           <div id="bookingPhoneVerifyControls" class="space-y-2">
             <div class="flex gap-2">
-              <input
-                type="tel"
-                id="bookingPhoneInput"
-                oninput="handleBookingPhoneTyping(this.value)"
+              <input type="tel" id="bookingPhoneInput" oninput="handleBookingPhoneTyping(this.value)"
                 onkeydown="if (event.key === 'Enter') { event.preventDefault(); handleBookingSendPhoneOtp(); }"
                 placeholder="9876543210 or +91 98765 43210"
-                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-xs font-semibold text-[#111827]"
-              />
-              <button
-                type="button"
-                id="bookingSendOtpBtn"
-                onclick="handleBookingSendPhoneOtp()"
-                class="px-3 py-2 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-[11px] uppercase tracking-wide shrink-0 transition-colors"
-              >
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-xs font-semibold text-[#111827]" />
+              <button type="button" id="bookingSendOtpBtn" onclick="handleBookingSendPhoneOtp()"
+                class="px-3 py-2 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-[11px] uppercase tracking-wide shrink-0 transition-colors">
                 Send OTP
               </button>
             </div>
 
             <div id="bookingPhoneOtpRow" class="hidden flex gap-2">
-              <input
-                type="text"
-                id="bookingPhoneOtpInput"
-                maxlength="10"
-                inputmode="numeric"
+              <input type="text" id="bookingPhoneOtpInput" maxlength="10" inputmode="numeric"
                 autocomplete="one-time-code"
                 oninput="this.value = this.value.replace(/[\s-]+/g, '').replace(/\D+/g, '').slice(0, 8);"
                 onkeydown="if (event.key === 'Enter') { event.preventDefault(); handleBookingVerifyPhoneOtp(); }"
                 placeholder="Enter 6-digit OTP"
-                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-center font-mono text-sm font-black tracking-widest text-[#111827]"
-              />
-              <button
-                type="button"
-                id="bookingVerifyOtpBtn"
-                onclick="handleBookingVerifyPhoneOtp()"
-                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] uppercase shrink-0 transition-colors"
-              >
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-center font-mono text-sm font-black tracking-widest text-[#111827]" />
+              <button type="button" id="bookingVerifyOtpBtn" onclick="handleBookingVerifyPhoneOtp()"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] uppercase shrink-0 transition-colors">
                 Verify
               </button>
             </div>
@@ -932,21 +1006,13 @@
             Select Vehicle Type
           </label>
           <div class="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              id="vehicleCarBtn"
-              onclick="selectVehicleType('car')"
-              class="flex items-center justify-center gap-2 p-3 rounded-2xl border border-[#EAB308] bg-[#FFCA20] text-[#111827] font-black text-xs transition-all shadow-sm"
-            >
+            <button type="button" id="vehicleCarBtn" onclick="selectVehicleType('car')"
+              class="flex items-center justify-center gap-2 p-3 rounded-2xl border border-[#EAB308] bg-[#FFCA20] text-[#111827] font-black text-xs transition-all shadow-sm">
               <i data-lucide="car" class="w-4 h-4"></i>
               <span>Car (<span id="modalCarAvailable">0</span> free)</span>
             </button>
-            <button
-              type="button"
-              id="vehicleBikeBtn"
-              onclick="selectVehicleType('bike')"
-              class="flex items-center justify-center gap-2 p-3 rounded-2xl bg-[#F4F5F7] border border-slate-200 text-[#4B5563] font-bold text-xs transition-all hover:text-[#111827]"
-            >
+            <button type="button" id="vehicleBikeBtn" onclick="selectVehicleType('bike')"
+              class="flex items-center justify-center gap-2 p-3 rounded-2xl bg-[#F4F5F7] border border-slate-200 text-[#4B5563] font-bold text-xs transition-all hover:text-[#111827]">
               <i data-lucide="bike" class="w-4 h-4"></i>
               <span>Bike (<span id="modalBikeAvailable">0</span> free)</span>
             </button>
@@ -959,10 +1025,18 @@
             Parking Duration
           </label>
           <div class="grid grid-cols-4 gap-2">
-            <button type="button" onclick="setDuration(1)" class="duration-btn py-2.5 rounded-2xl text-xs font-black border border-[#EAB308] bg-[#FFCA20] text-[#111827] shadow-sm" data-hrs="1">1 Hr</button>
-            <button type="button" onclick="setDuration(2)" class="duration-btn py-2.5 rounded-2xl text-xs font-black bg-[#F4F5F7] border border-slate-200 text-[#4B5563] hover:bg-slate-200" data-hrs="2">2 Hrs</button>
-            <button type="button" onclick="setDuration(3)" class="duration-btn py-2.5 rounded-2xl text-xs font-black bg-[#F4F5F7] border border-slate-200 text-[#4B5563] hover:bg-slate-200" data-hrs="3">3 Hrs</button>
-            <button type="button" onclick="setDuration(4)" class="duration-btn py-2.5 rounded-2xl text-xs font-black bg-[#F4F5F7] border border-slate-200 text-[#4B5563] hover:bg-slate-200" data-hrs="4">4 Hrs</button>
+            <button type="button" onclick="setDuration(1)"
+              class="duration-btn py-2.5 rounded-2xl text-xs font-black border border-[#EAB308] bg-[#FFCA20] text-[#111827] shadow-sm"
+              data-hrs="1">1 Hr</button>
+            <button type="button" onclick="setDuration(2)"
+              class="duration-btn py-2.5 rounded-2xl text-xs font-black bg-[#F4F5F7] border border-slate-200 text-[#4B5563] hover:bg-slate-200"
+              data-hrs="2">2 Hrs</button>
+            <button type="button" onclick="setDuration(3)"
+              class="duration-btn py-2.5 rounded-2xl text-xs font-black bg-[#F4F5F7] border border-slate-200 text-[#4B5563] hover:bg-slate-200"
+              data-hrs="3">3 Hrs</button>
+            <button type="button" onclick="setDuration(4)"
+              class="duration-btn py-2.5 rounded-2xl text-xs font-black bg-[#F4F5F7] border border-slate-200 text-[#4B5563] hover:bg-slate-200"
+              data-hrs="4">4 Hrs</button>
           </div>
         </div>
 
@@ -978,11 +1052,8 @@
         </div>
 
         <!-- Submit Button -->
-        <button
-          type="submit"
-          id="confirmBookingBtn"
-          class="w-full py-3.5 rounded-2xl font-black text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-lg shadow-[#FFCA20]/35 transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
-        >
+        <button type="submit" id="confirmBookingBtn"
+          class="w-full py-3.5 rounded-2xl font-black text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-lg shadow-[#FFCA20]/35 transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none">
           Confirm & Park Now
         </button>
       </form>
@@ -990,12 +1061,15 @@
   </div>
 
   <!-- ================= DIGITAL PARKING PASS MODAL (ROYAL NAVY + WHITE + YELLOW HOME THEME) ================= -->
-  <div id="passModal" class="hidden fixed inset-0 z-[10010] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xl animate-fade-in">
-    <div class="relative w-full max-w-sm rounded-[28px] overflow-hidden border-2 border-[#FFCA20] shadow-2xl bg-white text-[#111827]">
-      
+  <div id="passModal"
+    class="hidden fixed inset-0 z-[10010] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xl animate-fade-in">
+    <div
+      class="relative w-full max-w-sm rounded-[28px] overflow-hidden border-2 border-[#FFCA20] shadow-2xl bg-white text-[#111827]">
+
       <!-- Top Royal Navy Blue Header Section -->
       <div class="bg-[#1C4178] text-white p-6 pb-5 relative">
-        <button onclick="closePassModal()" class="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all">
+        <button onclick="closePassModal()"
+          class="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
 
@@ -1006,8 +1080,10 @@
 
         <h3 id="passSpotName" class="text-xl font-black text-white tracking-tight">Rajwada Main Parking</h3>
         <div class="flex items-center gap-2 mt-2.5">
-          <span id="passUserName" class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-white/15 text-[#FFCA20] border border-[#FFCA20]/40">MP-09-AB-1234</span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500 text-white">
+          <span id="passUserName"
+            class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-white/15 text-[#FFCA20] border border-[#FFCA20]/40">MP-09-AB-1234</span>
+          <span
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500 text-white">
             <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
             LIVE PASS
           </span>
@@ -1044,14 +1120,57 @@
       <!-- Barcode / Security Strip -->
       <div class="p-6 pt-2 text-center bg-white">
         <!-- Authentic SVG Barcode -->
-        <div class="p-3 bg-[#F4F5F7] rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-1.5">
+        <div
+          class="p-3 bg-[#F4F5F7] rounded-2xl border border-slate-200 flex flex-col items-center justify-center gap-1.5">
           <svg class="w-full h-11" viewBox="0 0 280 44" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0" y="0" width="280" height="44" fill="#F4F5F7"/>
+            <rect x="0" y="0" width="280" height="44" fill="#F4F5F7" />
             <g fill="#0f172a">
-              <rect x="10" y="0" width="3" height="44"/><rect x="15" y="0" width="1.5" height="44"/><rect x="19" y="0" width="4.5" height="44"/><rect x="26" y="0" width="1.5" height="44"/><rect x="30" y="0" width="3" height="44"/><rect x="36" y="0" width="6" height="44"/><rect x="45" y="0" width="1.5" height="44"/><rect x="49" y="0" width="3" height="44"/><rect x="55" y="0" width="4.5" height="44"/><rect x="63" y="0" width="1.5" height="44"/><rect x="68" y="0" width="6" height="44"/><rect x="77" y="0" width="3" height="44"/><rect x="83" y="0" width="1.5" height="44"/><rect x="87" y="0" width="4.5" height="44"/><rect x="94" y="0" width="3" height="44"/><rect x="100" y="0" width="1.5" height="44"/><rect x="104" y="0" width="6" height="44"/><rect x="113" y="0" width="3" height="44"/><rect x="119" y="0" width="1.5" height="44"/><rect x="123" y="0" width="4.5" height="44"/><rect x="131" y="0" width="3" height="44"/><rect x="137" y="0" width="6" height="44"/><rect x="146" y="0" width="1.5" height="44"/><rect x="150" y="0" width="3" height="44"/><rect x="156" y="0" width="4.5" height="44"/><rect x="163" y="0" width="1.5" height="44"/><rect x="168" y="0" width="6" height="44"/><rect x="177" y="0" width="3" height="44"/><rect x="183" y="0" width="1.5" height="44"/><rect x="187" y="0" width="4.5" height="44"/><rect x="194" y="0" width="3" height="44"/><rect x="200" y="0" width="1.5" height="44"/><rect x="204" y="0" width="6" height="44"/><rect x="213" y="0" width="3" height="44"/><rect x="219" y="0" width="1.5" height="44"/><rect x="223" y="0" width="4.5" height="44"/><rect x="231" y="0" width="3" height="44"/><rect x="237" y="0" width="6" height="44"/><rect x="246" y="0" width="1.5" height="44"/><rect x="250" y="0" width="3" height="44"/><rect x="256" y="0" width="4.5" height="44"/><rect x="265" y="0" width="3" height="44"/>
+              <rect x="10" y="0" width="3" height="44" />
+              <rect x="15" y="0" width="1.5" height="44" />
+              <rect x="19" y="0" width="4.5" height="44" />
+              <rect x="26" y="0" width="1.5" height="44" />
+              <rect x="30" y="0" width="3" height="44" />
+              <rect x="36" y="0" width="6" height="44" />
+              <rect x="45" y="0" width="1.5" height="44" />
+              <rect x="49" y="0" width="3" height="44" />
+              <rect x="55" y="0" width="4.5" height="44" />
+              <rect x="63" y="0" width="1.5" height="44" />
+              <rect x="68" y="0" width="6" height="44" />
+              <rect x="77" y="0" width="3" height="44" />
+              <rect x="83" y="0" width="1.5" height="44" />
+              <rect x="87" y="0" width="4.5" height="44" />
+              <rect x="94" y="0" width="3" height="44" />
+              <rect x="100" y="0" width="1.5" height="44" />
+              <rect x="104" y="0" width="6" height="44" />
+              <rect x="113" y="0" width="3" height="44" />
+              <rect x="119" y="0" width="1.5" height="44" />
+              <rect x="123" y="0" width="4.5" height="44" />
+              <rect x="131" y="0" width="3" height="44" />
+              <rect x="137" y="0" width="6" height="44" />
+              <rect x="146" y="0" width="1.5" height="44" />
+              <rect x="150" y="0" width="3" height="44" />
+              <rect x="156" y="0" width="4.5" height="44" />
+              <rect x="163" y="0" width="1.5" height="44" />
+              <rect x="168" y="0" width="6" height="44" />
+              <rect x="177" y="0" width="3" height="44" />
+              <rect x="183" y="0" width="1.5" height="44" />
+              <rect x="187" y="0" width="4.5" height="44" />
+              <rect x="194" y="0" width="3" height="44" />
+              <rect x="200" y="0" width="1.5" height="44" />
+              <rect x="204" y="0" width="6" height="44" />
+              <rect x="213" y="0" width="3" height="44" />
+              <rect x="219" y="0" width="1.5" height="44" />
+              <rect x="223" y="0" width="4.5" height="44" />
+              <rect x="231" y="0" width="3" height="44" />
+              <rect x="237" y="0" width="6" height="44" />
+              <rect x="246" y="0" width="1.5" height="44" />
+              <rect x="250" y="0" width="3" height="44" />
+              <rect x="256" y="0" width="4.5" height="44" />
+              <rect x="265" y="0" width="3" height="44" />
             </g>
           </svg>
-          <div class="flex items-center justify-between w-full text-[10px] font-mono text-slate-700 font-bold px-1 tracking-wider">
+          <div
+            class="flex items-center justify-between w-full text-[10px] font-mono text-slate-700 font-bold px-1 tracking-wider">
             <span>PARKKARO • VERIFIED</span>
             <span id="barcodeText">PK-AUTH-2026</span>
           </div>
@@ -1059,10 +1178,12 @@
 
         <!-- Action Buttons -->
         <div class="flex items-center gap-2 mt-4">
-          <button onclick="downloadPassReceipt()" class="flex-1 py-3 rounded-2xl bg-[#FFCA20] text-[#111827] font-black text-xs hover:bg-[#F2BC10] transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95">
+          <button onclick="downloadPassReceipt()"
+            class="flex-1 py-3 rounded-2xl bg-[#FFCA20] text-[#111827] font-black text-xs hover:bg-[#F2BC10] transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95">
             <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Save Pass
           </button>
-          <button onclick="closePassModal()" class="flex-1 py-3 rounded-2xl bg-[#F4F5F7] hover:bg-slate-200 text-[#111827] font-bold text-xs transition-all active:scale-95">
+          <button onclick="closePassModal()"
+            class="flex-1 py-3 rounded-2xl bg-[#F4F5F7] hover:bg-slate-200 text-[#111827] font-bold text-xs transition-all active:scale-95">
             Dismiss
           </button>
         </div>
@@ -1072,14 +1193,16 @@
   </div>
 
   <!-- ================= QUICK FEEDBACK MODAL ================= -->
-  <div id="feedbackModal" class="hidden fixed inset-0 z-[10010] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
+  <div id="feedbackModal"
+    class="hidden fixed inset-0 z-[10010] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 text-[#111827]">
       <div class="px-6 py-4 bg-[#1C4178] text-white flex items-center justify-between">
         <div>
           <span class="text-[10px] font-black text-[#FFCA20] uppercase tracking-wider">parkkaro99@gmail.com</span>
           <h2 class="text-base font-black text-white mt-0.5">Send ParkKaro Feedback</h2>
         </div>
-        <button type="button" onclick="closeFeedbackModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors">
+        <button type="button" onclick="closeFeedbackModal()"
+          class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -1087,18 +1210,23 @@
       <form id="appFeedbackForm" onsubmit="handleAppFeedbackSubmit(event)" class="p-6 space-y-3">
         <div id="appFeedbackStatus" class="hidden p-3 rounded-2xl text-xs font-semibold"></div>
         <div>
-          <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Your Email (Optional)</label>
-          <input type="email" id="appFeedbackEmail" placeholder="you@example.com" class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
+          <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Your Email
+            (Optional)</label>
+          <input type="email" id="appFeedbackEmail" placeholder="you@example.com"
+            class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
         </div>
         <div>
           <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Subject</label>
-          <input type="text" id="appFeedbackSubject" placeholder="Spot issue, feature request, or feedback" class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
+          <input type="text" id="appFeedbackSubject" placeholder="Spot issue, feature request, or feedback"
+            class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]" />
         </div>
         <div>
           <label class="block text-xs font-bold text-[#374151] uppercase tracking-wider mb-1">Feedback Message</label>
-          <textarea id="appFeedbackMessage" required rows="3" placeholder="Tell us what needs fixing or improving..." class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]"></textarea>
+          <textarea id="appFeedbackMessage" required rows="3" placeholder="Tell us what needs fixing or improving..."
+            class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20]"></textarea>
         </div>
-        <button type="submit" id="appFeedbackSubmitBtn" class="w-full py-3 rounded-2xl bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-xs shadow-md transition-all">
+        <button type="submit" id="appFeedbackSubmitBtn"
+          class="w-full py-3 rounded-2xl bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-xs shadow-md transition-all">
           Submit Feedback
         </button>
       </form>
@@ -1421,10 +1549,10 @@
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon/2) * Math.sin(dLon/2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       return (R * c).toFixed(2);
     }
 
@@ -1581,11 +1709,11 @@
           : (place || cityPart || '');
         if (pretty && userLocation.isActive) {
           userLocation.label = pretty;
-          try { sessionStorage.setItem('parkkaro_user_location', JSON.stringify(userLocation)); } catch (_) {}
+          try { sessionStorage.setItem('parkkaro_user_location', JSON.stringify(userLocation)); } catch (_) { }
           renderNearbySuggestions();
           renderUserLocationMarker();
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     async function fetchNearbySuggestions(options = {}) {
@@ -1668,7 +1796,7 @@
         }
       }
 
-      try { sessionStorage.setItem('parkkaro_user_location', JSON.stringify(userLocation)); } catch (_) {}
+      try { sessionStorage.setItem('parkkaro_user_location', JSON.stringify(userLocation)); } catch (_) { }
 
       updateLocationButtonUI();
       renderUserLocationMarker();
@@ -1703,7 +1831,7 @@
       try {
         sessionStorage.removeItem('parkkaro_user_location');
         sessionStorage.setItem('parkkaro_loc_dismissed', '1');
-      } catch (_) {}
+      } catch (_) { }
       updateLocationButtonUI();
       renderUserLocationMarker();
       renderUI();
@@ -1735,7 +1863,7 @@
         return;
       }
 
-      try { sessionStorage.removeItem('parkkaro_loc_dismissed'); } catch (_) {}
+      try { sessionStorage.removeItem('parkkaro_loc_dismissed'); } catch (_) { }
       isLocatingUser = true;
       locationErrorMsg = '';
       updateLocationButtonUI();
@@ -2005,10 +2133,10 @@
           fetch(`${API_BASE_URL}/spots`, { cache: 'no-store' }).catch(() => null),
           shouldFetchBookings
             ? fetch(`${API_BASE_URL}/bookings`, {
-                cache: 'no-store',
-                credentials: 'include',
-                headers: _bookingAuthHeaders(),
-              }).catch(() => null)
+              cache: 'no-store',
+              credentials: 'include',
+              headers: _bookingAuthHeaders(),
+            }).catch(() => null)
             : Promise.resolve(null),
         ]);
 
@@ -2285,10 +2413,10 @@
         const priceLabel = isNoParking
           ? `<span class="text-sm font-black text-rose-600 uppercase">Restricted</span>`
           : spot.price_per_hour > 0
-          ? `<span class="text-base sm:text-[17px] font-black text-[#111827]">₹${spot.price_per_hour}/hr</span>`
-          : spot.is_paid
-          ? `<span class="text-base sm:text-[17px] font-black text-[#111827]">PAID</span>`
-          : `<span class="text-base sm:text-[17px] font-black text-[#111827]">FREE</span>`;
+            ? `<span class="text-base sm:text-[17px] font-black text-[#111827]">₹${spot.price_per_hour}/hr</span>`
+            : spot.is_paid
+              ? `<span class="text-base sm:text-[17px] font-black text-[#111827]">PAID</span>`
+              : `<span class="text-base sm:text-[17px] font-black text-[#111827]">FREE</span>`;
 
         const hasSlots = spot.available_car_slots > 0 || spot.available_bike_slots > 0;
         const cardAnchor = getActiveAnchor();
@@ -2298,11 +2426,10 @@
           <div
             id="spot-card-${spot.id}"
             onclick="focusSpot(${spot.id})"
-            class="group bg-white rounded-xl p-3.5 cursor-pointer transition-all ${
-              isSelected
-                ? 'border-2 border-[#FFCA20] shadow-md'
-                : 'border border-[#E2E8F0] hover:border-[#FFCA20]/70 hover:shadow-sm'
-            }"
+            class="group bg-white rounded-xl p-3.5 cursor-pointer transition-all ${isSelected
+            ? 'border-2 border-[#FFCA20] shadow-md'
+            : 'border border-[#E2E8F0] hover:border-[#FFCA20]/70 hover:shadow-sm'
+          }"
           >
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
@@ -2384,11 +2511,10 @@
                     type="button"
                     onclick="event.stopPropagation(); openBookingModal(${spot.id})"
                     ${!hasSlots ? 'disabled' : ''}
-                    class="px-4 py-2 rounded-xl text-xs sm:text-[13px] font-bold transition-all ${
-                      hasSlots
-                        ? 'bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] shadow-sm active:scale-[0.98]'
-                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                    }"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-[13px] font-bold transition-all ${hasSlots
+              ? 'bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] shadow-sm active:scale-[0.98]'
+              : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+            }"
                   >
                     ${hasSlots ? 'Book Slot' : 'Full'}
                   </button>
@@ -2763,9 +2889,8 @@
       } else {
         const hasSlots = spot.available_car_slots > 0 || spot.available_bike_slots > 0;
         bookBtn.disabled = !hasSlots;
-        bookBtn.className = `flex-1 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-          hasSlots ? 'bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] shadow-md active:scale-95' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-        }`;
+        bookBtn.className = `flex-1 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${hasSlots ? 'bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] shadow-md active:scale-95' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+          }`;
         bookBtn.innerHTML = `<i data-lucide="bookmark-check" class="w-4 h-4"></i> ${hasSlots ? 'Book Slot Now' : 'All Slots Full'}`;
       }
 
@@ -3556,12 +3681,7 @@
     }
 
     function _bookingAuthHeaders(extra = {}) {
-      const headers = { ...extra };
-      try {
-        const tok = localStorage.getItem('parkkaro_token');
-        if (tok) headers['Authorization'] = `Bearer ${tok}`;
-      } catch (_) {}
-      return headers;
+      return window.ParkKaroSession ? ParkKaroSession.authHeaders(extra) : { ...extra };
     }
 
     function _validateBookingPhoneClient(raw) {
@@ -3714,15 +3834,16 @@
 
     async function handleNavbarLogout() {
       try {
-        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers: _bookingAuthHeaders() });
       } catch (_) {}
+      if (window.ParkKaroSession) {
+        ParkKaroSession.clearTabSession();
+      }
       try {
-        localStorage.removeItem('parkkaro_token');
-        localStorage.removeItem('parkkaro_user');
         Object.keys(localStorage).forEach(k => {
           if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
         });
-      } catch (_) {}
+      } catch (_) { }
       const wrapper = document.getElementById('navAccountWrapper');
       const dropdown = document.getElementById('navAccountDropdown');
       if (dropdown) dropdown.classList.add('hidden');
@@ -3819,6 +3940,14 @@
     });
 
     async function refreshAuthUser() {
+      if (window.ParkKaroSession && ParkKaroSession.isTabLoggedOut()) {
+        authChecked = true;
+        currentAuthUser = null;
+        activeBookings = [];
+        applyAuthUserToNavbar(null);
+        renderActiveSessions();
+        return null;
+      }
       try {
         const res = await fetch('/api/auth/me', {
           credentials: 'include',
@@ -3829,21 +3958,22 @@
         if (res.status === 401) {
           currentAuthUser = null;
           activeBookings = [];
-          try {
-            localStorage.removeItem('parkkaro_token');
-            localStorage.removeItem('parkkaro_user');
-          } catch (_) {}
+          if (window.ParkKaroSession) {
+            ParkKaroSession.clearCurrentTabOnly();
+          }
           applyAuthUserToNavbar(null);
           renderActiveSessions();
           return null;
         }
         if (!res.ok) return currentAuthUser;
         const me = await res.json();
-        const user = me.user || me;
+        const user = window.ParkKaroSession ? ParkKaroSession.pinFromMeResponse(me) : (me.user || me);
         user.avatar_url = user.avatar_url || me.avatar_url || null;
         user.can_access_guard_portal = Boolean(me.can_access_guard_portal || user.can_access_guard_portal);
         currentAuthUser = user;
-        try { localStorage.setItem('parkkaro_user', JSON.stringify(user)); } catch (_) {}
+        if (window.ParkKaroSession) {
+          ParkKaroSession.updateTabUser(user);
+        }
         applyAuthUserToNavbar(me);
         return user;
       } catch (_) {
@@ -3954,7 +4084,7 @@
         if (st.is_phone_verified && st.phone_number) {
           currentAuthUser.is_phone_verified = true;
           currentAuthUser.phone_number = st.phone_number;
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
           clearBookingOtpCooldown();
           renderBookingPhoneState();
           return;
@@ -3978,7 +4108,7 @@
             msgEl.innerText = `Active OTP pending for ${st.phone_number || 'your mobile'} — enter your 6-digit code above.`;
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function enableBookingPhoneChange() {
@@ -4052,7 +4182,7 @@
 
         if (data.user) {
           currentAuthUser = { ...(currentAuthUser || {}), ...data.user };
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         }
         if (data.status === 'phone_already_verified') {
           changingBookingPhone = false;
@@ -4122,10 +4252,11 @@
         delete msgEl.dataset.customMsg;
         if (data.user) {
           currentAuthUser = { ...(currentAuthUser || {}), ...data.user };
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         } else if (currentAuthUser) {
           currentAuthUser.is_phone_verified = true;
           currentAuthUser.phone_number = normPhone || currentAuthUser.phone_number;
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         }
         renderBookingPhoneState();
         if (!options.silentToast) {
@@ -4373,7 +4504,7 @@
         const newBooking = data;
         if (currentAuthUser) {
           currentAuthUser.vehicle_number = newBooking.vehicle_number || vehicleNumber;
-          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+          if (window.ParkKaroSession) ParkKaroSession.updateTabUser(currentAuthUser);
         }
 
         closeBookingModal();
@@ -4461,11 +4592,11 @@
     function showToast(msg, type = 'info') {
       const container = document.getElementById('toastContainer');
       const toast = document.createElement('div');
-      
+
       let bg = "bg-white border-2 border-[#1C4178] text-[#111827]";
       if (type === 'success') bg = "bg-white border-2 border-emerald-500 text-emerald-900";
       if (type === 'error') bg = "bg-white border-2 border-rose-500 text-rose-900";
-      
+
       toast.className = `${bg} text-xs font-bold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
       toast.innerHTML = `<span>${escapeHtml(msg)}</span>`;
       container.appendChild(toast);
@@ -4482,7 +4613,7 @@
 
     function escapeHtml(text) {
       if (!text) return '';
-      return String(text).replace(/[&<>"']/g, function(m) {
+      return String(text).replace(/[&<>"']/g, function (m) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
       });
     }
@@ -4518,7 +4649,7 @@
       function step(now) {
         const elapsed = now - startTime;
         const progress = Math.min(100, Math.round((elapsed / duration) * 100));
-        
+
         progressBar.style.width = `${progress}%`;
         progressPct.innerText = `${progress}%`;
 
@@ -4662,15 +4793,12 @@
 
     function checkVerifiedDriverStatus() {
       try {
-        const userStr = localStorage.getItem('parkkaro_user');
-        if (userStr) {
-          const user = JSON.parse(userStr);
-          if (user) {
-            currentAuthUser = user;
-            applyAuthUserToNavbar(user);
-          }
+        const user = window.ParkKaroSession ? ParkKaroSession.getTabUser() : null;
+        if (user) {
+          currentAuthUser = user;
+          applyAuthUserToNavbar(user);
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // Simple App Startup Loading Screen
@@ -4710,7 +4838,7 @@
       try {
         const cached = sessionStorage.getItem('parkkaro_user_location');
         if (cached) restored = JSON.parse(cached);
-      } catch (_) {}
+      } catch (_) { }
 
       if (restored && Number.isFinite(restored.lat) && Number.isFinite(restored.lng) && restored.isActive) {
         await setUserCoordinates(restored.lat, restored.lng, {
@@ -4728,7 +4856,7 @@
 
       renderNearbySuggestions();
       let dismissed = false;
-      try { dismissed = sessionStorage.getItem('parkkaro_loc_dismissed') === '1'; } catch (_) {}
+      try { dismissed = sessionStorage.getItem('parkkaro_loc_dismissed') === '1'; } catch (_) { }
       if (dismissed || !navigator.geolocation) return;
 
       if (navigator.permissions && typeof navigator.permissions.query === 'function') {
@@ -4739,7 +4867,7 @@
             renderNearbySuggestions();
             return;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       requestUserLocation({ auto: true, flyToOnFirstFix: true });
@@ -4773,6 +4901,11 @@
         bar.style.left = `${el.offsetLeft}px`;
         bar.style.width = `${el.offsetWidth}px`;
       };
+      nav.querySelectorAll('a[data-index-nav]').forEach(a => {
+        a.addEventListener('mouseenter', () => move(a));
+        a.addEventListener('focus', () => move(a));
+      });
+      nav.addEventListener('mouseleave', () => move(activeEl));
       window.addEventListener('resize', () => move(activeEl));
       window._repositionIndexNavBar = () => move(activeEl);
       requestAnimationFrame(() => move(activeEl));
@@ -4817,4 +4950,5 @@
     });
   </script>
 </body>
+
 </html>

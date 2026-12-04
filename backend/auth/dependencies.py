@@ -12,12 +12,13 @@ from db_models import User
 
 
 def _resolve_user_from_cookie(request: Request, db: Session) -> Optional[User]:
-    token = request.cookies.get(settings.cookie_name)
-    if not token:
-        # Fallback to Authorization: Bearer <token>
-        auth_header = request.headers.get("Authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header.split(" ", 1)[1].strip()
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+        if not token:
+            return None
+    else:
+        token = request.cookies.get(settings.cookie_name)
 
     if not token:
         return None

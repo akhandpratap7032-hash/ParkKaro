@@ -24,6 +24,92 @@ function getApiBaseUrl(): string {
 
 const API_BASE_URL = getApiBaseUrl();
 
+const TAB_TOKEN_KEY = "pk_tab_token";
+const TAB_USER_KEY = "pk_tab_user";
+const TAB_LOGOUT_KEY = "pk_tab_logged_out";
+const SHARED_TOKEN_KEY = "parkkaro_token";
+const SHARED_USER_KEY = "parkkaro_user";
+
+function getTabToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const tabTok = sessionStorage.getItem(TAB_TOKEN_KEY);
+    if (tabTok) return tabTok;
+    if (sessionStorage.getItem(TAB_LOGOUT_KEY) === "1") return "";
+    const sharedTok = localStorage.getItem(SHARED_TOKEN_KEY) || "";
+    if (sharedTok) {
+      sessionStorage.setItem(TAB_TOKEN_KEY, sharedTok);
+      const sharedUser = localStorage.getItem(SHARED_USER_KEY);
+      if (sharedUser && !sessionStorage.getItem(TAB_USER_KEY)) {
+        sessionStorage.setItem(TAB_USER_KEY, sharedUser);
+      }
+    }
+    return sharedTok;
+  } catch {
+    return "";
+  }
+}
+
+function setTabSession(token?: string | null, user?: unknown): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(TAB_LOGOUT_KEY);
+    if (token) {
+      sessionStorage.setItem(TAB_TOKEN_KEY, token);
+      localStorage.setItem(SHARED_TOKEN_KEY, token);
+    }
+    if (user) {
+      const serialized = JSON.stringify(user);
+      sessionStorage.setItem(TAB_USER_KEY, serialized);
+      localStorage.setItem(SHARED_USER_KEY, serialized);
+    }
+  } catch {}
+}
+
+function clearCurrentTabOnly(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(TAB_TOKEN_KEY);
+    sessionStorage.removeItem(TAB_USER_KEY);
+    sessionStorage.setItem(TAB_LOGOUT_KEY, "1");
+  } catch {}
+}
+
+function clearTabSession(): void {
+  clearCurrentTabOnly();
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(SHARED_TOKEN_KEY);
+    localStorage.removeItem(SHARED_USER_KEY);
+  } catch {}
+}
+
+function isTabLoggedOut(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return sessionStorage.getItem(TAB_LOGOUT_KEY) === "1" && !sessionStorage.getItem(TAB_TOKEN_KEY);
+  } catch {
+    return false;
+  }
+}
+
+function withTabAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
+  const tok = getTabToken();
+  if (tok) headers["Authorization"] = `Bearer ${tok}`;
+  return headers;
+}
+
+function pinTabSessionFromMe(data: { token?: string | null; user?: unknown } | null): void {
+  if (typeof window === "undefined" || !data) return;
+  try {
+    sessionStorage.removeItem(TAB_LOGOUT_KEY);
+    if (data.token) sessionStorage.setItem(TAB_TOKEN_KEY, data.token);
+    const u = data.user || data;
+    if (u) sessionStorage.setItem(TAB_USER_KEY, JSON.stringify(u));
+  } catch {}
+}
+
 export async function fetchHealth() {
   const res = await fetch(`${API_BASE_URL}/api/health`);
   if (!res.ok) throw new Error("Backend unavailable");
@@ -59,7 +145,11 @@ export async function fetchNearestSpots(
 }
 
 export async function fetchActiveBookings(): Promise<Booking[]> {
-  const res = await fetch(`${API_BASE_URL}/api/bookings`, { credentials: "include" });
+  if (isTabLoggedOut()) return [];
+  const res = await fetch(`${API_BASE_URL}/api/bookings`, {
+    headers: withTabAuthHeaders(),
+    credentials: "include",
+  });
   if (!res.ok) throw new Error("Failed to fetch bookings");
   return res.json();
 }
@@ -72,7 +162,7 @@ export async function createBooking(data: {
 }): Promise<Booking> {
   const res = await fetch(`${API_BASE_URL}/api/book`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: withTabAuthHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(data),
   });
@@ -86,6 +176,7 @@ export async function createBooking(data: {
 export async function endBooking(bookingId: number): Promise<{ message: string; status: string }> {
   const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}/end`, {
     method: "POST",
+    headers: withTabAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error("Failed to end booking");
@@ -136,6 +227,7 @@ export async function verifyUserAccount(
   });
   const resData = await res.json();
   if (!res.ok) throw new Error(resData.detail || "Verification failed");
+  setTabSession(resData.token, resData.user || resData);
   return resData;
 }
 
@@ -151,12 +243,14 @@ export async function loginUser(
   });
   const resData = await res.json();
   if (!res.ok) throw new Error(resData.detail || "Login failed");
+  if (resData.is_verified !== false) {
+    setTabSession(resData.token, resData.user || resData);
+  }
   return resData;
 }
 
 export async function fetchCurrentUser(token?: string): Promise<UserProfile> {
-  const headers: Record<string, string> = {};
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const headers = token ? { Authorization: `Bearer ${token}` } : withTabAuthHeaders();
   const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
     headers,
     credentials: "include",
@@ -200,6 +294,9 @@ export async function login(payload: {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Invalid credentials");
+  if (data.is_verified !== false) {
+    setTabSession(data.token, data.user || data);
+  }
   return data;
 }
 
@@ -252,33 +349,49 @@ export async function loginWithSupabaseOAuth(accessToken: string): Promise<AuthU
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Google sign-in failed");
+  setTabSession(data.token, data.user || data);
   return data;
 }
 
 export async function logout(): Promise<void> {
+  const headers = withTabAuthHeaders();
   await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   await fetch(`${API_BASE_URL}/api/auth/logout`, {
     method: "POST",
+    headers,
     credentials: "include",
-  });
+  }).catch(() => {});
+  clearTabSession();
 }
 
 export async function fetchMe(): Promise<AuthUser | null> {
+  if (isTabLoggedOut()) return null;
   const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+    headers: withTabAuthHeaders(),
     credentials: "include",
     cache: "no-store",
   });
-  if (res.status === 401) return null;
+  if (res.status === 401) {
+    clearCurrentTabOnly();
+    return null;
+  }
   if (!res.ok) throw new Error("Failed to load session");
-  return res.json();
+  const data = await res.json();
+  pinTabSessionFromMe(data);
+  return data;
 }
 
 export async function fetchUserDashboard(): Promise<UserDashboardData> {
+  if (isTabLoggedOut()) throw new Error("UNAUTHORIZED");
   const res = await fetch(`${API_BASE_URL}/api/user/dashboard`, {
+    headers: withTabAuthHeaders(),
     credentials: "include",
     cache: "no-store",
   });
-  if (res.status === 401) throw new Error("UNAUTHORIZED");
+  if (res.status === 401) {
+    clearCurrentTabOnly();
+    throw new Error("UNAUTHORIZED");
+  }
   if (!res.ok) throw new Error("Failed to load user dashboard");
   return res.json();
 }
@@ -286,13 +399,14 @@ export async function fetchUserDashboard(): Promise<UserDashboardData> {
 export async function endOwnBooking(bookingId: number): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/api/user/bookings/${bookingId}/end`, {
     method: "POST",
+    headers: withTabAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error("Failed to end booking");
 }
 
 export async function fetchDevDbStatus(): Promise<DevDbStatus> {
-  const res = await fetch(`${API_BASE_URL}/api/dev/db-status`, { credentials: "include" });
+  const res = await fetch(`${API_BASE_URL}/api/dev/db-status`, { headers: withTabAuthHeaders(), credentials: "include" });
   if (res.status === 401) throw new Error("UNAUTHORIZED");
   if (res.status === 403) throw new Error("FORBIDDEN");
   if (!res.ok) throw new Error("Failed to load database status");
@@ -300,7 +414,7 @@ export async function fetchDevDbStatus(): Promise<DevDbStatus> {
 }
 
 export async function fetchDevHealth(): Promise<DevServerHealth> {
-  const res = await fetch(`${API_BASE_URL}/api/dev/health`, { credentials: "include" });
+  const res = await fetch(`${API_BASE_URL}/api/dev/health`, { headers: withTabAuthHeaders(), credentials: "include" });
   if (res.status === 401) throw new Error("UNAUTHORIZED");
   if (res.status === 403) throw new Error("FORBIDDEN");
   if (!res.ok) throw new Error("Failed to load server health");
@@ -311,7 +425,7 @@ export async function fetchDevLogs(level?: string): Promise<DevLogsResponse> {
   const url = level
     ? `${API_BASE_URL}/api/dev/logs?level=${encodeURIComponent(level)}`
     : `${API_BASE_URL}/api/dev/logs`;
-  const res = await fetch(url, { credentials: "include" });
+  const res = await fetch(url, { headers: withTabAuthHeaders(), credentials: "include" });
   if (res.status === 401) throw new Error("UNAUTHORIZED");
   if (res.status === 403) throw new Error("FORBIDDEN");
   if (!res.ok) throw new Error("Failed to load logs");
@@ -319,7 +433,7 @@ export async function fetchDevLogs(level?: string): Promise<DevLogsResponse> {
 }
 
 export async function fetchDevUsers(): Promise<DevUsersResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/dev/users`, { credentials: "include" });
+  const res = await fetch(`${API_BASE_URL}/api/dev/users`, { headers: withTabAuthHeaders(), credentials: "include" });
   if (res.status === 401) throw new Error("UNAUTHORIZED");
   if (res.status === 403) throw new Error("FORBIDDEN");
   if (!res.ok) throw new Error("Failed to load users");
@@ -330,7 +444,7 @@ export async function fetchDevLoginAttempts(statusFilter?: string): Promise<DevL
   const url = statusFilter
     ? `${API_BASE_URL}/api/dev/login-attempts?status=${encodeURIComponent(statusFilter)}&limit=100`
     : `${API_BASE_URL}/api/dev/login-attempts?limit=100`;
-  const res = await fetch(url, { credentials: "include" });
+  const res = await fetch(url, { headers: withTabAuthHeaders(), credentials: "include" });
   if (res.status === 401) throw new Error("UNAUTHORIZED");
   if (res.status === 403) throw new Error("FORBIDDEN");
   if (!res.ok) throw new Error("Failed to load login attempts");
@@ -340,7 +454,7 @@ export async function fetchDevLoginAttempts(statusFilter?: string): Promise<DevL
 export async function toggleDevUserStatus(userId: number, isActive: boolean): Promise<AuthUser> {
   const res = await fetch(`${API_BASE_URL}/api/dev/users/${userId}/status`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: withTabAuthHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify({ is_active: isActive }),
   });
