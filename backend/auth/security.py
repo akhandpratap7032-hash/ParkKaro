@@ -7,13 +7,14 @@ from typing import Optional
 import bcrypt
 import jwt
 from fastapi import HTTPException, Request, Response, status
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from config import settings
-from db_models import LoginAttempt
+from db_models import LoginAttempt, User
 
 # Precomputed valid bcrypt hash used to normalize timing when an email is unknown.
-_DUMMY_BCRYPT_HASH = bcrypt.hashpw(b"parkkaro-timing-equalizer-password", bcrypt.gensalt()).decode("utf-8")
+_DUMMY_BCRYPT_HASH = bcrypt.hashpw(b"parkkaro-timing-equalizer-password", bcrypt.gensalt(rounds=10)).decode("utf-8")
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 _INDIAN_MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
 _E164_PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")
@@ -25,16 +26,19 @@ def normalize_email(email: str) -> str:
 
 
 def normalize_phone_lookup(phone: str | None) -> str | None:
-    """Normalize an Indian or E.164 mobile string to canonical E.164 form, or None if invalid."""
+    """Normalize an Indian (+91/0/91/10-digit) or E.164 mobile string to canonical E.164 form."""
     raw = (phone or "").strip()
     if not raw:
         return None
-    compact = re.sub(r"[\s().-]+", "", raw)
+    cleaned = re.sub(r"^tel:\s*", "", raw, flags=re.IGNORECASE)
+    compact = re.sub(r"[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+", "", cleaned)
+    if not compact:
+        return None
     if compact.startswith("00"):
         compact = "+" + compact[2:]
     if compact.startswith("+"):
         if compact.startswith("+91"):
-            national = compact[3:]
+            national = compact[3:].lstrip("0")
             return f"+91{national}" if _INDIAN_MOBILE_RE.match(national) else None
         return compact if _E164_PHONE_RE.match(compact) else None
     digits = compact
@@ -42,11 +46,32 @@ def normalize_phone_lookup(phone: str | None) -> str | None:
         return None
     if len(digits) == 10 and _INDIAN_MOBILE_RE.match(digits):
         return f"+91{digits}"
-    if len(digits) == 11 and digits.startswith("0") and _INDIAN_MOBILE_RE.match(digits[1:]):
-        return f"+91{digits[1:]}"
-    if len(digits) == 12 and digits.startswith("91") and _INDIAN_MOBILE_RE.match(digits[2:]):
-        return f"+91{digits[2:]}"
+    if digits.startswith("0"):
+        stripped = digits.lstrip("0")
+        if len(stripped) == 10 and _INDIAN_MOBILE_RE.match(stripped):
+            return f"+91{stripped}"
+    if digits.startswith("91"):
+        national = digits[2:].lstrip("0")
+        if len(national) == 10 and _INDIAN_MOBILE_RE.match(national):
+            return f"+91{national}"
     return None
+
+
+def phone_lookup_variants(phone: str | None) -> list[str]:
+    """Return canonical E.164 and legacy format variants for DB lookup and matching."""
+    norm = normalize_phone_lookup(phone)
+    raw = (phone or "").strip()
+    if not norm:
+        return [raw] if raw else []
+    variants = [norm]
+    if norm.startswith("+91") and len(norm) == 13:
+        nat = norm[3:]
+        variants.extend([nat, f"0{nat}", f"91{nat}", f"+91 {nat}"])
+    else:
+        variants.append(norm.lstrip("+"))
+    if raw and raw not in variants:
+        variants.append(raw)
+    return variants
 
 
 def validate_phone_number(phone: str | None, *, required: bool = False) -> str | None:
@@ -126,7 +151,7 @@ def validate_password_strength(password: str, min_length: int = 8) -> str:
 
 def hash_password(password: str) -> str:
     """Hash a plaintext password with bcrypt."""
-    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=12))
+    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=10))
     return hashed.decode("utf-8")
 
 
@@ -218,51 +243,180 @@ def clear_auth_cookie(response: Response, request: Optional[Request] = None) -> 
     )
 
 
-def check_login_rate_limit(db: Session, ip_address: str, email: str) -> None:
-    """Enforce login rate limits stored directly in Supabase PostgreSQL."""
+def _clean_attempt_email(raw_email: str, user: Optional[User] = None) -> str:
+    if user and getattr(user, "email", None):
+        return normalize_email(user.email)[:254]
+    cleaned = normalize_email(raw_email)
+    for prefix in ("verify:", "resend:", "forgot:", "reset:", "sms:", "verify_sms:"):
+        if cleaned.startswith(prefix):
+            cleaned = cleaned[len(prefix):]
+            break
+    return (cleaned or "unknown")[:254]
+
+
+def _rate_key_filter(rate_key: str):
+    return or_(
+        LoginAttempt.rate_limit_key == rate_key,
+        (LoginAttempt.rate_limit_key.is_(None)) & (LoginAttempt.email == rate_key),
+    )
+
+
+def check_login_rate_limit(
+    db: Session,
+    ip_address: str,
+    email: str,
+    *,
+    auth_method: str = "password",
+    user: Optional[User] = None,
+    identifier: Optional[str] = None,
+    user_agent: Optional[str] = None,
+) -> int:
+    """Enforce login rate limits in a single query without deleting attempt history."""
     now = datetime.now(timezone.utc)
     window_start = now - timedelta(seconds=settings.login_rate_limit_window_sec)
     ip_key = (ip_address or "unknown")[:64]
-    email_key = normalize_email(email)[:254]
+    rate_key = normalize_email(email)[:254]
 
-    # Opportunistic cleanup of expired attempts older than 2 windows
-    stale_cutoff = now - timedelta(seconds=settings.login_rate_limit_window_sec * 2)
-    db.query(LoginAttempt).filter(LoginAttempt.created_at < stale_cutoff).delete(synchronize_session=False)
-    db.commit()
+    row = db.query(
+        func.coalesce(func.sum(case((_rate_key_filter(rate_key), 1), else_=0)), 0),
+        func.count(LoginAttempt.id),
+    ).filter(
+        LoginAttempt.ip_address == ip_key,
+        LoginAttempt.rate_limit_active.is_(True),
+        LoginAttempt.created_at >= window_start,
+    ).first()
 
-    pair_count = db.query(LoginAttempt).filter(
-        LoginAttempt.ip_address == ip_key,
-        LoginAttempt.email == email_key,
-        LoginAttempt.created_at >= window_start,
-    ).count()
-    ip_count = db.query(LoginAttempt).filter(
-        LoginAttempt.ip_address == ip_key,
-        LoginAttempt.created_at >= window_start,
-    ).count()
+    pair_count = int(row[0] or 0) if row else 0
+    ip_count = int(row[1] or 0) if row else 0
 
     if pair_count >= settings.login_rate_limit_max or ip_count >= (settings.login_rate_limit_max * 3):
+        record_login_attempt(
+            db,
+            ip_address=ip_key,
+            email=rate_key,
+            status_value="rate_limited",
+            auth_method=auth_method,
+            user=user,
+            identifier=identifier or rate_key,
+            failure_reason="Too many login attempts (rate limited)",
+            user_agent=user_agent,
+            rate_limit_key=rate_key,
+            rate_limit_active=False,
+        )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many login attempts. Please wait a minute before trying again.",
         )
+    return ip_count
 
 
-def record_failed_login(db: Session, ip_address: str, email: str) -> None:
-    """Persist a failed login attempt into Supabase PostgreSQL."""
+def record_login_attempt(
+    db: Session,
+    *,
+    ip_address: str,
+    email: str,
+    status_value: str = "failed",
+    auth_method: str = "password",
+    user: Optional[User] = None,
+    identifier: Optional[str] = None,
+    failure_reason: Optional[str] = None,
+    user_agent: Optional[str] = None,
+    rate_limit_key: Optional[str] = None,
+    rate_limit_active: bool = False,
+    commit: bool = True,
+) -> LoginAttempt:
+    """Persist a login/auth attempt with user details and recent timestamp in Supabase PostgreSQL."""
+    now = datetime.now(timezone.utc)
+    ip_key = (ip_address or "unknown")[:64]
+    resolved_email = _clean_attempt_email(email, user=user)
+    rk = normalize_email(rate_limit_key or email)[:254]
+    ident = (identifier if identifier is not None else resolved_email)[:255]
+
+    if user is not None:
+        user.last_attempt_at = now
+        user.last_attempt_status = status_value[:32]
+        user.login_attempt_count = int(getattr(user, "login_attempt_count", 0) or 0) + 1
+        if status_value == "success":
+            user.last_login_at = now
+            user.last_login_method = auth_method[:32]
+            user.last_login_ip = ip_key
     entry = LoginAttempt(
-        ip_address=(ip_address or "unknown")[:64],
-        email=normalize_email(email)[:254],
+        user_id=user.id if user is not None else None,
+        identifier=ident or None,
+        email=resolved_email,
+        full_name=(user.full_name[:120] if user and user.full_name else None),
+        phone_number=(user.phone_number[:30] if user and user.phone_number else None),
+        vehicle_number=(user.vehicle_number[:30] if user and user.vehicle_number else None),
+        role=(user.role[:32] if user and user.role else None),
+        auth_method=(auth_method or "password")[:32],
+        status=(status_value or "failed")[:32],
+        failure_reason=(failure_reason[:255] if failure_reason else None),
+        ip_address=ip_key,
+        user_agent=(user_agent[:255] if user_agent else None),
+        rate_limit_key=rk or None,
+        rate_limit_active=bool(rate_limit_active),
+        recent_attempt_at=now,
+        created_at=now,
     )
     db.add(entry)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    return entry
 
 
-def clear_login_failures(db: Session, ip_address: str, email: str) -> None:
-    """Clear failed login attempts for this IP+email after successful auth."""
+def record_failed_login(
+    db: Session,
+    ip_address: str,
+    email: str,
+    *,
+    user: Optional[User] = None,
+    identifier: Optional[str] = None,
+    auth_method: str = "password",
+    failure_reason: Optional[str] = "Invalid credentials",
+    status_value: str = "failed",
+    user_agent: Optional[str] = None,
+    rate_limit_key: Optional[str] = None,
+    commit: bool = True,
+) -> LoginAttempt:
+    """Persist a failed login/auth attempt into Supabase PostgreSQL."""
+    return record_login_attempt(
+        db,
+        ip_address=ip_address,
+        email=email,
+        status_value=status_value,
+        auth_method=auth_method,
+        user=user,
+        identifier=identifier,
+        failure_reason=failure_reason,
+        user_agent=user_agent,
+        rate_limit_key=rate_limit_key,
+        rate_limit_active=True,
+        commit=commit,
+    )
+
+
+def clear_login_failures(
+    db: Session,
+    ip_address: str,
+    email: str,
+    *,
+    user_id: Optional[int] = None,
+    commit: bool = True,
+) -> None:
+    """Reset active failed-attempt rate limits after successful auth without deleting history."""
     ip_key = (ip_address or "unknown")[:64]
-    email_key = normalize_email(email)[:254]
+    rate_key = normalize_email(email)[:254]
+    target_filter = (
+        or_(_rate_key_filter(rate_key), LoginAttempt.user_id == user_id)
+        if user_id is not None
+        else _rate_key_filter(rate_key)
+    )
     db.query(LoginAttempt).filter(
         LoginAttempt.ip_address == ip_key,
-        LoginAttempt.email == email_key,
-    ).delete(synchronize_session=False)
-    db.commit()
+        target_filter,
+        LoginAttempt.rate_limit_active.is_(True),
+    ).update({"rate_limit_active": False}, synchronize_session=False)
+    if commit:
+        db.commit()

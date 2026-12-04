@@ -82,7 +82,7 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
     def test_01_extracts_avatar_url_and_picture_fallback_and_rejects_invalid_urls(self):
         # 1. Uses user_metadata.avatar_url first
         with patch(
-            "auth.supabase_oauth.httpx.get",
+            "auth.supabase_oauth._supabase_http_client.get",
             return_value=_mock_supabase_user_response(
                 email=self.email_a,
                 full_name="Google User A",
@@ -97,7 +97,7 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
 
         # 2. Falls back to user_metadata.picture when avatar_url is missing or unsafe
         with patch(
-            "auth.supabase_oauth.httpx.get",
+            "auth.supabase_oauth._supabase_http_client.get",
             return_value=_mock_supabase_user_response(
                 email=self.email_b,
                 full_name="Google User B",
@@ -110,7 +110,7 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
 
         # 3. Returns None when neither is a valid HTTP(S) URL
         with patch(
-            "auth.supabase_oauth.httpx.get",
+            "auth.supabase_oauth._supabase_http_client.get",
             return_value=_mock_supabase_user_response(
                 email=self.email_c,
                 full_name="Google User C",
@@ -126,7 +126,7 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
 
         # Step 1 & 2: Login with Google Account A -> verify Account A picture appears
         with patch(
-            "auth.supabase_oauth.httpx.get",
+            "auth.supabase_oauth._supabase_http_client.get",
             return_value=_mock_supabase_user_response(
                 email=self.email_a,
                 full_name="Alice Google",
@@ -155,7 +155,7 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
         self.assertEqual(c.get("/api/auth/me").status_code, 401)
 
         with patch(
-            "auth.supabase_oauth.httpx.get",
+            "auth.supabase_oauth._supabase_http_client.get",
             return_value=_mock_supabase_user_response(
                 email=self.email_b,
                 full_name="Bob Google",
@@ -181,7 +181,7 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
         # Step 6: Account C with no valid image URL -> avatar_url is None (default avatar fallback)
         c.post("/api/auth/logout")
         with patch(
-            "auth.supabase_oauth.httpx.get",
+            "auth.supabase_oauth._supabase_http_client.get",
             return_value=_mock_supabase_user_response(
                 email=self.email_c,
                 full_name="Charlie NoPhoto",
@@ -209,7 +209,7 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
 
         c = TestClient(app, base_url="https://testserver")
         with patch(
-            "auth.supabase_oauth.httpx.get",
+            "auth.supabase_oauth._supabase_http_client.get",
             return_value=_mock_supabase_user_response(
                 email=self.email_a,
                 full_name="Alice Google Changed",

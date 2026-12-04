@@ -14,6 +14,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Preconnect to Supabase Auth to eliminate cold DNS/TLS wait on Google Sign-In -->
+  <link rel="preconnect" href="https://isatsybreksmsliwmipj.supabase.co" crossorigin>
   <!-- Supabase Auth JS (Google OAuth) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts -->
@@ -119,9 +121,10 @@
             <label for="loginIdentifier" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email or Phone Number</label>
             <div class="relative">
               <i data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5"></i>
-              <input type="text" id="loginIdentifier" required placeholder="Enter your email or phone number"
+              <input type="text" id="loginIdentifier" required oninput="_updateIdentHint(this.value, 'loginIdentHint')" placeholder="Enter your email or mobile (+91 or 10-digit)"
                 class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
             </div>
+            <p id="loginIdentHint" class="hidden text-[11px] font-semibold text-[#1C4178] mt-1"></p>
           </div>
 
           <div>
@@ -171,12 +174,13 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="signupPhone" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Phone Number (+91)</label>
+              <label for="signupPhone" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Phone Number</label>
               <div class="relative">
                 <i data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
-                <input type="tel" id="signupPhone" placeholder="+91 98765 43210"
+                <input type="tel" id="signupPhone" oninput="_updatePhoneFieldHint(this.value, 'signupPhoneHint')" placeholder="9876543210 or +91..."
                   class="input-field w-full pl-10 pr-3 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
               </div>
+              <p id="signupPhoneHint" class="hidden text-[11px] font-semibold text-[#1C4178] mt-1"></p>
             </div>
             <div>
               <label for="signupVehicle" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Vehicle Plate</label>
@@ -410,7 +414,7 @@
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2">
-              <input type="tel" id="profilePhoneInput" placeholder="+91 98765 43210"
+              <input type="tel" id="profilePhoneInput" oninput="_updatePhoneFieldHint(this.value, 'phoneSmsHint', true)" placeholder="9876543210 or +91 98765 43210"
                 class="input-field flex-1 px-3 py-2 rounded-xl text-xs font-semibold text-[#111827]">
               <button type="button" id="savePhoneBtn" onclick="handleSavePhone()"
                 class="px-3.5 py-2 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-[#111827] font-bold text-xs rounded-xl transition-all shrink-0">
@@ -599,12 +603,61 @@
     }
 
     function _validatePhoneClient(raw) {
-      const cleaned = (raw || '').trim().replace(/[\s().-]+/g, '');
-      if (!cleaned) return '';
-      if (/^(\+?91|0)?[6-9]\d{9}$/.test(cleaned) || /^\+[1-9]\d{7,14}$/.test(cleaned)) {
-        return raw.trim();
+      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
+      if (!trimmed) return '';
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      if (!compact) return '';
+      if (compact.startsWith('+')) {
+        if (compact.startsWith('+91')) {
+          const nat = compact.slice(3).replace(/^0+/, '');
+          return /^[6-9]\d{9}$/.test(nat) ? `+91${nat}` : null;
+        }
+        return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
+      }
+      if (!/^\d+$/.test(compact)) return null;
+      if (/^[6-9]\d{9}$/.test(compact)) return `+91${compact}`;
+      if (compact.startsWith('0')) {
+        const stripped = compact.replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(stripped)) return `+91${stripped}`;
+      }
+      if (compact.startsWith('91')) {
+        const nat = compact.slice(2).replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(nat)) return `+91${nat}`;
       }
       return null;
+    }
+
+    function _updatePhoneFieldHint(val, hintId, alwaysShow = false) {
+      const el = document.getElementById(hintId);
+      if (!el) return;
+      const norm = _validatePhoneClient(val);
+      if (norm && norm !== '') {
+        el.innerText = norm.startsWith('+91') ? `🇮🇳 Identified India (+91): ${norm}` : `🌐 Identified mobile: ${norm}`;
+        el.classList.remove('hidden');
+      } else if (!alwaysShow) {
+        el.classList.add('hidden');
+        el.innerText = '';
+      } else {
+        el.innerText = "Add a 10-digit Indian mobile (or +91...) to verify your number.";
+      }
+    }
+
+    function _updateIdentHint(val, hintId) {
+      const el = document.getElementById(hintId);
+      if (!el) return;
+      const trimmed = (val || '').trim();
+      if (!trimmed || trimmed.includes('@')) {
+        el.classList.add('hidden');
+        el.innerText = '';
+        return;
+      }
+      const norm = _validatePhoneClient(trimmed);
+      if (norm && norm !== '') {
+        el.innerText = norm.startsWith('+91') ? `🇮🇳 Mobile identified: ${norm}` : `🌐 Mobile identified: ${norm}`;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
     }
 
     // 1. SIGNUP
@@ -612,7 +665,8 @@
       e.preventDefault();
       hideAlert();
       const rawPhone = document.getElementById('signupPhone').value.trim();
-      if (rawPhone && _validatePhoneClient(rawPhone) === null) {
+      const normPhone = rawPhone ? _validatePhoneClient(rawPhone) : '';
+      if (rawPhone && normPhone === null) {
         showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
         return;
       }
@@ -624,7 +678,7 @@
       const payload = {
         full_name: document.getElementById('signupName').value,
         email: document.getElementById('signupEmail').value.trim(),
-        phone_number: rawPhone || null,
+        phone_number: normPhone || null,
         vehicle_number: document.getElementById('signupVehicle').value || null,
         password: document.getElementById('signupPassword').value
       };
@@ -685,8 +739,9 @@
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
 
-        showAlert(data.message || "Email verified! Opening booking page...", "success");
-        setTimeout(() => { window.location.href = safeNextUrl || '/'; }, 300);
+        showAlert(data.message || "Verified! Opening Live Map...", "success");
+        window.location.replace(safeNextUrl || '/');
+        return;
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -742,8 +797,10 @@
       btn.disabled = true;
       btn.innerText = "Signing in...";
 
+      const rawIdent = document.getElementById('loginIdentifier').value.trim();
+      const identPhone = (!rawIdent.includes('@')) ? _validatePhoneClient(rawIdent) : '';
       const payload = {
-        email_or_phone: document.getElementById('loginIdentifier').value.trim(),
+        email_or_phone: identPhone || rawIdent,
         password: document.getElementById('loginPassword').value
       };
 
@@ -774,8 +831,9 @@
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
 
-        showAlert(data.message || "Email verified! Opening booking page...", "success");
-        setTimeout(() => { window.location.href = safeNextUrl || '/'; }, 300);
+        showAlert(data.message || "Signed in! Opening Live Map...", "success");
+        window.location.replace(safeNextUrl || '/');
+        return;
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -921,7 +979,8 @@
     async function handleSavePhone() {
       hideAlert();
       const raw = document.getElementById('profilePhoneInput').value.trim();
-      if (!raw || _validatePhoneClient(raw) === null) {
+      const normPhone = _validatePhoneClient(raw);
+      if (!raw || !normPhone) {
         showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
         return;
       }
@@ -933,7 +992,7 @@
           method: 'PUT',
           headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: raw })
+          body: JSON.stringify({ phone_number: normPhone })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Could not save phone number");
@@ -951,7 +1010,8 @@
     async function handleSendPhoneOtp() {
       hideAlert();
       const raw = document.getElementById('profilePhoneInput').value.trim();
-      if (!raw || _validatePhoneClient(raw) === null) {
+      const normPhone = _validatePhoneClient(raw);
+      if (!raw || !normPhone) {
         showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
         return;
       }
@@ -963,7 +1023,7 @@
           method: 'POST',
           headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: raw })
+          body: JSON.stringify({ phone_number: normPhone })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
@@ -987,9 +1047,10 @@
     async function handleVerifyPhoneOtp() {
       hideAlert();
       const rawPhone = document.getElementById('profilePhoneInput').value.trim();
+      const normPhone = _validatePhoneClient(rawPhone);
       const otp = document.getElementById('phoneOtpCode').value.trim();
-      if (!/^\d{6}$/.test(otp)) {
-        showAlert("Enter the 6-digit numeric SMS OTP code.", "error");
+      if (!/^\d{4,8}$/.test(otp)) {
+        showAlert("Enter the numeric SMS OTP code.", "error");
         return;
       }
       const btn = document.getElementById('verifyPhoneOtpBtn');
@@ -1000,7 +1061,7 @@
           method: 'POST',
           headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: rawPhone || null, otp_code: otp })
+          body: JSON.stringify({ phone_number: normPhone || rawPhone || null, otp_code: otp })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Phone verification failed");
@@ -1064,26 +1125,22 @@
 
     const DEFAULT_SUPABASE_URL = "https://isatsybreksmsliwmipj.supabase.co";
     const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0";
+    let _oauthConfig = { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_ANON_KEY };
     let _supabaseClient = null;
+    let _supabaseClientKey = '';
 
-    async function getSupabaseClient() {
-      if (_supabaseClient) return _supabaseClient;
-      if (!window.supabase || !window.supabase.createClient) {
-        throw new Error("Google sign-in library failed to load. Please refresh the page.");
-      }
-      let url = DEFAULT_SUPABASE_URL;
-      let key = DEFAULT_SUPABASE_ANON_KEY;
-      try {
-        const cfgRes = await fetch(`${API_BASE_URL}/api/auth/oauth/config`);
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
-          if (cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
-            url = cfg.supabase_url;
-            key = cfg.supabase_anon_key;
-          }
-        }
-      } catch (_) {}
-      _supabaseClient = window.supabase.createClient(url, key);
+    function getSupabaseClientSync() {
+      if (!window.supabase || !window.supabase.createClient) return null;
+      const cacheKey = `${_oauthConfig.url}|${_oauthConfig.key}`;
+      if (_supabaseClient && _supabaseClientKey === cacheKey) return _supabaseClient;
+      _supabaseClient = window.supabase.createClient(_oauthConfig.url, _oauthConfig.key, {
+        auth: {
+          flowType: 'implicit',
+          detectSessionInUrl: false,
+          persistSession: false,
+        },
+      });
+      _supabaseClientKey = cacheKey;
       return _supabaseClient;
     }
 
@@ -1121,27 +1178,54 @@
       }
     }
 
+    function refreshOAuthConfigInBackground() {
+      fetch(`${API_BASE_URL}/api/auth/oauth/config`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((cfg) => {
+          if (cfg && cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
+            _oauthConfig = { url: cfg.supabase_url, key: cfg.supabase_anon_key };
+            getSupabaseClientSync();
+          }
+        })
+        .catch(() => {});
+    }
+    refreshOAuthConfigInBackground();
+
     async function handleGoogleOAuth() {
       hideAlert();
       const btn = document.getElementById('googleOAuthBtn');
-      if (btn) btn.disabled = true;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Redirecting to Google...</span>';
+      }
       try {
-        const client = await getSupabaseClient();
         const nextSuffix = safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '';
-        const { error } = await client.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: `${window.location.origin}/auth${nextSuffix}`,
-            scopes: 'openid email profile',
-            queryParams: {
-              prompt: 'select_account',
+        const redirectTo = `${window.location.origin}/auth${nextSuffix}`;
+        const client = getSupabaseClientSync();
+        if (client) {
+          const { error } = await client.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+              redirectTo,
+              scopes: 'openid email profile',
+              queryParams: {
+                prompt: 'select_account',
+              },
             },
-          },
-        });
-        if (error) throw new Error(error.message);
+          });
+          if (error) throw new Error(error.message);
+          return;
+        }
+        window.location.assign(
+          `${_oauthConfig.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}&scopes=${encodeURIComponent('openid email profile')}&prompt=select_account`
+        );
       } catch (err) {
         showAlert(err.message || "Unable to start Google sign-in.", "error");
-        if (btn) btn.disabled = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
       }
     }
 
@@ -1153,32 +1237,65 @@
         showAlert(oauthError, "error");
       }
 
-      const hasCallback = qParams.has('code') || hParams.has('access_token') || window.location.hash.includes('access_token=');
-      if (!hasCallback || !window.supabase) return false;
+      let accessToken = hParams.get('access_token') || '';
+      const authCode = qParams.get('code') || '';
+      if (!accessToken && !authCode) return false;
+
+      const btn = document.getElementById('googleOAuthBtn');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Signing in with Google...</span>';
+      }
+      showAlert("Completing Google sign-in...", "info");
 
       try {
-        const client = await getSupabaseClient();
-        const { data: { session } } = await client.auth.getSession();
-        if (!session || !session.access_token) return false;
+        const cleanUrl = window.location.pathname + (safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '');
+        window.history.replaceState({}, document.title, cleanUrl);
+
+        if (!accessToken && authCode) {
+          const client = getSupabaseClientSync();
+          if (!client) throw new Error("Google sign-in library failed to load. Please refresh the page.");
+          if (typeof client.auth.exchangeCodeForSession === 'function') {
+            const { data: exchData, error: exchErr } = await client.auth.exchangeCodeForSession(authCode);
+            if (exchErr) throw new Error(exchErr.message || "Google sign-in failed");
+            accessToken = exchData && exchData.session ? exchData.session.access_token : '';
+          } else {
+            const { data: { session } } = await client.auth.getSession();
+            accessToken = session ? session.access_token : '';
+          }
+        }
+
+        if (!accessToken) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+          return false;
+        }
 
         const res = await fetch(`${API_BASE_URL}/api/auth/oauth/supabase`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ access_token: session.access_token }),
+          body: JSON.stringify({ access_token: accessToken }),
         });
         const data = await res.json().catch(() => ({}));
-        await client.auth.signOut({ scope: 'local' }).catch(() => {});
-        const cleanUrl = window.location.pathname + (safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '');
-        window.history.replaceState({}, document.title, cleanUrl);
         if (!res.ok) throw new Error(data.detail || "Google sign-in failed");
 
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
-        window.location.href = safeNextUrl || '/';
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+        });
+        window.location.replace(safeNextUrl || '/');
         return true;
       } catch (err) {
         showAlert(err.message || "Google sign-in failed.", "error");
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
         return false;
       }
     }

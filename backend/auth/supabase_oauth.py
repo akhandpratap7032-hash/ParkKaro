@@ -9,6 +9,12 @@ import httpx
 from auth.security import validate_email_format
 from config import settings
 
+# Keep a pooled keep-alive client so repeated OAuth token checks reuse warm TLS sockets.
+_supabase_http_client = httpx.Client(
+    timeout=httpx.Timeout(6.0, connect=3.0),
+    limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
+)
+
 
 def _sanitize_avatar_url(raw_url: object) -> Optional[str]:
     """Return a validated HTTP(S) avatar URL up to 1024 chars, or None."""
@@ -41,13 +47,12 @@ def verify_supabase_oauth_token(access_token: str) -> dict:
         )
 
     try:
-        resp = httpx.get(
+        resp = _supabase_http_client.get(
             f"{supabase_url}/auth/v1/user",
             headers={
                 "apikey": supabase_key,
                 "Authorization": f"Bearer {token}",
             },
-            timeout=10.0,
         )
     except httpx.HTTPError as exc:
         raise HTTPException(

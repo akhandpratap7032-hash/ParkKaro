@@ -10,6 +10,20 @@ from typing import Optional
 import urllib.error
 import urllib.request
 
+try:
+    import httpx
+    _EMAIL_HTTP_CLIENT = (
+        httpx.Client(
+            follow_redirects=True,
+            timeout=httpx.Timeout(12.0, connect=4.0),
+            limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
+        )
+        if hasattr(httpx, "Client")
+        else None
+    )
+except ImportError:
+    _EMAIL_HTTP_CLIENT = None
+
 from config import settings
 
 UNCONFIGURED_EMAIL_DETAIL = (
@@ -113,6 +127,21 @@ def _build_otp_content(
 
 
 def _post_json(url: str, *, headers: dict, payload: dict, timeout: float = 12.0) -> None:
+    if _EMAIL_HTTP_CLIENT is not None:
+        try:
+            resp = _EMAIL_HTTP_CLIENT.post(url, json=payload, headers=headers, timeout=timeout)
+        except Exception as exc:
+            raise EmailDeliveryError(
+                502,
+                f"Email provider unreachable ({type(exc).__name__}).",
+            ) from exc
+        if resp.status_code >= 400:
+            raise EmailDeliveryError(
+                502,
+                f"Email provider rejected the verification message ({resp.status_code}).",
+            )
+        return
+
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -195,6 +224,23 @@ def _send_via_smtp(cfg: dict, to_email: str, subject: str, text_body: str, html_
             server.send_message(msg)
 
 
+def _validate_webhook_response(status_code: int, final_url: str, raw_body: str) -> None:
+    if "accounts.google.com" in final_url:
+        raise EmailDeliveryError(
+            502,
+            "Google Apps Script webhook redirected to Google login. Redeploy the Web App with Who has access: Anyone.",
+        )
+    if status_code >= 400:
+        raise EmailDeliveryError(502, f"Email webhook rejected request ({status_code}).")
+    if raw_body.startswith("{"):
+        parsed = json.loads(raw_body)
+        if parsed.get("ok") is False or parsed.get("status") == "error":
+            raise EmailDeliveryError(
+                502,
+                str(parsed.get("error") or parsed.get("message") or "Email webhook returned an error."),
+            )
+
+
 def _send_via_webhook(cfg: dict, to_email: str, subject: str, text_body: str, html_body: str) -> None:
     payload = {
         "to": to_email,
@@ -206,30 +252,22 @@ def _send_via_webhook(cfg: dict, to_email: str, subject: str, text_body: str, ht
     if cfg["webhook_secret"]:
         payload["secret"] = cfg["webhook_secret"]
 
+    headers = {"Content-Type": "application/json", "User-Agent": "ParkKaro/2.0"}
+    if _EMAIL_HTTP_CLIENT is not None:
+        resp = _EMAIL_HTTP_CLIENT.post(cfg["webhook_url"], json=payload, headers=headers, timeout=15.0)
+        _validate_webhook_response(resp.status_code, str(resp.url or ""), (resp.text or "").strip())
+        return
+
     req = urllib.request.Request(
         cfg["webhook_url"],
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "ParkKaro/2.0"},
+        headers=headers,
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=15.0) as resp:
-            final_url = resp.geturl() or ""
             raw_body = resp.read().decode("utf-8", errors="replace").strip()
-            if "accounts.google.com" in final_url:
-                raise EmailDeliveryError(
-                    502,
-                    "Google Apps Script webhook redirected to Google login. Redeploy the Web App with Who has access: Anyone.",
-                )
-            if resp.status >= 400:
-                raise EmailDeliveryError(502, f"Email webhook rejected request ({resp.status}).")
-            if raw_body.startswith("{"):
-                parsed = json.loads(raw_body)
-                if parsed.get("ok") is False or parsed.get("status") == "error":
-                    raise EmailDeliveryError(
-                        502,
-                        str(parsed.get("error") or parsed.get("message") or "Email webhook returned an error."),
-                    )
+            _validate_webhook_response(resp.status, resp.geturl() or "", raw_body)
     except urllib.error.HTTPError as exc:
         raise EmailDeliveryError(502, f"Email webhook failed ({exc.code}).") from exc
 

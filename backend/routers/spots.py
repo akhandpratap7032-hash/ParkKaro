@@ -94,6 +94,7 @@ def get_parking_spots(
 @router.get("/spots/{spot_id}", response_model=ParkingSpotOut)
 def get_parking_spot(spot_id: int, db: Session = Depends(get_db)):
     """Fetch single spot details with live availability."""
+    auto_release_no_shows(db)
     query_sql = """
         SELECT 
             p.id,

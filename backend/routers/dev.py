@@ -22,7 +22,7 @@ from auth.logging_utils import (
     record_audit_action,
 )
 from database import engine, get_db
-from db_models import ActiveBooking, AuditLog, FeedbackSubmission, ParkingSpot, ServerLog, User
+from db_models import ActiveBooking, AuditLog, FeedbackSubmission, LoginAttempt, ParkingSpot, ServerLog, User
 from schemas import AuthUserOut, UserStatusUpdate
 
 router = APIRouter(
@@ -78,6 +78,7 @@ def dev_db_status(
         "feedback_submissions": db.query(FeedbackSubmission).count(),
         "audit_logs": db.query(AuditLog).count(),
         "server_logs": db.query(ServerLog).count(),
+        "login_attempts": db.query(LoginAttempt).count(),
     }
 
     pool = engine.pool
@@ -216,6 +217,88 @@ def dev_list_users(
     return {
         "total": len(users),
         "users": [AuthUserOut.model_validate(u) for u in users],
+    }
+
+
+@router.get("/login-attempts")
+def dev_login_attempts(
+    request: Request,
+    limit: int = Query(100, ge=1, le=300),
+    status_filter: Optional[str] = Query(None, alias="status", description="Filter by success, failed, unverified, rate_limited, otp_sent"),
+    email: Optional[str] = Query(None, description="Optional email substring filter"),
+    current_dev: User = Depends(require_role("developer")),
+    db: Session = Depends(get_db),
+):
+    """Return Supabase-backed login attempt history and latest login attempt summary per user."""
+    q = db.query(LoginAttempt)
+    if status_filter:
+        q = q.filter(LoginAttempt.status == status_filter.strip().lower())
+    if email:
+        q = q.filter(LoginAttempt.email.ilike(f"%{email.strip().lower()}%"))
+
+    attempts = q.order_by(LoginAttempt.recent_attempt_at.desc(), LoginAttempt.id.desc()).limit(limit).all()
+
+    users = db.query(User).order_by(User.id.asc()).all()
+    latest_by_email = {}
+    for row in db.query(LoginAttempt).order_by(LoginAttempt.recent_attempt_at.desc(), LoginAttempt.id.desc()).limit(500).all():
+        em = (row.email or "").lower()
+        if em and em not in latest_by_email:
+            latest_by_email[em] = row
+
+    per_user_summary = []
+    for u in users:
+        latest = latest_by_email.get((u.email or "").lower())
+        recent_at = u.last_attempt_at or (latest.recent_attempt_at if latest else None)
+        per_user_summary.append({
+            "user_id": u.id,
+            "email": u.email,
+            "full_name": u.full_name,
+            "phone_number": u.phone_number,
+            "vehicle_number": u.vehicle_number,
+            "role": u.role,
+            "is_active": u.is_active,
+            "is_verified": bool(u.is_verified),
+            "is_phone_verified": bool(getattr(u, "is_phone_verified", False)),
+            "login_attempt_count": int(getattr(u, "login_attempt_count", 0) or 0),
+            "recent_attempt_at": recent_at.isoformat() if recent_at else None,
+            "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+            "last_attempt_status": u.last_attempt_status or (latest.status if latest else None),
+            "last_login_method": u.last_login_method or (latest.auth_method if latest else None),
+            "last_login_ip": u.last_login_ip or (latest.ip_address if latest else None),
+        })
+
+    record_audit_action(
+        db,
+        actor=current_dev,
+        action="VIEW_LOGIN_ATTEMPTS",
+        ip_address=extract_client_ip(request),
+        target_type="login_attempts",
+        details=f"limit={limit}, status={status_filter or 'ALL'}",
+    )
+
+    return {
+        "total_attempts": db.query(LoginAttempt).count(),
+        "recent_attempts": [
+            {
+                "id": a.id,
+                "user_id": a.user_id,
+                "email": a.email,
+                "identifier": a.identifier,
+                "full_name": a.full_name,
+                "phone_number": a.phone_number,
+                "vehicle_number": a.vehicle_number,
+                "role": a.role,
+                "auth_method": a.auth_method,
+                "status": a.status,
+                "failure_reason": a.failure_reason,
+                "ip_address": a.ip_address,
+                "user_agent": a.user_agent,
+                "recent_attempt_at": (a.recent_attempt_at or a.created_at).isoformat() if (a.recent_attempt_at or a.created_at) else None,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in attempts
+        ],
+        "per_user_summary": per_user_summary,
     }
 
 

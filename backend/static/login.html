@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icon-192.png?v=4" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://isatsybreksmsliwmipj.supabase.co" crossorigin />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
     rel="stylesheet" />
@@ -101,9 +102,10 @@
             <label id="identifierLabel" for="emailInput" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email or Phone Number</label>
             <div class="relative">
               <i id="identifierIcon" data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
-              <input id="emailInput" type="text" required autocomplete="username" placeholder="Enter your email or phone number"
+              <input id="emailInput" type="text" required autocomplete="username" oninput="updateLoginIdentHint(this.value)" placeholder="Enter your email or mobile (+91 or 10-digit)"
                 class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400" />
             </div>
+            <p id="loginIdentHint" class="hidden text-[11px] font-semibold text-[#1C4178] mt-1"></p>
           </div>
 
           <div>
@@ -188,12 +190,8 @@
       }
     }
 
-    function redirectByRole(role) {
-      if (safeLoginNext) {
-        window.location.href = safeLoginNext;
-        return;
-      }
-      window.location.href = '/';
+    function redirectByRole(_role) {
+      window.location.replace(safeLoginNext || '/');
     }
 
     function openForgotPage() {
@@ -237,6 +235,49 @@
         ? 'py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center'
         : 'py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center';
       document.getElementById('authError').classList.add('hidden');
+      updateLoginIdentHint(identInput.value);
+    }
+
+    function _normalizePhoneClient(raw) {
+      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      if (!compact) return null;
+      if (compact.startsWith('+')) {
+        if (compact.startsWith('+91')) {
+          const nat = compact.slice(3).replace(/^0+/, '');
+          return /^[6-9]\d{9}$/.test(nat) ? `+91${nat}` : null;
+        }
+        return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
+      }
+      if (!/^\d+$/.test(compact)) return null;
+      if (/^[6-9]\d{9}$/.test(compact)) return `+91${compact}`;
+      if (compact.startsWith('0')) {
+        const stripped = compact.replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(stripped)) return `+91${stripped}`;
+      }
+      if (compact.startsWith('91')) {
+        const nat = compact.slice(2).replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(nat)) return `+91${nat}`;
+      }
+      return null;
+    }
+
+    function updateLoginIdentHint(val) {
+      const el = document.getElementById('loginIdentHint');
+      if (!el) return;
+      const trimmed = (val || '').trim();
+      if (authMode === 'signup' || !trimmed || trimmed.includes('@')) {
+        el.classList.add('hidden');
+        el.innerText = '';
+        return;
+      }
+      const norm = _normalizePhoneClient(trimmed);
+      if (norm) {
+        el.innerText = norm.startsWith('+91') ? `🇮🇳 Mobile identified: ${norm}` : `🌐 Mobile identified: ${norm}`;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
     }
 
     async function handleAuthSubmit(e) {
@@ -246,7 +287,9 @@
       errBox.classList.add('hidden');
       btn.disabled = true;
 
-      const identifier = document.getElementById('emailInput').value.trim();
+      const rawIdentifier = document.getElementById('emailInput').value.trim();
+      const identPhone = (authMode !== 'signup' && !rawIdentifier.includes('@')) ? _normalizePhoneClient(rawIdentifier) : null;
+      const identifier = identPhone || rawIdentifier;
       const password = document.getElementById('passwordInput').value;
       const fullName = document.getElementById('fullNameInput').value.trim();
 
@@ -285,58 +328,83 @@
 
     const DEFAULT_SUPABASE_URL = "https://isatsybreksmsliwmipj.supabase.co";
     const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0";
+    let _oauthConfig = { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_ANON_KEY };
     let _supabaseClient = null;
+    let _supabaseClientKey = '';
 
-    async function getSupabaseClient() {
-      if (_supabaseClient) return _supabaseClient;
-      if (!window.supabase || !window.supabase.createClient) {
-        throw new Error("Google sign-in library failed to load. Please refresh the page.");
-      }
-      let url = DEFAULT_SUPABASE_URL;
-      let key = DEFAULT_SUPABASE_ANON_KEY;
-      try {
-        const cfgRes = await fetch('/api/auth/oauth/config');
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
-          if (cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
-            url = cfg.supabase_url;
-            key = cfg.supabase_anon_key;
-          }
-        }
-      } catch (_) {}
-      _supabaseClient = window.supabase.createClient(url, key);
+    function getSupabaseClientSync() {
+      if (!window.supabase || !window.supabase.createClient) return null;
+      const cacheKey = `${_oauthConfig.url}|${_oauthConfig.key}`;
+      if (_supabaseClient && _supabaseClientKey === cacheKey) return _supabaseClient;
+      _supabaseClient = window.supabase.createClient(_oauthConfig.url, _oauthConfig.key, {
+        auth: {
+          flowType: 'implicit',
+          detectSessionInUrl: false,
+          persistSession: false,
+        },
+      });
+      _supabaseClientKey = cacheKey;
       return _supabaseClient;
     }
+
+    function refreshOAuthConfigInBackground() {
+      fetch('/api/auth/oauth/config')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((cfg) => {
+          if (cfg && cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
+            _oauthConfig = { url: cfg.supabase_url, key: cfg.supabase_anon_key };
+            getSupabaseClientSync();
+          }
+        })
+        .catch(() => {});
+    }
+    refreshOAuthConfigInBackground();
 
     async function handleGoogleLogin() {
       const errBox = document.getElementById('authError');
       const btn = document.getElementById('googleLoginBtn');
+      const origHtml = btn ? btn.innerHTML : '';
       errBox.classList.add('hidden');
-      if (btn) btn.disabled = true;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Redirecting to Google...</span>';
+      }
       try {
-        const client = await getSupabaseClient();
         const nextSuffix = safeLoginNext ? `?next=${encodeURIComponent(safeLoginNext)}` : '';
-        const { error } = await client.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: `${window.location.origin}/login${nextSuffix}`,
-            scopes: 'openid email profile',
-            queryParams: {
-              prompt: 'select_account',
+        const redirectTo = `${window.location.origin}/login${nextSuffix}`;
+        const client = getSupabaseClientSync();
+        if (client) {
+          const { error } = await client.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+              redirectTo,
+              scopes: 'openid email profile',
+              queryParams: {
+                prompt: 'select_account',
+              },
             },
-          },
-        });
-        if (error) throw new Error(error.message);
+          });
+          if (error) throw new Error(error.message);
+          return;
+        }
+        window.location.assign(
+          `${_oauthConfig.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}&scopes=${encodeURIComponent('openid email profile')}&prompt=select_account`
+        );
       } catch (err) {
         errBox.innerText = err.message || 'Unable to start Google sign-in';
         errBox.classList.remove('hidden');
-        if (btn) btn.disabled = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
       }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
       if (window.lucide) lucide.createIcons();
       const errBox = document.getElementById('authError');
+      const googleBtn = document.getElementById('googleLoginBtn');
+      const googleOrigHtml = googleBtn ? googleBtn.innerHTML : '';
       try {
         const qParams = new URLSearchParams(window.location.search);
         const hParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -346,22 +414,40 @@
           errBox.classList.remove('hidden');
         }
 
-        if (window.supabase && (qParams.has('code') || hParams.has('access_token') || window.location.hash.includes('access_token='))) {
-          const client = await getSupabaseClient();
-          const { data: { session } } = await client.auth.getSession();
-          if (session && session.access_token) {
+        let accessToken = hParams.get('access_token') || '';
+        const authCode = qParams.get('code') || '';
+        if (accessToken || authCode) {
+          if (googleBtn) {
+            googleBtn.disabled = true;
+            googleBtn.innerHTML = '<span>Signing in with Google...</span>';
+          }
+          window.history.replaceState({}, document.title, window.location.pathname + (safeLoginNext ? `?next=${encodeURIComponent(safeLoginNext)}` : ''));
+          if (!accessToken && authCode) {
+            const client = getSupabaseClientSync();
+            if (!client) throw new Error('Google sign-in library failed to load. Please refresh the page.');
+            if (typeof client.auth.exchangeCodeForSession === 'function') {
+              const { data: exchData, error: exchErr } = await client.auth.exchangeCodeForSession(authCode);
+              if (exchErr) throw new Error(exchErr.message || 'Google sign-in failed');
+              accessToken = exchData && exchData.session ? exchData.session.access_token : '';
+            } else {
+              const { data: { session } } = await client.auth.getSession();
+              accessToken = session ? session.access_token : '';
+            }
+          }
+          if (accessToken) {
             const oauthRes = await fetch('/api/auth/oauth/supabase', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
-              body: JSON.stringify({ access_token: session.access_token }),
+              body: JSON.stringify({ access_token: accessToken }),
             });
             const data = await oauthRes.json().catch(() => ({}));
-            await client.auth.signOut({ scope: 'local' }).catch(() => {});
-            window.history.replaceState({}, document.title, window.location.pathname + (safeLoginNext ? `?next=${encodeURIComponent(safeLoginNext)}` : ''));
             if (!oauthRes.ok) throw new Error(data.detail || 'Google sign-in failed');
             if (data.token) localStorage.setItem('parkkaro_token', data.token);
             if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+            Object.keys(localStorage).forEach(k => {
+              if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+            });
             redirectByRole(data.role);
             return;
           }
@@ -369,6 +455,10 @@
       } catch (err) {
         errBox.innerText = err.message || 'Google sign-in failed';
         errBox.classList.remove('hidden');
+        if (googleBtn) {
+          googleBtn.disabled = false;
+          googleBtn.innerHTML = googleOrigHtml;
+        }
       }
 
       try {

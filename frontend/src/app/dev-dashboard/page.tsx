@@ -3,10 +3,18 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AuthUser, DevDbStatus, DevLogsResponse, DevServerHealth, DevUsersResponse } from "@/types";
+import {
+  AuthUser,
+  DevDbStatus,
+  DevLoginAttemptsResponse,
+  DevLogsResponse,
+  DevServerHealth,
+  DevUsersResponse,
+} from "@/types";
 import {
   fetchDevDbStatus,
   fetchDevHealth,
+  fetchDevLoginAttempts,
   fetchDevLogs,
   fetchDevUsers,
   fetchMe,
@@ -20,11 +28,13 @@ export default function DevDashboardPage() {
   const [dbStatus, setDbStatus] = useState<DevDbStatus | null>(null);
   const [health, setHealth] = useState<DevServerHealth | null>(null);
   const [usersData, setUsersData] = useState<DevUsersResponse | null>(null);
+  const [attemptsData, setAttemptsData] = useState<DevLoginAttemptsResponse | null>(null);
   const [logsData, setLogsData] = useState<DevLogsResponse | null>(null);
   const [levelFilter, setLevelFilter] = useState<string>("");
+  const [attemptFilter, setAttemptFilter] = useState<string>("");
   const [ready, setReady] = useState(false);
 
-  const loadAll = async (level = levelFilter) => {
+  const loadAll = async (level = levelFilter, attemptStatus = attemptFilter) => {
     try {
       const me = await fetchMe();
       if (!me) {
@@ -37,11 +47,17 @@ export default function DevDashboardPage() {
       }
       setMeUser(me);
 
-      const [db, h, u] = await Promise.all([fetchDevDbStatus(), fetchDevHealth(), fetchDevUsers()]);
+      const [db, h, u, a] = await Promise.all([
+        fetchDevDbStatus(),
+        fetchDevHealth(),
+        fetchDevUsers(),
+        fetchDevLoginAttempts(attemptStatus || undefined),
+      ]);
       const l = await fetchDevLogs(level || undefined);
       setDbStatus(db);
       setHealth(h);
       setUsersData(u);
+      setAttemptsData(a);
       setLogsData(l);
       setReady(true);
     } catch (err: any) {
@@ -125,6 +141,10 @@ export default function DevDashboardPage() {
                 <div className="text-[10px] font-bold uppercase text-slate-500">Connections</div>
                 <div className="font-black mt-0.5">{dbStatus?.active_connections ?? "N/A"}</div>
               </div>
+              <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] font-bold uppercase text-slate-500">Login Attempts</div>
+                <div className="font-black mt-0.5">{dbStatus?.table_counts.login_attempts ?? 0}</div>
+              </div>
             </div>
           </section>
 
@@ -167,7 +187,8 @@ export default function DevDashboardPage() {
                 <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
                   <th className="py-2 pr-3">ID</th>
                   <th className="py-2 pr-3">Email</th>
-                  <th className="py-2 pr-3">Name</th>
+                  <th className="py-2 pr-3">Name &amp; Contact</th>
+                  <th className="py-2 pr-3">Recent Attempt</th>
                   <th className="py-2 pr-3">Role</th>
                   <th className="py-2 pr-3">Status</th>
                   <th className="py-2 pr-3">Action</th>
@@ -178,7 +199,17 @@ export default function DevDashboardPage() {
                   <tr key={u.id}>
                     <td className="py-2 pr-3">{u.id}</td>
                     <td className="py-2 pr-3 font-semibold">{u.email}</td>
-                    <td className="py-2 pr-3">{u.full_name || "-"}</td>
+                    <td className="py-2 pr-3">
+                      <div>
+                        {[u.full_name || "-", u.phone_number, u.vehicle_number].filter(Boolean).join(" • ")}
+                      </div>
+                      <div className="text-[10px] text-slate-400">Attempts: {u.login_attempt_count ?? 0}</div>
+                    </td>
+                    <td className="py-2 pr-3 text-[11px] text-slate-600">
+                      {u.last_attempt_at
+                        ? `${new Date(u.last_attempt_at).toLocaleString()} (${u.last_attempt_status || ""})`
+                        : "No attempts yet"}
+                    </td>
                     <td className="py-2 pr-3">{u.role}</td>
                     <td className="py-2 pr-3">{u.is_active ? "Active" : "Disabled"}</td>
                     <td className="py-2 pr-3">
@@ -189,6 +220,59 @@ export default function DevDashboardPage() {
                         {u.is_active ? "Disable" : "Enable"}
                       </button>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-black uppercase text-[#1C4178]">Recent Login Attempts</h2>
+            <select
+              value={attemptFilter}
+              onChange={(e) => {
+                setAttemptFilter(e.target.value);
+                loadAll(levelFilter, e.target.value);
+              }}
+              className="px-2.5 py-1 rounded-xl bg-slate-100 text-xs font-bold"
+            >
+              <option value="">All Attempts</option>
+              <option value="success">Success</option>
+              <option value="failed">Failed</option>
+              <option value="unverified">Unverified</option>
+              <option value="rate_limited">Rate Limited</option>
+              <option value="otp_sent">OTP Sent</option>
+            </select>
+          </div>
+          <div className="overflow-x-auto max-h-80 overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <th className="py-2 pr-3">Attempt Time</th>
+                  <th className="py-2 pr-3">User / Info</th>
+                  <th className="py-2 pr-3">Method</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">IP &amp; Device</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {attemptsData?.recent_attempts.map((a) => (
+                  <tr key={a.id}>
+                    <td className="py-2 pr-3 font-mono text-[11px] whitespace-nowrap">
+                      {a.recent_attempt_at ? new Date(a.recent_attempt_at).toLocaleString() : "-"}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <div className="font-semibold">{a.email}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {[a.full_name, a.phone_number, a.vehicle_number, a.role].filter(Boolean).join(" • ")}
+                      </div>
+                      {a.failure_reason && <div className="text-[10px] text-rose-600">{a.failure_reason}</div>}
+                    </td>
+                    <td className="py-2 pr-3 font-mono text-[11px]">{a.auth_method}</td>
+                    <td className="py-2 pr-3 uppercase font-bold text-[10px]">{a.status}</td>
+                    <td className="py-2 pr-3 font-mono text-[11px]">{a.ip_address || "-"}</td>
                   </tr>
                 ))}
               </tbody>

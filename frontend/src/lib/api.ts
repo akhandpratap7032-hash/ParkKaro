@@ -7,6 +7,7 @@ import {
   AuthUser,
   UserDashboardData,
   DevDbStatus,
+  DevLoginAttemptsResponse,
   DevServerHealth,
   DevLogsResponse,
   DevUsersResponse,
@@ -322,6 +323,17 @@ export async function fetchDevUsers(): Promise<DevUsersResponse> {
   if (res.status === 401) throw new Error("UNAUTHORIZED");
   if (res.status === 403) throw new Error("FORBIDDEN");
   if (!res.ok) throw new Error("Failed to load users");
+  return res.json();
+}
+
+export async function fetchDevLoginAttempts(statusFilter?: string): Promise<DevLoginAttemptsResponse> {
+  const url = statusFilter
+    ? `${API_BASE_URL}/api/dev/login-attempts?status=${encodeURIComponent(statusFilter)}&limit=100`
+    : `${API_BASE_URL}/api/dev/login-attempts?limit=100`;
+  const res = await fetch(url, { credentials: "include" });
+  if (res.status === 401) throw new Error("UNAUTHORIZED");
+  if (res.status === 403) throw new Error("FORBIDDEN");
+  if (!res.ok) throw new Error("Failed to load login attempts");
   return res.json();
 }
 

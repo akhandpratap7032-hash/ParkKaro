@@ -1,0 +1,16 @@
+.git/
+.gitignore
+**/node_modules/
+**/.next/
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.env
+.env.*
+backend/.env
+backend/.env.*
+.vscode/
+runs/
+*.log
