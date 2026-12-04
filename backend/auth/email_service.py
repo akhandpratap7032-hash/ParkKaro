@@ -344,3 +344,31 @@ def send_password_reset_email(
         text_body=text_body,
         html_body=html_body,
     )
+
+
+def send_phone_fallback_email(
+    *,
+    to_email: str,
+    code: str,
+    phone_number: str,
+    full_name: Optional[str] = None,
+    expires_minutes: Optional[int] = None,
+) -> str:
+    """Send a 6-digit mobile verification OTP to the signed-in user's verified email when trial SMS is blocked."""
+    ttl = expires_minutes or settings.otp_expire_minutes
+    subject, text_body, html_body = _build_otp_content(
+        full_name=full_name,
+        code=code,
+        expires_minutes=ttl,
+        subject=f"{code} is your ParkKaro mobile verification code",
+        intro_text=(
+            f"Direct SMS to {phone_number} was blocked by trial carrier limits. "
+            f"Enter the 6-digit code below to verify {phone_number} and complete your booking:"
+        ),
+    )
+    return _dispatch_email(
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+    )

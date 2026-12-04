@@ -1,6 +1,7 @@
 """Authentication routes: email-verified driver registration, 6-digit OTP verification, RBAC login, and session probe."""
 
 from datetime import datetime, timedelta, timezone
+import re
 import secrets
 from typing import Optional, Tuple
 
@@ -14,6 +15,7 @@ from auth.email_service import (
     EmailDeliveryError,
     is_email_configured,
     send_password_reset_email,
+    send_phone_fallback_email,
     send_verification_email,
 )
 from auth.logging_utils import extract_client_ip, extract_user_agent
@@ -904,13 +906,34 @@ def reset_password(payload: ResetPasswordRequest, request: Request, response: Re
     )
 
 
+def _mask_email_for_display(raw_email: Optional[str]) -> str:
+    email = (raw_email or "").strip()
+    if "@" not in email:
+        return email
+    local, domain = email.split("@", 1)
+    if len(local) <= 2:
+        masked_local = (local[:1] or "*") + "***"
+    else:
+        masked_local = local[:2] + ("*" * min(4, max(2, len(local) - 2)))
+    return f"{masked_local}@{domain}"
+
+
 @router.get("/phone/status")
 def phone_verification_status(current_user: User = Depends(auth)):
-    """Return user's current phone verification status and whether an SMS gateway is active."""
+    """Return user's current phone verification status, active OTP state, and gateway readiness."""
+    aware_exp = _utc_aware(getattr(current_user, "phone_verification_expires_at", None))
+    stored_code = (getattr(current_user, "phone_verification_code", None) or "").strip()
+    verified = bool(getattr(current_user, "is_phone_verified", False))
+    pending = bool(not verified and stored_code and aware_exp and datetime.now(timezone.utc) < aware_exp)
+    wait_sec = _resend_wait_seconds(aware_exp) if pending else 0
     return {
         "phone_number": current_user.phone_number,
-        "is_phone_verified": bool(getattr(current_user, "is_phone_verified", False)),
-        "sms_configured": is_sms_configured(),
+        "is_phone_verified": verified,
+        "sms_configured": is_sms_configured() or is_email_configured(),
+        "sms_gateway_configured": is_sms_configured(),
+        "email_fallback_configured": is_email_configured(),
+        "phone_otp_pending": pending,
+        "phone_otp_resend_wait_sec": wait_sec,
     }
 
 
@@ -983,24 +1006,54 @@ def send_phone_otp(
                 detail=f"Please wait {wait_sec}s before requesting another SMS OTP.",
             )
 
-    if not is_sms_configured():
+    if not is_sms_configured() and not (is_email_configured() and current_user.email):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=UNCONFIGURED_SMS_DETAIL,
         )
 
     user_id = current_user.id
+    user_email = current_user.email
+    user_name = current_user.full_name
+    user_agent = extract_user_agent(request)
     db.rollback()
 
     otp_code, expires_at = _generate_otp()
-    try:
-        delivery_provider = send_phone_verification_sms(
-            to_phone=target_phone,
-            code=otp_code,
-            expires_minutes=settings.otp_expire_minutes,
-        )
-    except SMSDeliveryError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    delivery_provider = ""
+    sms_error: Optional[SMSDeliveryError] = None
+
+    if is_sms_configured():
+        try:
+            delivery_provider = send_phone_verification_sms(
+                to_phone=target_phone,
+                code=otp_code,
+                expires_minutes=settings.otp_expire_minutes,
+            )
+        except SMSDeliveryError as exc:
+            sms_error = exc
+
+    if not delivery_provider:
+        if is_email_configured() and user_email:
+            try:
+                send_phone_fallback_email(
+                    to_email=user_email,
+                    code=otp_code,
+                    phone_number=target_phone,
+                    full_name=user_name,
+                    expires_minutes=settings.otp_expire_minutes,
+                )
+                delivery_provider = "email_fallback"
+            except EmailDeliveryError as email_exc:
+                if sms_error is not None:
+                    raise HTTPException(status_code=sms_error.status_code, detail=sms_error.detail) from email_exc
+                raise HTTPException(status_code=email_exc.status_code, detail=email_exc.detail) from email_exc
+        elif sms_error is not None:
+            raise HTTPException(status_code=sms_error.status_code, detail=sms_error.detail) from sms_error
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=UNCONFIGURED_SMS_DETAIL,
+            )
 
     user = db.query(User).filter(User.id == user_id).first()
     user.phone_number = target_phone
@@ -1010,17 +1063,31 @@ def send_phone_otp(
     user.phone_verified_at = None
     db.commit()
     db.refresh(user)
-    record_failed_login(
+    record_login_attempt(
         db,
-        client_ip,
-        user.email,
+        ip_address=client_ip,
+        email=user.email,
         user=user,
         identifier=target_phone,
         auth_method="phone_otp",
         status_value="otp_sent",
         failure_reason=None,
+        user_agent=user_agent,
         rate_limit_key=sms_rate_key,
+        rate_limit_active=False,
+        commit=True,
     )
+
+    if delivery_provider == "email_fallback":
+        masked_email = _mask_email_for_display(user.email)
+        return _build_auth_response(
+            user,
+            status_value="phone_otp_email_fallback",
+            message=(
+                f"SMS delivery to {target_phone} hit trial/carrier limits, so we sent your 6-digit phone verification code "
+                f"to {masked_email}. Enter it below to verify {target_phone}."
+            ),
+        )
 
     return _build_auth_response(
         user,
@@ -1037,10 +1104,19 @@ def verify_phone_otp(
     current_user: User = Depends(auth),
 ):
     """Verify the 6-digit SMS OTP for the authenticated user's mobile number."""
-    code = (payload.otp_code or "").strip()
+    code = re.sub(r"[\s-]+", "", payload.otp_code or "").strip()
     client_ip = extract_client_ip(request)
+    user_agent = extract_user_agent(request)
     verify_sms_key = f"verify_sms:{current_user.id}"
-    check_login_rate_limit(db, client_ip, verify_sms_key)
+    check_login_rate_limit(
+        db,
+        client_ip,
+        verify_sms_key,
+        auth_method="phone_otp",
+        user=current_user,
+        identifier=current_user.phone_number,
+        user_agent=user_agent,
+    )
 
     if payload.phone_number:
         requested_phone = validate_phone_number(payload.phone_number, required=True)
@@ -1052,7 +1128,7 @@ def verify_phone_otp(
             )
 
     if getattr(current_user, "is_phone_verified", False) and current_user.phone_number:
-        clear_login_failures(db, client_ip, verify_sms_key)
+        clear_login_failures(db, client_ip, verify_sms_key, user_id=current_user.id)
         return _build_auth_response(
             current_user,
             status_value="phone_already_verified",
@@ -1063,14 +1139,34 @@ def verify_phone_otp(
     stored_code = (getattr(current_user, "phone_verification_code", None) or "").strip()
     expected_digits_ok = code.isdigit() and ((4 <= len(code) <= 8) if stored_code == "TWVERIFY" else len(code) == 6)
     if not expected_digits_ok:
-        record_failed_login(db, client_ip, verify_sms_key)
+        record_failed_login(
+            db,
+            client_ip,
+            current_user.email,
+            user=current_user,
+            identifier=current_user.phone_number,
+            auth_method="phone_otp",
+            failure_reason="Invalid numeric SMS OTP format",
+            user_agent=user_agent,
+            rate_limit_key=verify_sms_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please enter a valid numeric SMS code.",
         )
 
     if not stored_code or not aware_exp or datetime.now(timezone.utc) > aware_exp:
-        record_failed_login(db, client_ip, verify_sms_key)
+        record_failed_login(
+            db,
+            client_ip,
+            current_user.email,
+            user=current_user,
+            identifier=current_user.phone_number,
+            auth_method="phone_otp",
+            failure_reason="SMS verification code expired or missing",
+            user_agent=user_agent,
+            rate_limit_key=verify_sms_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="SMS verification code has expired or was not requested. Send a new code.",
@@ -1082,24 +1178,58 @@ def verify_phone_otp(
         except SMSDeliveryError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
         if not approved:
-            record_failed_login(db, client_ip, verify_sms_key)
+            record_failed_login(
+                db,
+                client_ip,
+                current_user.email,
+                user=current_user,
+                identifier=current_user.phone_number,
+                auth_method="phone_otp",
+                failure_reason="Incorrect or expired Twilio Verify OTP",
+                user_agent=user_agent,
+                rate_limit_key=verify_sms_key,
+            )
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or expired SMS verification code. Please check your messages and try again.",
             )
     elif not secrets.compare_digest(stored_code, code):
-        record_failed_login(db, client_ip, verify_sms_key)
+        record_failed_login(
+            db,
+            client_ip,
+            current_user.email,
+            user=current_user,
+            identifier=current_user.phone_number,
+            auth_method="phone_otp",
+            failure_reason="Incorrect SMS OTP code",
+            user_agent=user_agent,
+            rate_limit_key=verify_sms_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid SMS verification code. Please check your messages and try again.",
         )
 
-    clear_login_failures(db, client_ip, verify_sms_key)
-    clear_login_failures(db, client_ip, f"sms:{current_user.id}")
+    clear_login_failures(db, client_ip, verify_sms_key, user_id=current_user.id, commit=False)
+    clear_login_failures(db, client_ip, f"sms:{current_user.id}", user_id=current_user.id, commit=False)
     current_user.is_phone_verified = True
     current_user.phone_verification_code = None
     current_user.phone_verification_expires_at = None
     current_user.phone_verified_at = datetime.now(timezone.utc)
+    record_login_attempt(
+        db,
+        ip_address=client_ip,
+        email=current_user.email,
+        status_value="success",
+        auth_method="phone_otp",
+        user=current_user,
+        identifier=current_user.phone_number,
+        failure_reason=None,
+        user_agent=user_agent,
+        rate_limit_key=verify_sms_key,
+        rate_limit_active=False,
+        commit=False,
+    )
     db.commit()
     db.refresh(current_user)
 

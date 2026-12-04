@@ -1069,6 +1069,12 @@
           body: JSON.stringify({ phone_number: normPhone })
         });
         const data = await res.json().catch(() => ({}));
+        if (res.status === 429 && /wait\s+\d+\s*s/i.test(String(data.detail || ''))) {
+          document.getElementById('phoneOtpBox').classList.remove('hidden');
+          document.getElementById('phoneOtpCode').focus();
+          showAlert(data.detail, "info");
+          return;
+        }
         if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
         _renderPhoneCardState(data.user || data);
@@ -1091,7 +1097,9 @@
       hideAlert();
       const rawPhone = document.getElementById('profilePhoneInput').value.trim();
       const normPhone = _validatePhoneClient(rawPhone);
-      const otp = document.getElementById('phoneOtpCode').value.trim();
+      const otpInput = document.getElementById('phoneOtpCode');
+      const otp = (otpInput.value || '').replace(/[\s-]+/g, '').trim();
+      otpInput.value = otp;
       if (!/^\d{4,8}$/.test(otp)) {
         showAlert("Enter the numeric SMS OTP code.", "error");
         return;

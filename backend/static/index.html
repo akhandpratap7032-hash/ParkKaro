@@ -753,10 +753,12 @@
               <input
                 type="text"
                 id="bookingPhoneOtpInput"
-                maxlength="8"
+                maxlength="10"
                 inputmode="numeric"
+                autocomplete="one-time-code"
+                oninput="this.value = this.value.replace(/[\s-]+/g, '').replace(/\D+/g, '').slice(0, 8);"
                 onkeydown="if (event.key === 'Enter') { event.preventDefault(); handleBookingVerifyPhoneOtp(); }"
-                placeholder="Enter SMS OTP"
+                placeholder="Enter 6-digit OTP"
                 class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-center font-mono text-sm font-black tracking-widest text-[#111827]"
               />
               <button
@@ -2930,13 +2932,19 @@
       const msgEl = document.getElementById('bookingPhoneMsg');
       if (!msgEl) return;
       const trimmed = (val || '').trim();
+      const normCheck = trimmed ? _validateBookingPhoneClient(trimmed) : null;
+      if (bookingOtpLastSentPhone && normCheck && normCheck !== bookingOtpLastSentPhone) {
+        clearBookingOtpCooldown();
+        const otpRow = document.getElementById('bookingPhoneOtpRow');
+        if (otpRow) otpRow.classList.add('hidden');
+      }
       if (!trimmed) {
         delete msgEl.dataset.customMsg;
         msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
         msgEl.innerText = "Enter mobile with +91 or normal 10-digit number — auto-detected cleanly.";
         return;
       }
-      const norm = _validateBookingPhoneClient(trimmed);
+      const norm = normCheck;
       if (norm) {
         msgEl.dataset.customMsg = '1';
         msgEl.className = "text-[11px] text-[#1C4178] font-semibold leading-snug";
@@ -3167,8 +3175,100 @@
       updateBookingSubmitState();
     }
 
+    let bookingOtpCooldownTimer = null;
+    let bookingOtpCooldownUntil = 0;
+    let bookingOtpLastSentPhone = '';
+
+    function clearBookingOtpCooldown() {
+      if (bookingOtpCooldownTimer) {
+        clearInterval(bookingOtpCooldownTimer);
+        bookingOtpCooldownTimer = null;
+      }
+      bookingOtpCooldownUntil = 0;
+      const sendBtn = document.getElementById('bookingSendOtpBtn');
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.innerText = bookingOtpLastSentPhone ? "Resend OTP" : "Send OTP";
+      }
+    }
+
+    function startBookingOtpCooldown(seconds, targetPhone = '') {
+      if (targetPhone) bookingOtpLastSentPhone = targetPhone;
+      if (bookingOtpCooldownTimer) {
+        clearInterval(bookingOtpCooldownTimer);
+        bookingOtpCooldownTimer = null;
+      }
+      const waitSec = Math.max(0, Number(seconds) || 0);
+      const sendBtn = document.getElementById('bookingSendOtpBtn');
+      if (waitSec <= 0) {
+        bookingOtpCooldownUntil = 0;
+        if (sendBtn) {
+          sendBtn.disabled = false;
+          sendBtn.innerText = bookingOtpLastSentPhone ? "Resend OTP" : "Send OTP";
+        }
+        return;
+      }
+      bookingOtpCooldownUntil = Date.now() + waitSec * 1000;
+      const tick = () => {
+        const btn = document.getElementById('bookingSendOtpBtn');
+        const rem = Math.ceil((bookingOtpCooldownUntil - Date.now()) / 1000);
+        if (rem <= 0 || !btn) {
+          clearBookingOtpCooldown();
+          return;
+        }
+        btn.disabled = true;
+        btn.innerText = `Resend ${rem}s`;
+      };
+      tick();
+      bookingOtpCooldownTimer = setInterval(tick, 1000);
+    }
+
+    async function syncBookingPhoneStatus() {
+      if (!currentAuthUser) return;
+      try {
+        const res = await fetch('/api/auth/phone/status', {
+          cache: 'no-store',
+          credentials: 'include',
+          headers: _bookingAuthHeaders(),
+        });
+        if (!res.ok) return;
+        const st = await res.json().catch(() => null);
+        if (!st) return;
+
+        if (st.is_phone_verified && st.phone_number) {
+          currentAuthUser.is_phone_verified = true;
+          currentAuthUser.phone_number = st.phone_number;
+          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+          clearBookingOtpCooldown();
+          renderBookingPhoneState();
+          return;
+        }
+
+        if (st.phone_otp_pending && !changingBookingPhone) {
+          const phoneInput = document.getElementById('bookingPhoneInput');
+          const otpRow = document.getElementById('bookingPhoneOtpRow');
+          const msgEl = document.getElementById('bookingPhoneMsg');
+          if (phoneInput && st.phone_number && !phoneInput.value.trim()) {
+            phoneInput.value = st.phone_number;
+          }
+          if (otpRow) otpRow.classList.remove('hidden');
+          if (st.phone_number) bookingOtpLastSentPhone = st.phone_number;
+          if (Number(st.phone_otp_resend_wait_sec) > 0) {
+            startBookingOtpCooldown(st.phone_otp_resend_wait_sec, st.phone_number || '');
+          }
+          if (msgEl) {
+            msgEl.dataset.customMsg = '1';
+            msgEl.className = "text-[11px] text-[#1C4178] font-semibold leading-snug";
+            msgEl.innerText = `Active OTP pending for ${st.phone_number || 'your mobile'} — enter your 6-digit code above.`;
+          }
+        }
+      } catch (_) {}
+    }
+
     function enableBookingPhoneChange() {
       changingBookingPhone = true;
+      bookingOtpLastSentPhone = '';
+      clearBookingOtpCooldown();
       const phoneInput = document.getElementById('bookingPhoneInput');
       const otpRow = document.getElementById('bookingPhoneOtpRow');
       const otpInput = document.getElementById('bookingPhoneOtpInput');
@@ -3207,6 +3307,7 @@
 
       sendBtn.disabled = true;
       sendBtn.innerText = "Sending...";
+      let startedCooldown = false;
       try {
         const res = await fetch('/api/auth/phone/send-otp', {
           method: 'POST',
@@ -3219,6 +3320,18 @@
           window.location.href = `/auth?tab=login&next=${encodeURIComponent('/?bookSpot=' + (selectedSpot ? selectedSpot.id : ''))}`;
           return;
         }
+        if (res.status === 429 && /wait\s+\d+\s*s/i.test(String(data.detail || ''))) {
+          const m = String(data.detail).match(/(\d+)\s*s/i);
+          const waitSec = m ? parseInt(m[1], 10) : 45;
+          otpRow.classList.remove('hidden');
+          otpInput.focus();
+          startBookingOtpCooldown(waitSec, normPhone);
+          startedCooldown = true;
+          msgEl.dataset.customMsg = '1';
+          msgEl.className = "text-[11px] text-[#1C4178] font-semibold leading-snug";
+          msgEl.innerText = `OTP already sent to ${normPhone}. Enter the code above (resend in ${waitSec}s).`;
+          return;
+        }
         if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
 
         if (data.user) {
@@ -3227,6 +3340,7 @@
         }
         if (data.status === 'phone_already_verified') {
           changingBookingPhone = false;
+          clearBookingOtpCooldown();
           delete msgEl.dataset.customMsg;
           renderBookingPhoneState();
           showToast(data.message || "Phone number already verified!", "success");
@@ -3235,20 +3349,26 @@
         otpRow.classList.remove('hidden');
         otpInput.value = '';
         otpInput.focus();
+        startBookingOtpCooldown(60, normPhone);
+        startedCooldown = true;
         msgEl.dataset.customMsg = '1';
-        msgEl.className = "text-[11px] text-emerald-700 font-semibold leading-snug";
-        msgEl.innerText = data.message || "6-digit SMS OTP sent! Enter the code above and click Verify.";
+        msgEl.className = data.status === 'phone_otp_email_fallback'
+          ? "text-[11px] text-[#1C4178] font-semibold leading-snug"
+          : "text-[11px] text-emerald-700 font-semibold leading-snug";
+        msgEl.innerText = data.message || "6-digit OTP sent! Enter the code above and click Verify.";
       } catch (err) {
         msgEl.dataset.customMsg = '1';
         msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
         msgEl.innerText = err.message || "Unable to send SMS OTP.";
       } finally {
-        sendBtn.disabled = false;
-        sendBtn.innerText = "Send OTP";
+        if (!startedCooldown && Date.now() >= bookingOtpCooldownUntil) {
+          sendBtn.disabled = false;
+          sendBtn.innerText = bookingOtpLastSentPhone ? "Resend OTP" : "Send OTP";
+        }
       }
     }
 
-    async function handleBookingVerifyPhoneOtp() {
+    async function handleBookingVerifyPhoneOtp(options = {}) {
       const phoneInput = document.getElementById('bookingPhoneInput');
       const otpInput = document.getElementById('bookingPhoneOtpInput');
       const verifyBtn = document.getElementById('bookingVerifyOtpBtn');
@@ -3258,13 +3378,14 @@
 
       const rawPhone = (phoneInput.value || '').trim();
       const normPhone = _validateBookingPhoneClient(rawPhone);
-      const otp = (otpInput.value || '').trim();
+      const otp = (otpInput.value || '').replace(/[\s-]+/g, '').trim();
+      otpInput.value = otp;
       if (!/^\d{4,8}$/.test(otp)) {
         msgEl.dataset.customMsg = '1';
         msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
-        msgEl.innerText = "Please enter the numeric SMS OTP code received on your mobile.";
+        msgEl.innerText = "Please enter the numeric 6-digit verification code.";
         otpInput.focus();
-        return;
+        return false;
       }
 
       verifyBtn.disabled = true;
@@ -3277,23 +3398,30 @@
           body: JSON.stringify({ phone_number: normPhone || rawPhone || null, otp_code: otp }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "Invalid SMS OTP code");
+        if (!res.ok) throw new Error(data.detail || "Invalid verification code");
 
         changingBookingPhone = false;
+        bookingOtpLastSentPhone = '';
+        clearBookingOtpCooldown();
         delete msgEl.dataset.customMsg;
         if (data.user) {
           currentAuthUser = { ...(currentAuthUser || {}), ...data.user };
           try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
         } else if (currentAuthUser) {
           currentAuthUser.is_phone_verified = true;
-          currentAuthUser.phone_number = _validateBookingPhoneClient(rawPhone) || currentAuthUser.phone_number;
+          currentAuthUser.phone_number = normPhone || currentAuthUser.phone_number;
         }
         renderBookingPhoneState();
-        showToast("Phone verified! You can confirm your slot now.", "success");
+        if (!options.silentToast) {
+          showToast("Phone verified! You can confirm your slot now.", "success");
+        }
+        return true;
       } catch (err) {
         msgEl.dataset.customMsg = '1';
         msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
         msgEl.innerText = err.message || "Phone verification failed.";
+        otpInput.focus();
+        return false;
       } finally {
         verifyBtn.disabled = false;
         verifyBtn.innerText = "Verify";
@@ -3379,9 +3507,13 @@
       renderBookingPhoneState();
       document.getElementById('bookingModal').classList.remove('hidden');
       lucide.createIcons();
+      if (!isBookingPhoneReady()) {
+        syncBookingPhoneStatus();
+      }
     }
 
     function closeBookingModal() {
+      clearBookingOtpCooldown();
       document.getElementById('bookingModal').classList.add('hidden');
       if (selectedSpot) {
         updateBottomCard(selectedSpot);
@@ -3457,6 +3589,21 @@
         errorDiv.classList.remove('hidden');
         if (vehicleEl) vehicleEl.focus();
         return;
+      }
+
+      if (!isBookingPhoneReady()) {
+        const otpRow = document.getElementById('bookingPhoneOtpRow');
+        const otpInput = document.getElementById('bookingPhoneOtpInput');
+        const pendingOtp = otpInput ? (otpInput.value || '').replace(/[\s-]+/g, '').trim() : '';
+        if (otpRow && !otpRow.classList.contains('hidden') && /^\d{4,8}$/.test(pendingOtp)) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = "Verifying OTP...";
+          const ok = await handleBookingVerifyPhoneOtp({ silentToast: true });
+          if (!ok) {
+            updateBookingSubmitState();
+            return;
+          }
+        }
       }
 
       if (!isBookingPhoneReady()) {

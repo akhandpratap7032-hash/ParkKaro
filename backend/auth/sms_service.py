@@ -3,12 +3,17 @@
 import base64
 import json
 import os
+import threading
 from typing import Optional
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from config import settings
+
+_VERIFY_SID_LOCK = threading.Lock()
+_CACHED_VERIFY_SERVICE_SID = ""
+_SKIP_TWILIO_MESSAGES_FOR_TRIAL = False
 
 UNCONFIGURED_SMS_DETAIL = (
     "SMS OTP delivery is not configured on the server yet. "
@@ -77,6 +82,8 @@ def _send_via_webhook(cfg: dict, to_phone: str, code: str, message: str) -> None
                 )
             if resp.status >= 400:
                 raise SMSDeliveryError(502, f"SMS webhook rejected request ({resp.status}).")
+            if raw.lstrip().startswith("<"):
+                raise SMSDeliveryError(502, "SMS webhook returned an HTML error page instead of JSON.")
             if raw.startswith("{"):
                 parsed = json.loads(raw)
                 if parsed.get("ok") is False or parsed.get("status") == "error":
@@ -86,6 +93,8 @@ def _send_via_webhook(cfg: dict, to_phone: str, code: str, message: str) -> None
                     )
     except urllib.error.HTTPError as exc:
         raise SMSDeliveryError(502, f"SMS webhook failed ({exc.code}).") from exc
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise SMSDeliveryError(502, f"SMS webhook unreachable ({type(exc).__name__}).") from exc
 
 
 def _clean_twilio_from(raw_from: str) -> str:
@@ -161,8 +170,12 @@ def _send_via_twilio(cfg: dict, to_phone: str, message: str) -> None:
 
 
 def _discover_verify_service_sid(cfg: dict) -> str:
+    global _CACHED_VERIFY_SERVICE_SID
     if cfg["twilio_verify_sid"]:
         return cfg["twilio_verify_sid"]
+    with _VERIFY_SID_LOCK:
+        if _CACHED_VERIFY_SERVICE_SID:
+            return _CACHED_VERIFY_SERVICE_SID
     auth_header = _twilio_auth_header(cfg)
     list_req = urllib.request.Request(
         "https://verify.twilio.com/v2/Services?PageSize=20",
@@ -174,7 +187,10 @@ def _discover_verify_service_sid(cfg: dict) -> str:
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
             services = data.get("services") or []
             if services and services[0].get("sid"):
-                return str(services[0]["sid"]).strip()
+                found_sid = str(services[0]["sid"]).strip()
+                with _VERIFY_SID_LOCK:
+                    _CACHED_VERIFY_SERVICE_SID = found_sid
+                return found_sid
     except Exception:
         pass
 
@@ -192,7 +208,10 @@ def _discover_verify_service_sid(cfg: dict) -> str:
         with urllib.request.urlopen(create_req, timeout=10.0) as resp:
             created = json.loads(resp.read().decode("utf-8", errors="replace"))
             if created.get("sid"):
-                return str(created["sid"]).strip()
+                created_sid = str(created["sid"]).strip()
+                with _VERIFY_SID_LOCK:
+                    _CACHED_VERIFY_SERVICE_SID = created_sid
+                return created_sid
     except Exception:
         pass
     return ""
@@ -278,48 +297,78 @@ def _send_via_fast2sms(cfg: dict, to_phone: str, code: str) -> None:
         raise SMSDeliveryError(502, f"Fast2SMS error ({exc.code}).") from exc
 
 
+def _try_send_via_twilio(cfg: dict, to_phone: str, message: str) -> Optional[str]:
+    """Attempt SMS delivery via Twilio Verify or Messages API, caching Limited Trial constraints."""
+    global _SKIP_TWILIO_MESSAGES_FOR_TRIAL
+    if cfg["twilio_verify_sid"]:
+        _send_via_twilio_verify(cfg, to_phone, cfg["twilio_verify_sid"])
+        return "twilio_verify"
+
+    if _SKIP_TWILIO_MESSAGES_FOR_TRIAL or not cfg["twilio_from"]:
+        verify_sid = _discover_verify_service_sid(cfg)
+        if verify_sid:
+            _send_via_twilio_verify(cfg, to_phone, verify_sid)
+            return "twilio_verify"
+
+    if cfg["twilio_from"]:
+        try:
+            _send_via_twilio(cfg, to_phone, message)
+            return "twilio"
+        except SMSDeliveryError as tw_exc:
+            msg_lower = tw_exc.detail.lower()
+            if "predefined" in msg_lower or "template" in msg_lower or "trial" in msg_lower:
+                _SKIP_TWILIO_MESSAGES_FOR_TRIAL = True
+                verify_sid = _discover_verify_service_sid(cfg)
+                if verify_sid:
+                    _send_via_twilio_verify(cfg, to_phone, verify_sid)
+                    return "twilio_verify"
+            raise
+    return None
+
+
 def send_phone_verification_sms(
     *,
     to_phone: str,
     code: str,
     expires_minutes: Optional[int] = None,
 ) -> str:
-    """Deliver a 6-digit phone verification OTP via the configured SMS provider."""
+    """Deliver a 6-digit phone verification OTP with automatic provider fallback."""
     cfg = _resolve_sms_config()
     ttl = expires_minutes or settings.otp_expire_minutes
     message = f"Your ParkKaro phone verification code is {code}. Valid for {ttl} minutes."
+    last_error: Optional[SMSDeliveryError] = None
 
-    try:
-        # Prefer direct real cellular SMS gateways over webhook test/relay if both exist in Railway
-        if cfg["twilio_sid"] and cfg["twilio_token"]:
-            if cfg["twilio_verify_sid"]:
-                _send_via_twilio_verify(cfg, to_phone, cfg["twilio_verify_sid"])
-                return "twilio_verify"
-            if cfg["twilio_from"]:
-                try:
-                    _send_via_twilio(cfg, to_phone, message)
-                    return "twilio"
-                except SMSDeliveryError as tw_exc:
-                    msg_lower = tw_exc.detail.lower()
-                    if "predefined" in msg_lower or "template" in msg_lower:
-                        verify_sid = _discover_verify_service_sid(cfg)
-                        if verify_sid:
-                            _send_via_twilio_verify(cfg, to_phone, verify_sid)
-                            return "twilio_verify"
-                        raise SMSDeliveryError(
-                            502,
-                            "Twilio Limited trial only permits predefined templates on Messages API and auto-discovery of Verify Service returned empty. Copy your Verify Service SID (VA... from Twilio Console -> Identity -> Verify -> Overview) and set TWILIO_VERIFY_SERVICE_SID in Railway Variables.",
-                        ) from tw_exc
-                    raise
-        if cfg["fast2sms_key"]:
+    # 1. Primary cellular gateway: Twilio / Twilio Verify
+    if cfg["twilio_sid"] and cfg["twilio_token"] and (cfg["twilio_verify_sid"] or cfg["twilio_from"]):
+        try:
+            provider = _try_send_via_twilio(cfg, to_phone, message)
+            if provider:
+                return provider
+        except SMSDeliveryError as exc:
+            last_error = exc
+        except Exception as exc:
+            last_error = SMSDeliveryError(502, f"Unable to deliver SMS via Twilio: {type(exc).__name__}")
+
+    # 2. Secondary cellular gateway: Fast2SMS (India +91)
+    if cfg["fast2sms_key"]:
+        try:
             _send_via_fast2sms(cfg, to_phone, code)
             return "fast2sms"
-        if cfg["webhook_url"] and cfg["webhook_url"].startswith(("https://", "http://")):
+        except SMSDeliveryError as exc:
+            last_error = exc
+        except Exception as exc:
+            last_error = SMSDeliveryError(502, f"Unable to deliver SMS via Fast2SMS: {type(exc).__name__}")
+
+    # 3. Custom webhook relay (e.g. Android gateway or SMS relay script)
+    if cfg["webhook_url"] and cfg["webhook_url"].startswith(("https://", "http://")):
+        try:
             _send_via_webhook(cfg, to_phone, code, message)
             return "webhook"
-    except SMSDeliveryError:
-        raise
-    except Exception as exc:
-        raise SMSDeliveryError(502, f"Unable to deliver SMS right now: {type(exc).__name__}") from exc
+        except SMSDeliveryError as exc:
+            last_error = exc
+        except Exception as exc:
+            last_error = SMSDeliveryError(502, f"Unable to deliver SMS via webhook: {type(exc).__name__}")
 
+    if last_error is not None:
+        raise last_error
     raise SMSDeliveryError(503, UNCONFIGURED_SMS_DETAIL)
