@@ -10,6 +10,48 @@ from routers.bookings import auto_release_no_shows
 
 router = APIRouter(tags=["spots"])
 
+def _row_to_parking_spot_out(r, distance_km: Optional[float] = None) -> ParkingSpotOut:
+    """Convert an aggregated parking_spots SQL row into ParkingSpotOut."""
+    tot_cars = r.total_car_slots or 0
+    tot_bikes = r.total_bike_slots or 0
+    occ_cars = getattr(r, "occupied_car_slots", 0) or 0
+    occ_bikes = getattr(r, "occupied_bike_slots", 0) or 0
+    active_cars = int(r.active_car_bookings or 0)
+    active_bikes = int(r.active_bike_bookings or 0)
+    avail_cars = max(0, tot_cars - occ_cars - active_cars)
+    avail_bikes = max(0, tot_bikes - occ_bikes - active_bikes)
+    tot_cap = tot_cars + tot_bikes
+    tot_occ = occ_cars + occ_bikes + active_cars + active_bikes
+    occ_rate = round((tot_occ / tot_cap) * 100.0, 1) if tot_cap > 0 else 0.0
+
+    free_time_str = None
+    earliest_end = getattr(r, "earliest_end_time", None)
+    if (avail_cars == 0 or avail_bikes == 0) and earliest_end:
+        free_time_str = earliest_end.strftime("%I:%M %p")
+
+    return ParkingSpotOut(
+        id=r.id,
+        name=r.name,
+        city=r.city,
+        address=r.address,
+        latitude=float(r.latitude),
+        longitude=float(r.longitude),
+        total_car_slots=tot_cars,
+        total_bike_slots=tot_bikes,
+        occupied_car_slots=occ_cars,
+        occupied_bike_slots=occ_bikes,
+        available_car_slots=avail_cars,
+        available_bike_slots=avail_bikes,
+        occupancy_rate=occ_rate,
+        is_paid=r.is_paid or False,
+        price_per_hour=r.price_per_hour or 0,
+        rule_type=r.rule_type or "ALLOWED",
+        rule_description=r.rule_description,
+        distance_km=round(float(distance_km), 2) if distance_km is not None else None,
+        earliest_free_time=free_time_str,
+    )
+
+
 @router.get("/spots", response_model=List[ParkingSpotOut])
 def get_parking_spots(
     city: Optional[str] = Query(None, description="Filter by city (e.g. Indore, Chandigarh, Goa)"),
@@ -47,48 +89,7 @@ def get_parking_spots(
 
     results = db.execute(text(query_sql), {"city": city}).fetchall()
     db.rollback()
-
-    spots_out = []
-    for r in results:
-        tot_cars = r.total_car_slots or 0
-        tot_bikes = r.total_bike_slots or 0
-        occ_cars = getattr(r, "occupied_car_slots", 0) or 0
-        occ_bikes = getattr(r, "occupied_bike_slots", 0) or 0
-        active_cars = int(r.active_car_bookings)
-        active_bikes = int(r.active_bike_bookings)
-        avail_cars = max(0, tot_cars - occ_cars - active_cars)
-        avail_bikes = max(0, tot_bikes - occ_bikes - active_bikes)
-        tot_cap = tot_cars + tot_bikes
-        tot_occ = occ_cars + occ_bikes + active_cars + active_bikes
-        occ_rate = round((tot_occ / tot_cap) * 100.0, 1) if tot_cap > 0 else 0.0
-
-        free_time_str = None
-        if (avail_cars == 0 or avail_bikes == 0) and r.earliest_end_time:
-            free_time_str = r.earliest_end_time.strftime("%I:%M %p")
-
-        spots_out.append(
-            ParkingSpotOut(
-                id=r.id,
-                name=r.name,
-                city=r.city,
-                address=r.address,
-                latitude=float(r.latitude),
-                longitude=float(r.longitude),
-                total_car_slots=tot_cars,
-                total_bike_slots=tot_bikes,
-                occupied_car_slots=occ_cars,
-                occupied_bike_slots=occ_bikes,
-                available_car_slots=avail_cars,
-                available_bike_slots=avail_bikes,
-                occupancy_rate=occ_rate,
-                is_paid=r.is_paid or False,
-                price_per_hour=r.price_per_hour or 0,
-                rule_type=r.rule_type or "ALLOWED",
-                rule_description=r.rule_description,
-                earliest_free_time=free_time_str
-            )
-        )
-    return spots_out
+    return [_row_to_parking_spot_out(r) for r in results]
 
 
 @router.get("/spots/{spot_id}", response_model=ParkingSpotOut)
@@ -124,58 +125,25 @@ def get_parking_spot(spot_id: int, db: Session = Depends(get_db)):
     if not row:
         raise HTTPException(status_code=404, detail="Parking spot not found")
 
-    tot_cars = row.total_car_slots or 0
-    tot_bikes = row.total_bike_slots or 0
-    occ_cars = getattr(row, "occupied_car_slots", 0) or 0
-    occ_bikes = getattr(row, "occupied_bike_slots", 0) or 0
-    active_cars = int(row.active_car_bookings)
-    active_bikes = int(row.active_bike_bookings)
-    avail_cars = max(0, tot_cars - occ_cars - active_cars)
-    avail_bikes = max(0, tot_bikes - occ_bikes - active_bikes)
-    tot_cap = tot_cars + tot_bikes
-    tot_occ = occ_cars + occ_bikes + active_cars + active_bikes
-    occ_rate = round((tot_occ / tot_cap) * 100.0, 1) if tot_cap > 0 else 0.0
-
-    free_time_str = None
-    if (avail_cars == 0 or avail_bikes == 0) and row.earliest_end_time:
-        free_time_str = row.earliest_end_time.strftime("%I:%M %p")
-
-    return ParkingSpotOut(
-        id=row.id,
-        name=row.name,
-        city=row.city,
-        address=row.address,
-        latitude=float(row.latitude),
-        longitude=float(row.longitude),
-        total_car_slots=tot_cars,
-        total_bike_slots=tot_bikes,
-        occupied_car_slots=occ_cars,
-        occupied_bike_slots=occ_bikes,
-        available_car_slots=avail_cars,
-        available_bike_slots=avail_bikes,
-        occupancy_rate=occ_rate,
-        is_paid=row.is_paid or False,
-        price_per_hour=row.price_per_hour or 0,
-        rule_type=row.rule_type or "ALLOWED",
-        rule_description=row.rule_description,
-        earliest_free_time=free_time_str
-    )
+    return _row_to_parking_spot_out(row)
 
 
 @router.get("/nearest", response_model=List[ParkingSpotOut])
 def get_nearest_spots(
-    latitude: float = Query(..., description="User latitude"),
-    longitude: float = Query(..., description="User longitude"),
-    vehicle_type: str = Query("car", pattern="^(car|bike)$"),
-    limit: int = Query(3, ge=1, le=10),
+    latitude: float = Query(..., ge=-90, le=90, description="User latitude"),
+    longitude: float = Query(..., ge=-180, le=180, description="User longitude"),
+    vehicle_type: str = Query("all", pattern="^(car|bike|all)$"),
+    limit: int = Query(5, ge=1, le=20),
+    max_distance_km: Optional[float] = Query(None, gt=0, le=5000, description="Optional max radius in km"),
+    city: Optional[str] = Query(None, description="Optional city filter"),
     db: Session = Depends(get_db)
 ):
     """
-    PostGIS Nearest Neighbor query: Finds nearest parking spots where available slots > 0.
-    Uses ST_DistanceSphere for accurate real-world distance in meters.
+    PostGIS Nearest Neighbor query: Finds nearest legal parking spots with live open slots.
+    Supports car, bike, or all vehicle types using ST_DistanceSphere in kilometers.
     """
     auto_release_no_shows(db)
-    query_sql = f"""
+    query_sql = """
         SELECT 
             p.id,
             p.name,
@@ -193,61 +161,43 @@ def get_nearest_spots(
             p.rule_description,
             (ST_DistanceSphere(p.location::geometry, ST_SetSRID(ST_Point(:lng, :lat), 4326)) / 1000.0) AS distance_km,
             COALESCE(SUM(CASE WHEN b.vehicle_type = 'car' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0) AS active_car_bookings,
-            COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0) AS active_bike_bookings
+            COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0) AS active_bike_bookings,
+            MIN(CASE WHEN b.status = 'active' AND b.end_time > NOW() THEN b.end_time ELSE NULL END) AS earliest_end_time
         FROM parking_spots p
         LEFT JOIN active_bookings b ON p.id = b.spot_id
         WHERE p.rule_type != 'NO_PARKING'
+          AND (:city IS NULL OR LOWER(p.city) = LOWER(:city) OR (LOWER(:city) = 'goa' AND LOWER(p.city) = 'panaji'))
+          AND (:max_dist IS NULL OR (ST_DistanceSphere(p.location::geometry, ST_SetSRID(ST_Point(:lng, :lat), 4326)) / 1000.0) <= :max_dist)
         GROUP BY p.id, p.name, p.city, p.address, p.location, p.total_car_slots, p.total_bike_slots, p.occupied_car_slots, p.occupied_bike_slots, p.is_paid, p.price_per_hour, p.rule_type, p.rule_description
         HAVING (
-            CASE WHEN '{vehicle_type}' = 'car'
-                 THEN (p.total_car_slots - COALESCE(p.occupied_car_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'car' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
-                 ELSE (p.total_bike_slots - COALESCE(p.occupied_bike_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
+            CASE
+                WHEN :vehicle_type = 'car'
+                    THEN (p.total_car_slots - COALESCE(p.occupied_car_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'car' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
+                WHEN :vehicle_type = 'bike'
+                    THEN (p.total_bike_slots - COALESCE(p.occupied_bike_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
+                ELSE (
+                    GREATEST(0, p.total_car_slots - COALESCE(p.occupied_car_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'car' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
+                    + GREATEST(0, p.total_bike_slots - COALESCE(p.occupied_bike_slots, 0) - COALESCE(SUM(CASE WHEN b.vehicle_type = 'bike' AND b.status = 'active' AND b.end_time > NOW() THEN 1 ELSE 0 END), 0))
+                )
             END
         ) > 0
-        ORDER BY distance_km ASC
+        ORDER BY distance_km ASC, p.id ASC
         LIMIT :limit;
     """
 
-    results = db.execute(text(query_sql), {"lat": latitude, "lng": longitude, "limit": limit}).fetchall()
+    results = db.execute(
+        text(query_sql),
+        {
+            "lat": latitude,
+            "lng": longitude,
+            "vehicle_type": vehicle_type,
+            "limit": limit,
+            "max_dist": max_distance_km,
+            "city": city,
+        },
+    ).fetchall()
     db.rollback()
-
-    spots_out = []
-    for r in results:
-        tot_cars = r.total_car_slots or 0
-        tot_bikes = r.total_bike_slots or 0
-        occ_cars = getattr(r, "occupied_car_slots", 0) or 0
-        occ_bikes = getattr(r, "occupied_bike_slots", 0) or 0
-        active_cars = int(r.active_car_bookings)
-        active_bikes = int(r.active_bike_bookings)
-        avail_cars = max(0, tot_cars - occ_cars - active_cars)
-        avail_bikes = max(0, tot_bikes - occ_bikes - active_bikes)
-        tot_cap = tot_cars + tot_bikes
-        tot_occ = occ_cars + occ_bikes + active_cars + active_bikes
-        occ_rate = round((tot_occ / tot_cap) * 100.0, 1) if tot_cap > 0 else 0.0
-
-        spots_out.append(
-            ParkingSpotOut(
-                id=r.id,
-                name=r.name,
-                city=r.city,
-                address=r.address,
-                latitude=float(r.latitude),
-                longitude=float(r.longitude),
-                total_car_slots=tot_cars,
-                total_bike_slots=tot_bikes,
-                occupied_car_slots=occ_cars,
-                occupied_bike_slots=occ_bikes,
-                available_car_slots=avail_cars,
-                available_bike_slots=avail_bikes,
-                occupancy_rate=occ_rate,
-                is_paid=r.is_paid or False,
-                price_per_hour=r.price_per_hour or 0,
-                rule_type=r.rule_type or "ALLOWED",
-                rule_description=r.rule_description,
-                distance_km=round(float(r.distance_km), 2)
-            )
-        )
-    return spots_out
+    return [_row_to_parking_spot_out(r, distance_km=r.distance_km) for r in results]
 
 
 @router.post("/spots", response_model=ParkingSpotOut, status_code=status.HTTP_201_CREATED)

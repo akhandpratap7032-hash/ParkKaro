@@ -203,6 +203,18 @@
     .splash-logo-enter {
       animation: splash-logo-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+    @keyframes user-loc-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45), 0 2px 6px rgba(15, 23, 42, 0.3); }
+      50% { box-shadow: 0 0 0 10px rgba(37, 99, 235, 0), 0 2px 6px rgba(15, 23, 42, 0.3); }
+    }
+    .user-location-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #2563EB;
+      border: 3px solid #FFFFFF;
+      animation: user-loc-pulse 2s infinite;
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -319,17 +331,27 @@
   <!-- ================= SEARCH & FILTER BAR ROW ================= -->
   <section class="w-full bg-white border-b border-[#E5E7EB]">
     <form onsubmit="handleSearchSubmit(event)" class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pt-3 pb-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
-      <!-- City Search / Filter -->
-      <div class="lg:col-span-4 relative flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
-        <i data-lucide="map-pin" class="w-4 h-4 text-slate-500 shrink-0 mr-2.5"></i>
+      <!-- City / Location Search + GPS Button -->
+      <div class="lg:col-span-4 relative flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl pl-3.5 pr-1.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+        <i data-lucide="map-pin" class="w-4 h-4 text-slate-500 shrink-0 mr-2"></i>
         <input
           type="text"
           id="citySearchInput"
           list="cityOptionsList"
           oninput="handleCityInput(this.value)"
-          placeholder="e.g. Indore, Chandigarh, Goa, Panaji"
-          class="w-full bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none"
+          placeholder="City or area (e.g. Indore, Rajwada, Sector 17)"
+          class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1.5"
         />
+        <button
+          type="button"
+          id="useMyLocationBtn"
+          onclick="requestUserLocation({ manual: true, flyToOnFirstFix: true })"
+          title="Use my current GPS location to find nearby parking"
+          class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FFF8DC] hover:bg-[#FFCA20] text-[#111827] border border-[#FFCA20] text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <i id="useMyLocationIcon" data-lucide="locate-fixed" class="w-3.5 h-3.5 text-[#1C4178]"></i>
+          <span id="useMyLocationText">Near Me</span>
+        </button>
         <datalist id="cityOptionsList">
           <option value="All Cities"></option>
           <option value="Indore"></option>
@@ -457,6 +479,11 @@
       <span id="statBikeSlots" class="sr-only">0</span>
       <span id="statDangerZones" class="sr-only">0</span>
 
+      <!-- Smart Nearby Parking Suggestions Panel (driven by GPS / Pin / Area) -->
+      <div id="nearbySuggestionsPanel" class="shrink-0 border-b border-[#E5E7EB] bg-gradient-to-b from-[#FFFDF3] to-white px-3 sm:px-4 py-2.5">
+        <!-- Rendered dynamically by renderNearbySuggestions() -->
+      </div>
+
       <!-- Scrollable Cards Container -->
       <div id="spotsContainer" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#FAFBFC]">
         <!-- Rendered dynamically -->
@@ -467,8 +494,22 @@
     <section class="flex-1 relative min-h-[460px] lg:h-[calc(100vh-134px)] bg-[#EEF2F6]">
       <div id="map" class="w-full h-full z-0 street-vibrant-tiles"></div>
 
-      <!-- Top-Right Clean Layer Toggle: Street | Satellite -->
+      <!-- Pin Selection Helper Banner (visible only while Drop Pin mode is active) -->
+      <div id="mapPinBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-[410] bg-[#1C4178] text-white px-4 py-2 rounded-full shadow-lg border border-[#FFCA20] flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#FFCA20] animate-bounce"></i>
+        <span>Tap anywhere on the map to set your location</span>
+        <button type="button" onclick="togglePinSelectMode(false)" class="ml-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-extrabold uppercase">Cancel</button>
+      </div>
+
+      <!-- Top-Right Clean Layer & Pin Toggle: Pin | Street | Satellite -->
       <div class="absolute top-4 right-4 z-[400] bg-white rounded-xl border border-slate-200 shadow-md p-1 flex items-center gap-1">
+        <button id="mapPinModeBtn" type="button" onclick="togglePinSelectMode()"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:bg-[#FFF8DC] hover:text-[#111827]"
+          title="Tap anywhere on the map to find parking near that spot">
+          <i data-lucide="crosshair" class="w-3.5 h-3.5 text-[#1C4178]"></i>
+          <span class="hidden sm:inline">Drop Pin</span>
+        </button>
+        <div class="w-px h-4 bg-slate-200"></div>
         <button id="mapLayerStreetBtn" type="button" onclick="switchMapLayer('street')"
           class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm">
           <i data-lucide="map" class="w-3.5 h-3.5"></i>
@@ -481,7 +522,14 @@
         </button>
       </div>
 
-      <!-- Bottom-Right Stacked Zoom Controls (+ / -) -->
+      <!-- Bottom-Right My Location + Stacked Zoom Controls (+ / -) -->
+      <div class="absolute bottom-28 right-4 z-[400]">
+        <button id="mapLocateBtn" type="button" onclick="requestUserLocation({ manual: true, flyToOnFirstFix: true })"
+          class="w-9 h-9 bg-white hover:bg-[#FFF8DC] active:bg-[#FFCA20] border border-slate-200 rounded-xl shadow-md text-[#1C4178] flex items-center justify-center transition-colors"
+          title="Use my live GPS location" aria-label="Use my live GPS location">
+          <i data-lucide="locate-fixed" class="w-4 h-4"></i>
+        </button>
+      </div>
       <div class="absolute bottom-6 right-4 z-[400] bg-white border border-slate-200 rounded-xl shadow-md overflow-hidden flex flex-col divide-y divide-slate-200">
         <button type="button" onclick="leafletMap && leafletMap.zoomIn()"
           class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors" title="Zoom in" aria-label="Zoom in">
@@ -1007,7 +1055,21 @@
       Goa: { lat: 15.4989, lng: 73.8278 },
       Panaji: { lat: 15.4958, lng: 73.8278 }
     };
-    const userLocation = { lat: 22.7196, lng: 75.8577 };
+    let userLocation = {
+      lat: 22.7196,
+      lng: 75.8577,
+      isActive: false,
+      source: 'default',
+      label: 'Indore Central',
+      accuracy: null
+    };
+    let userLocationLayerGroup = null;
+    let nearbySuggestions = [];
+    let isLocatingUser = false;
+    let isFetchingNearby = false;
+    let locationErrorMsg = '';
+    let pinSelectMode = false;
+    let nearbyFetchSeq = 0;
 
     // Map Layers Setup (Street vs Satellite)
     let currentMapLayer = 'street';
@@ -1075,6 +1137,7 @@
 
       markersLayerGroup = L.layerGroup().addTo(leafletMap);
       streetLinesLayerGroup = L.layerGroup().addTo(leafletMap);
+      userLocationLayerGroup = L.layerGroup().addTo(leafletMap);
 
       streetTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -1091,6 +1154,20 @@
       leafletMap.on('zoomend moveend', () => {
         updateVisibleMarkers();
       });
+
+      leafletMap.on('click', (e) => {
+        if (!pinSelectMode || !e || !e.latlng) return;
+        togglePinSelectMode(false);
+        setUserCoordinates(e.latlng.lat, e.latlng.lng, {
+          source: 'pin',
+          label: 'Pinned Map Location',
+          flyTo: true,
+          resetCityIfNeeded: true
+        });
+        resolveReverseLabel(e.latlng.lat, e.latlng.lng);
+      });
+
+      renderUserLocationMarker();
     }
 
     function classifySpotMarker(spot, isSelected = false) {
@@ -1173,7 +1250,553 @@
                 Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
                 Math.sin(dLon/2) * Math.sin(dLon/2);
       const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-      return (R * c).toFixed(1);
+      return (R * c).toFixed(2);
+    }
+
+    function formatDistance(kmVal) {
+      const km = Number(kmVal) || 0;
+      if (km < 1) {
+        const meters = Math.max(10, Math.round((km * 1000) / 10) * 10);
+        return `${meters} m`;
+      }
+      if (km < 100) return `${km.toFixed(1)} km`;
+      return `${Math.round(km)} km`;
+    }
+
+    function formatEta(kmVal) {
+      const km = Number(kmVal) || 0;
+      if (km <= 0.35) return `${Math.max(1, Math.round(km * 12))} min walk`;
+      if (km <= 50) return `~${Math.max(2, Math.round(km * 2.4))} min drive`;
+      return `${Math.round(km)} km away`;
+    }
+
+    function getActiveAnchor() {
+      if (userLocation && userLocation.isActive) {
+        return { lat: userLocation.lat, lng: userLocation.lng, isUser: true };
+      }
+      const fallback = CITY_ANCHORS[currentCityFilter] || userLocation;
+      return { lat: fallback.lat, lng: fallback.lng, isUser: false };
+    }
+
+    function updateLocationButtonUI() {
+      const btn = document.getElementById('useMyLocationBtn');
+      const icon = document.getElementById('useMyLocationIcon');
+      const txt = document.getElementById('useMyLocationText');
+      const mapBtn = document.getElementById('mapLocateBtn');
+
+      if (btn && txt) {
+        if (isLocatingUser) {
+          btn.className = 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1C4178] text-white border border-[#1C4178] text-[11px] font-extrabold transition-colors cursor-wait whitespace-nowrap';
+          txt.innerText = 'Locating...';
+        } else if (userLocation.isActive && userLocation.source === 'gps') {
+          btn.className = 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white border border-blue-600 text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap';
+          txt.innerText = 'GPS Active';
+        } else {
+          btn.className = 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FFF8DC] hover:bg-[#FFCA20] text-[#111827] border border-[#FFCA20] text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap';
+          txt.innerText = 'Near Me';
+        }
+      }
+      if (icon) {
+        icon.classList.toggle('animate-spin', isLocatingUser);
+        icon.classList.toggle('text-white', isLocatingUser || (userLocation.isActive && userLocation.source === 'gps'));
+        icon.classList.toggle('text-[#1C4178]', !(isLocatingUser || (userLocation.isActive && userLocation.source === 'gps')));
+      }
+      if (mapBtn) {
+        mapBtn.classList.toggle('bg-blue-600', userLocation.isActive && userLocation.source === 'gps');
+        mapBtn.classList.toggle('text-white', userLocation.isActive && userLocation.source === 'gps');
+        mapBtn.classList.toggle('bg-white', !(userLocation.isActive && userLocation.source === 'gps'));
+        mapBtn.classList.toggle('text-[#1C4178]', !(userLocation.isActive && userLocation.source === 'gps'));
+      }
+    }
+
+    function togglePinSelectMode(forceState) {
+      pinSelectMode = typeof forceState === 'boolean' ? forceState : !pinSelectMode;
+      const banner = document.getElementById('mapPinBanner');
+      const pinBtn = document.getElementById('mapPinModeBtn');
+      const mapEl = document.getElementById('map');
+
+      if (banner) banner.classList.toggle('hidden', !pinSelectMode);
+      if (pinBtn) {
+        pinBtn.className = pinSelectMode
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FFCA20] text-[#111827] shadow-sm'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:bg-[#FFF8DC] hover:text-[#111827]';
+      }
+      if (mapEl) {
+        mapEl.style.cursor = pinSelectMode ? 'crosshair' : '';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderUserLocationMarker() {
+      if (!leafletMap || !userLocationLayerGroup) return;
+      userLocationLayerGroup.clearLayers();
+      if (!userLocation.isActive) return;
+
+      if (userLocation.accuracy && Number(userLocation.accuracy) > 0) {
+        L.circle([userLocation.lat, userLocation.lng], {
+          radius: Math.min(Number(userLocation.accuracy), 800),
+          color: '#2563EB',
+          fillColor: '#3B82F6',
+          fillOpacity: 0.12,
+          weight: 1.5,
+          interactive: false
+        }).addTo(userLocationLayerGroup);
+      }
+
+      const icon = L.divIcon({
+        html: '<div class="user-location-dot" title="Your location"></div>',
+        className: 'user-location-pin-wrap',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+
+      const marker = L.marker([userLocation.lat, userLocation.lng], { icon, zIndexOffset: 2000 });
+      marker.bindPopup(`
+        <div class="p-2.5 min-w-[175px]">
+          <p class="text-[10px] font-black uppercase tracking-wider text-blue-600 mb-0.5">${userLocation.source === 'gps' ? 'Live GPS Location' : 'Selected Location'}</p>
+          <p class="text-xs font-extrabold text-[#111827] mb-1">${escapeHtml(userLocation.label)}</p>
+          <p class="text-[10px] text-slate-500 font-mono">${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}</p>
+        </div>
+      `);
+      marker.addTo(userLocationLayerGroup);
+    }
+
+    function getLocalNearestFallback(lat, lng, vehType, limit = 4) {
+      return allSpots
+        .filter((s) => {
+          if ((s.rule_type || '').toUpperCase() === 'NO_PARKING') return false;
+          if (vehType === 'car') return (s.available_car_slots || 0) > 0;
+          if (vehType === 'bike') return (s.available_bike_slots || 0) > 0;
+          return ((s.available_car_slots || 0) + (s.available_bike_slots || 0)) > 0;
+        })
+        .map((s) => ({
+          ...s,
+          distance_km: parseFloat(calcDistanceKm(lat, lng, s.latitude, s.longitude))
+        }))
+        .sort((a, b) => a.distance_km - b.distance_km)
+        .slice(0, limit);
+    }
+
+    async function resolveReverseLabel(lat, lng) {
+      if (allSpots.length > 0) {
+        const nearestAny = allSpots
+          .map((s) => ({ s, d: parseFloat(calcDistanceKm(lat, lng, s.latitude, s.longitude)) }))
+          .sort((a, b) => a.d - b.d)[0];
+        if (nearestAny && nearestAny.d <= 8) {
+          userLocation.label = `${nearestAny.s.city} (${nearestAny.s.name.slice(0, 28)})`;
+          renderNearbySuggestions();
+        }
+      }
+
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 4000);
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=15`,
+          { signal: ctrl.signal }
+        );
+        clearTimeout(tid);
+        if (!res.ok) return;
+        const data = await res.json();
+        const addr = (data && data.address) || {};
+        const place = addr.suburb || addr.neighbourhood || addr.road || addr.city || addr.town || addr.state_district;
+        const cityPart = addr.city || addr.town || addr.state_district || '';
+        const pretty = place && cityPart && place !== cityPart
+          ? `${place}, ${cityPart}`
+          : (place || cityPart || '');
+        if (pretty && userLocation.isActive) {
+          userLocation.label = pretty;
+          try { sessionStorage.setItem('parkkaro_user_location', JSON.stringify(userLocation)); } catch (_) {}
+          renderNearbySuggestions();
+          renderUserLocationMarker();
+        }
+      } catch (_) {}
+    }
+
+    async function fetchNearbySuggestions(options = {}) {
+      if (!userLocation.isActive) {
+        nearbySuggestions = [];
+        renderNearbySuggestions();
+        return;
+      }
+
+      const seq = ++nearbyFetchSeq;
+      const veh = currentVehicleFilter === 'car' || currentVehicleFilter === 'bike' ? currentVehicleFilter : 'all';
+
+      // Show instant local distance candidates immediately while PostGIS /nearest responds
+      const instantFallback = getLocalNearestFallback(userLocation.lat, userLocation.lng, veh, 4);
+      if (instantFallback.length > 0) {
+        nearbySuggestions = instantFallback;
+        renderNearbySuggestions();
+      }
+
+      isFetchingNearby = true;
+      if (!instantFallback.length) renderNearbySuggestions();
+
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/nearest?latitude=${encodeURIComponent(userLocation.lat)}&longitude=${encodeURIComponent(userLocation.lng)}&vehicle_type=${veh}&limit=5`,
+          { cache: 'no-store' }
+        );
+        if (seq !== nearbyFetchSeq) return;
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            nearbySuggestions = data;
+          } else {
+            nearbySuggestions = getLocalNearestFallback(userLocation.lat, userLocation.lng, veh, 4);
+          }
+        }
+      } catch (_) {
+        if (seq === nearbyFetchSeq) {
+          nearbySuggestions = getLocalNearestFallback(userLocation.lat, userLocation.lng, veh, 4);
+        }
+      } finally {
+        if (seq === nearbyFetchSeq) {
+          isFetchingNearby = false;
+          renderNearbySuggestions();
+          if (options.fitNearbyOnLoad && leafletMap && nearbySuggestions.length > 0 && nearbySuggestions[0].distance_km <= 50) {
+            const topPts = nearbySuggestions.slice(0, 3).map((s) => [s.latitude, s.longitude]);
+            topPts.push([userLocation.lat, userLocation.lng]);
+            leafletMap.fitBounds(L.latLngBounds(topPts), { padding: [65, 65], maxZoom: 15, animate: true });
+          }
+        }
+      }
+    }
+
+    async function setUserCoordinates(lat, lng, options = {}) {
+      const cleanLat = Number(lat);
+      const cleanLng = Number(lng);
+      if (!Number.isFinite(cleanLat) || !Number.isFinite(cleanLng)) return;
+
+      userLocation = {
+        lat: cleanLat,
+        lng: cleanLng,
+        isActive: true,
+        source: options.source || 'gps',
+        label: options.label || 'Your Location',
+        accuracy: options.accuracy || null
+      };
+      isLocatingUser = false;
+      locationErrorMsg = '';
+      selectedSpot = null;
+      currentSortBy = 'closest';
+
+      if (options.resetCityIfNeeded !== false && currentCityFilter !== 'All') {
+        const cityAnchor = CITY_ANCHORS[currentCityFilter];
+        if (cityAnchor && parseFloat(calcDistanceKm(cleanLat, cleanLng, cityAnchor.lat, cityAnchor.lng)) > 60) {
+          currentCityFilter = 'All';
+          currentCitySearchText = '';
+          const cityInput = document.getElementById('citySearchInput');
+          if (cityInput) cityInput.value = '';
+          updateLandmarkPills('All');
+        }
+      }
+
+      try { sessionStorage.setItem('parkkaro_user_location', JSON.stringify(userLocation)); } catch (_) {}
+
+      updateLocationButtonUI();
+      renderUserLocationMarker();
+
+      const localTop = getLocalNearestFallback(cleanLat, cleanLng, currentVehicleFilter, 3);
+      if (options.flyTo !== false && leafletMap) {
+        if (localTop.length > 0 && localTop[0].distance_km <= 50) {
+          const pts = localTop.map((s) => [s.latitude, s.longitude]);
+          pts.push([cleanLat, cleanLng]);
+          leafletMap.fitBounds(L.latLngBounds(pts), { padding: [65, 65], maxZoom: 15, animate: true });
+        } else {
+          leafletMap.flyTo([cleanLat, cleanLng], 14, { duration: 0.9 });
+        }
+      }
+
+      renderUI();
+      await fetchNearbySuggestions({ fitNearbyOnLoad: options.flyTo !== false });
+    }
+
+    function clearUserLocation() {
+      userLocation = {
+        lat: 22.7196,
+        lng: 75.8577,
+        isActive: false,
+        source: 'default',
+        label: 'Indore Central',
+        accuracy: null
+      };
+      nearbySuggestions = [];
+      isLocatingUser = false;
+      locationErrorMsg = '';
+      try {
+        sessionStorage.removeItem('parkkaro_user_location');
+        sessionStorage.setItem('parkkaro_loc_dismissed', '1');
+      } catch (_) {}
+      updateLocationButtonUI();
+      renderUserLocationMarker();
+      renderUI();
+    }
+
+    function quickJumpCityForNearby(cityName) {
+      const anchor = CITY_ANCHORS[cityName];
+      if (!anchor) return;
+      currentCityFilter = cityName;
+      currentCitySearchText = '';
+      const cityInput = document.getElementById('citySearchInput');
+      if (cityInput) cityInput.value = cityName;
+      updateLandmarkPills(cityName);
+      setUserCoordinates(anchor.lat, anchor.lng, {
+        source: 'preset',
+        label: `${cityName} Center`,
+        flyTo: true,
+        resetCityIfNeeded: false
+      });
+    }
+
+    function requestUserLocation(options = {}) {
+      if (!navigator.geolocation) {
+        isLocatingUser = false;
+        locationErrorMsg = 'GPS geolocation is not supported in this browser. Use Drop Pin or search your area.';
+        updateLocationButtonUI();
+        renderNearbySuggestions();
+        if (options.manual) showToast(locationErrorMsg, 'warning');
+        return;
+      }
+
+      try { sessionStorage.removeItem('parkkaro_loc_dismissed'); } catch (_) {}
+      isLocatingUser = true;
+      locationErrorMsg = '';
+      updateLocationButtonUI();
+      renderNearbySuggestions();
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          setUserCoordinates(latitude, longitude, {
+            source: 'gps',
+            label: 'Your Live Location',
+            accuracy,
+            flyTo: options.flyToOnFirstFix !== false,
+            resetCityIfNeeded: true
+          });
+          resolveReverseLabel(latitude, longitude);
+          if (options.manual) {
+            showToast('Location locked! Showing closest open parking spots.', 'success');
+          }
+        },
+        (err) => {
+          isLocatingUser = false;
+          if (err && err.code === 1) {
+            locationErrorMsg = 'Location permission denied. Tap Drop Pin or enter your area above.';
+          } else if (err && err.code === 3) {
+            locationErrorMsg = 'Location lookup timed out. Tap Near Me again or Drop Pin on the map.';
+          } else {
+            locationErrorMsg = 'Unable to read GPS signal. Tap Drop Pin or search your city/area.';
+          }
+          updateLocationButtonUI();
+          renderNearbySuggestions();
+          if (options.manual) {
+            showToast(locationErrorMsg, 'warning');
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 9000,
+          maximumAge: 60000
+        }
+      );
+    }
+
+    async function geocodeAndSuggestLocation(rawQuery) {
+      const q = (rawQuery || '').trim();
+      if (!q) return;
+      const lower = q.toLowerCase();
+
+      // Match against our live dataset first (0 ms)
+      const localMatch = allSpots.find((s) =>
+        (s.name && s.name.toLowerCase().includes(lower)) ||
+        (s.address && s.address.toLowerCase().includes(lower))
+      );
+      if (localMatch) {
+        currentCitySearchText = '';
+        currentSearchQuery = '';
+        await setUserCoordinates(localMatch.latitude, localMatch.longitude, {
+          source: 'search',
+          label: `Near ${q}`,
+          flyTo: true,
+          resetCityIfNeeded: false
+        });
+        return;
+      }
+
+      // Nominatim forward geocode fallback for arbitrary streets/neighborhoods in India
+      try {
+        isLocatingUser = true;
+        renderNearbySuggestions();
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 4500);
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=1&q=${encodeURIComponent(q)}`,
+          { signal: ctrl.signal }
+        );
+        clearTimeout(tid);
+        if (res.ok) {
+          const hits = await res.json();
+          if (Array.isArray(hits) && hits.length > 0) {
+            const hit = hits[0];
+            currentCityFilter = 'All';
+            currentCitySearchText = '';
+            const shortName = (hit.display_name || q).split(',').slice(0, 2).join(', ');
+            await setUserCoordinates(parseFloat(hit.lat), parseFloat(hit.lon), {
+              source: 'search',
+              label: shortName,
+              flyTo: true,
+              resetCityIfNeeded: false
+            });
+            return;
+          }
+        }
+      } catch (_) {
+      } finally {
+        isLocatingUser = false;
+        renderNearbySuggestions();
+      }
+    }
+
+    function renderNearbySuggestions() {
+      const panel = document.getElementById('nearbySuggestionsPanel');
+      if (!panel) return;
+
+      if (isLocatingUser) {
+        panel.innerHTML = `
+          <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-blue-50/80 border border-blue-200">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-600 animate-ping shrink-0"></span>
+              <span class="text-xs font-bold text-[#1C4178] truncate">Detecting your location for nearby parking...</span>
+            </div>
+            <button type="button" onclick="togglePinSelectMode(true)" class="text-[11px] font-extrabold text-[#1C4178] underline shrink-0">Drop Pin</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (!userLocation.isActive) {
+        panel.innerHTML = `
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-black uppercase tracking-wider text-[#1C4178] flex items-center gap-1.5">
+                  <i data-lucide="compass" class="w-3.5 h-3.5 text-[#FFCA20]"></i> Suggest Nearby Parking
+                </p>
+                <p class="text-[11px] text-[#5A6270] truncate mt-0.5">
+                  ${locationErrorMsg ? escapeHtml(locationErrorMsg) : 'Share your location to get closest open slots & distance.'}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="requestUserLocation({ manual: true, flyToOnFirstFix: true })"
+                class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer">
+                <i data-lucide="locate-fixed" class="w-3.5 h-3.5 text-[#1C4178]"></i> Use My Location
+              </button>
+              <button type="button" onclick="togglePinSelectMode(true)"
+                class="py-1.5 px-2.5 rounded-lg bg-[#F4F5F7] hover:bg-slate-200 text-[#1C4178] border border-slate-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Pin Map
+              </button>
+            </div>
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const suggestions = nearbySuggestions.length > 0
+        ? nearbySuggestions
+        : getLocalNearestFallback(userLocation.lat, userLocation.lng, currentVehicleFilter, 4);
+
+      const topSpot = suggestions[0] || null;
+      const topDist = topSpot ? (topSpot.distance_km != null ? Number(topSpot.distance_km) : parseFloat(calcDistanceKm(userLocation.lat, userLocation.lng, topSpot.latitude, topSpot.longitude))) : null;
+      const isFarFromCoverage = topDist !== null && topDist > 50;
+
+      const headerHtml = `
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full ${userLocation.source === 'gps' ? 'bg-blue-600 animate-pulse' : 'bg-emerald-500'} shrink-0"></span>
+            <span class="text-[11px] font-black uppercase tracking-wider text-[#1C4178] shrink-0">Suggested Nearby</span>
+            <span class="text-[11px] font-semibold text-[#5A6270] truncate">· ${escapeHtml(userLocation.label)}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="requestUserLocation({ manual: true, flyToOnFirstFix: true })" title="Refresh GPS location"
+              class="p-1 rounded-md hover:bg-slate-100 text-[#1C4178] transition-colors cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            </button>
+            <button type="button" onclick="clearUserLocation()" title="Clear location"
+              class="p-1 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer">
+              <i data-lucide="x" class="w-3 h-3"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      if (!topSpot) {
+        panel.innerHTML = headerHtml + `
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold">
+            ${isFetchingNearby ? 'Finding open parking slots near you...' : 'No open spots matched right now. Try switching Vehicle Type to All.'}
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const farWarningHtml = isFarFromCoverage ? `
+        <div class="mb-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+          <div class="font-bold">Closest zone is ${formatDistance(topDist)} away (${escapeHtml(topSpot.city)})</div>
+          <div class="flex items-center gap-1 flex-wrap mt-1">
+            <span class="text-[10px] text-amber-800">Preview nearby in:</span>
+            <button type="button" onclick="quickJumpCityForNearby('Indore')" class="px-1.5 py-0.5 rounded bg-white border border-amber-300 font-bold text-[10px] hover:bg-[#FFCA20]">Indore</button>
+            <button type="button" onclick="quickJumpCityForNearby('Chandigarh')" class="px-1.5 py-0.5 rounded bg-white border border-amber-300 font-bold text-[10px] hover:bg-[#FFCA20]">Chandigarh</button>
+            <button type="button" onclick="quickJumpCityForNearby('Goa')" class="px-1.5 py-0.5 rounded bg-white border border-amber-300 font-bold text-[10px] hover:bg-[#FFCA20]">Goa</button>
+          </div>
+        </div>
+      ` : '';
+
+      const rateLabel = Number(topSpot.price_per_hour) > 0
+        ? `₹${topSpot.price_per_hour}/hr`
+        : (topSpot.is_paid ? 'PAID' : 'FREE');
+
+      const heroCardHtml = `
+        <div onclick="focusSpot(${topSpot.id})"
+          class="p-2.5 rounded-xl bg-[#FFF8DC]/80 hover:bg-[#FFF8DC] border border-[#FFCA20] cursor-pointer transition-all shadow-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-[#1C4178] text-[#FFCA20] text-[9px] font-black uppercase tracking-wider">#1 Best Match</span>
+                <span class="text-[11px] font-mono font-extrabold text-emerald-700">${formatDistance(topDist)} · ${formatEta(topDist)}</span>
+              </div>
+              <h4 class="text-xs sm:text-[13px] font-extrabold text-[#111827] truncate mt-1">${escapeHtml(topSpot.name)}</h4>
+              <p class="text-[10px] text-[#5A6270] truncate">${escapeHtml(topSpot.city)} · ${topSpot.available_car_slots} Car / ${topSpot.available_bike_slots} Bike Free · <strong class="text-[#111827]">${rateLabel}</strong></p>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); openBookingModal(${topSpot.id})"
+              class="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] text-[11px] font-black shadow-xs transition-all">
+              Book
+            </button>
+          </div>
+        </div>
+      `;
+
+      const secondaryRows = suggestions.slice(1, 3).map((s, idx) => {
+        const d = s.distance_km != null ? Number(s.distance_km) : parseFloat(calcDistanceKm(userLocation.lat, userLocation.lng, s.latitude, s.longitude));
+        const r = Number(s.price_per_hour) > 0 ? `₹${s.price_per_hour}/hr` : (s.is_paid ? 'Paid' : 'Free');
+        return `
+          <button type="button" onclick="focusSpot(${s.id})"
+            class="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-[#FFCA20] text-left transition-colors cursor-pointer">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-black text-[#1C4178] truncate">#${idx + 2} ${escapeHtml(s.name)}</span>
+              <span class="text-[10px] font-mono font-bold text-emerald-700 shrink-0">${formatDistance(d)}</span>
+            </div>
+            <div class="text-[10px] text-[#5A6270] truncate">${r} · ${s.available_car_slots + s.available_bike_slots} open</div>
+          </button>
+        `;
+      }).join('');
+
+      panel.innerHTML = headerHtml + farWarningHtml + heroCardHtml + (secondaryRows ? `<div class="flex gap-1.5 mt-1.5">${secondaryRows}</div>` : '');
+      if (window.lucide) lucide.createIcons();
     }
 
     async function fetchData() {
@@ -1210,6 +1833,9 @@
         console.warn("API poll notice:", err);
       } finally {
         if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+        if (userLocation.isActive) {
+          fetchNearbySuggestions({ fitNearbyOnLoad: false });
+        }
         renderUI();
       }
     }
@@ -1218,7 +1844,7 @@
     function getFilteredSpots() {
       const ruleFilterEl = document.getElementById('ruleTypeFilter');
       const activeRule = ruleFilterEl ? ruleFilterEl.value : currentRuleFilter;
-      const anchor = CITY_ANCHORS[currentCityFilter] || userLocation;
+      const anchor = getActiveAnchor();
 
       return allSpots.filter(spot => {
         if (currentCityFilter !== "All") {
@@ -1232,9 +1858,11 @@
         }
         if (currentCitySearchText) {
           const c = (spot.city || "").toLowerCase();
+          const n = (spot.name || "").toLowerCase();
+          const a = (spot.address || "").toLowerCase();
           if (currentCitySearchText === "goa") {
-            if (!c.includes("goa") && !c.includes("panaji")) return false;
-          } else if (!c.includes(currentCitySearchText)) {
+            if (!c.includes("goa") && !c.includes("panaji") && !n.includes("goa") && !a.includes("goa")) return false;
+          } else if (!c.includes(currentCitySearchText) && !n.includes(currentCitySearchText) && !a.includes(currentCitySearchText)) {
             return false;
           }
         }
@@ -1282,12 +1910,16 @@
           const diff = Number(a.price_per_hour) - Number(b.price_per_hour);
           if (diff !== 0) return diff;
         } else if (currentSortBy === "closest") {
-          const aUnnamed = /^Unnamed Parking/i.test(a.name || '') ? 1 : 0;
-          const bUnnamed = /^Unnamed Parking/i.test(b.name || '') ? 1 : 0;
-          if (aUnnamed !== bUnnamed) return aUnnamed - bUnnamed;
           const dA = parseFloat(calcDistanceKm(anchor.lat, anchor.lng, a.latitude, a.longitude));
           const dB = parseFloat(calcDistanceKm(anchor.lat, anchor.lng, b.latitude, b.longitude));
-          if (dA !== dB) return dA - dB;
+          if (anchor.isUser) {
+            if (Math.abs(dA - dB) > 0.05) return dA - dB;
+          } else {
+            const aUnnamed = /^Unnamed Parking/i.test(a.name || '') ? 1 : 0;
+            const bUnnamed = /^Unnamed Parking/i.test(b.name || '') ? 1 : 0;
+            if (aUnnamed !== bUnnamed) return aUnnamed - bUnnamed;
+            if (dA !== dB) return dA - dB;
+          }
         }
         return getSpotDisplayPriority(b) - getSpotDisplayPriority(a) || a.id - b.id;
       });
@@ -1313,6 +1945,7 @@
     function renderUI() {
       const filtered = getFilteredSpots();
       updateSortTabUI();
+      updateLocationButtonUI();
 
       document.getElementById('spotsBadgeCount').innerText = filtered.length;
       document.getElementById('statTotalSpots').innerText = allSpots.length;
@@ -1326,6 +1959,7 @@
       document.getElementById('statDangerZones').innerText = dangerZones;
 
       renderActiveSessions();
+      renderNearbySuggestions();
       renderSpotsList(filtered);
       renderMapMarkers(filtered);
 
@@ -1437,6 +2071,8 @@
           : `<span class="text-base sm:text-[17px] font-black text-[#111827]">FREE</span>`;
 
         const hasSlots = spot.available_car_slots > 0 || spot.available_bike_slots > 0;
+        const cardAnchor = getActiveAnchor();
+        const cardDistKm = parseFloat(calcDistanceKm(cardAnchor.lat, cardAnchor.lng, spot.latitude, spot.longitude));
 
         return `
           <div
@@ -1450,7 +2086,10 @@
           >
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">${escapeHtml(spot.city)}</span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">${escapeHtml(spot.city)}</span>
+                  <span class="text-[10px] font-mono font-bold ${cardAnchor.isUser ? 'text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded' : 'text-slate-500'}">· ${formatDistance(cardDistKm)}</span>
+                </div>
                 <h3 class="text-[15px] font-extrabold text-[#111827] leading-snug group-hover:text-[#1C4178] transition-colors">${escapeHtml(spot.name)}</h3>
               </div>
               ${badgeHtml}
@@ -1775,8 +2414,9 @@
         bounds.extend([spot.latitude, spot.longitude]);
       });
 
-      if (!selectedSpot && spots.length > 0) {
+      if (!selectedSpot && !userLocation.isActive && !window._parkkaroMapFitted && spots.length > 0) {
         leafletMap.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+        window._parkkaroMapFitted = true;
       }
       updateVisibleMarkers();
 
@@ -1833,8 +2473,8 @@
       document.getElementById('bottomCardName').innerText = spot.name;
       document.getElementById('bottomCardAddress').innerText = spot.address || 'Central City Area';
 
-      const dist = calcDistanceKm(userLocation.lat, userLocation.lng, spot.latitude, spot.longitude);
-      document.getElementById('bottomCardDistance').innerText = `📍 ${dist} km away`;
+      const distKm = parseFloat(calcDistanceKm(userLocation.lat, userLocation.lng, spot.latitude, spot.longitude));
+      document.getElementById('bottomCardDistance').innerText = `📍 ${formatDistance(distKm)} · ${formatEta(distKm)}`;
 
       const diffElem = document.getElementById('bottomCardDifficulty');
       if (spot.rule_type === 'NO_PARKING') {
@@ -2031,15 +2671,33 @@
 
     function setVehicleFilter(val) {
       currentVehicleFilter = val || 'all';
+      if (userLocation.isActive) {
+        fetchNearbySuggestions({ fitNearbyOnLoad: false });
+      }
       renderUI();
     }
 
-    function handleSearchSubmit(e) {
+    async function handleSearchSubmit(e) {
       if (e) e.preventDefault();
       const cityInput = document.getElementById('citySearchInput');
       const searchInput = document.getElementById('searchInput');
-      if (cityInput) handleCityInput(cityInput.value);
+      const rawCityOrPlace = cityInput ? cityInput.value.trim() : '';
+      const lowerPlace = rawCityOrPlace.toLowerCase();
+      if (cityInput) handleCityInput(rawCityOrPlace);
       if (searchInput) currentSearchQuery = searchInput.value;
+
+      const isBuiltInCity = !rawCityOrPlace || ['all', 'all cities', 'indore', 'chandigarh', 'goa', 'panaji'].includes(lowerPlace);
+      if (rawCityOrPlace && !isBuiltInCity) {
+        await geocodeAndSuggestLocation(rawCityOrPlace);
+        return;
+      }
+      if (searchInput && searchInput.value.trim() && !rawCityOrPlace) {
+        const filtered = getFilteredSpots();
+        if (filtered.length === 0) {
+          await geocodeAndSuggestLocation(searchInput.value.trim());
+          return;
+        }
+      }
       resetMapView();
     }
 
@@ -2359,7 +3017,7 @@
       sendBtn.disabled = true;
       sendBtn.innerText = "Sending...";
       try {
-        const res = await fetch(`${API_BASE_URL}/api/auth/phone/send-otp`, {
+        const res = await fetch('/api/auth/phone/send-otp', {
           method: 'POST',
           headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
@@ -2421,7 +3079,7 @@
       verifyBtn.disabled = true;
       verifyBtn.innerText = "Verifying...";
       try {
-        const res = await fetch(`${API_BASE_URL}/api/auth/phone/verify-otp`, {
+        const res = await fetch('/api/auth/phone/verify-otp', {
           method: 'POST',
           headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
@@ -2993,6 +3651,46 @@
       setTimeout(() => { splash.style.display = 'none'; }, 500);
     }
 
+    async function initUserLocation() {
+      let restored = null;
+      try {
+        const cached = sessionStorage.getItem('parkkaro_user_location');
+        if (cached) restored = JSON.parse(cached);
+      } catch (_) {}
+
+      if (restored && Number.isFinite(restored.lat) && Number.isFinite(restored.lng) && restored.isActive) {
+        await setUserCoordinates(restored.lat, restored.lng, {
+          source: restored.source || 'gps',
+          label: restored.label || 'Your Location',
+          accuracy: restored.accuracy || null,
+          flyTo: true,
+          resetCityIfNeeded: false
+        });
+        if (restored.source === 'gps' && navigator.geolocation) {
+          requestUserLocation({ auto: true, flyToOnFirstFix: false });
+        }
+        return;
+      }
+
+      renderNearbySuggestions();
+      let dismissed = false;
+      try { dismissed = sessionStorage.getItem('parkkaro_loc_dismissed') === '1'; } catch (_) {}
+      if (dismissed || !navigator.geolocation) return;
+
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+        try {
+          const perm = await navigator.permissions.query({ name: 'geolocation' });
+          if (perm && perm.state === 'denied') {
+            locationErrorMsg = 'Location access blocked in browser. Tap Pin Map or search your area.';
+            renderNearbySuggestions();
+            return;
+          }
+        } catch (_) {}
+      }
+
+      requestUserLocation({ auto: true, flyToOnFirstFix: true });
+    }
+
     // Startup
     window.addEventListener('DOMContentLoaded', () => {
       const oauthHash = window.location.hash || '';
@@ -3006,6 +3704,7 @@
       checkVerifiedDriverStatus();
       initMap();
       applyQueryParams();
+      initUserLocation();
       const authReadyPromise = refreshAuthUser();
       fetchData().then(async () => {
         if (window.location.search) resetMapView();

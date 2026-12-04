@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     cookie_samesite: str = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
     login_rate_limit_max: int = int(os.getenv("LOGIN_RATE_LIMIT_MAX", 5))
     login_rate_limit_window_sec: int = int(os.getenv("LOGIN_RATE_LIMIT_WINDOW_SEC", 60))
+    login_attempt_retention_days: int = int(os.getenv("LOGIN_ATTEMPT_RETENTION_DAYS", 2))
     resend_api_key: str = os.getenv("RESEND_API_KEY", "")
     brevo_api_key: str = os.getenv("BREVO_API_KEY", "")
     email_webhook_url: str = os.getenv("EMAIL_WEBHOOK_URL", "")

@@ -21,6 +21,7 @@ from auth.logging_utils import (
     get_recent_server_logs,
     record_audit_action,
 )
+from auth.security import prune_expired_login_attempts
 from database import engine, get_db
 from db_models import ActiveBooking, AuditLog, FeedbackSubmission, LoginAttempt, ParkingSpot, ServerLog, User
 from schemas import AuthUserOut, UserStatusUpdate
@@ -230,6 +231,7 @@ def dev_login_attempts(
     db: Session = Depends(get_db),
 ):
     """Return Supabase-backed login attempt history and latest login attempt summary per user."""
+    prune_expired_login_attempts(db, commit=True)
     q = db.query(LoginAttempt)
     if status_filter:
         q = q.filter(LoginAttempt.status == status_filter.strip().lower())

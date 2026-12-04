@@ -26,6 +26,7 @@ from auth.security import (
     hash_password,
     normalize_phone_lookup,
     phone_lookup_variants,
+    prune_expired_login_attempts_if_due,
     record_failed_login,
     record_login_attempt,
     set_auth_cookie,
@@ -169,6 +170,7 @@ def _record_success_auth_bg(
             rate_limit_active=False,
             commit=True,
         )
+        prune_expired_login_attempts_if_due(bg_db)
     except Exception as exc:
         bg_db.rollback()
         print(f"Background login attempt logging warning: {type(exc).__name__}: {exc}")

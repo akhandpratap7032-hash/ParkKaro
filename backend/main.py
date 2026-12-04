@@ -305,10 +305,25 @@ def _enqueue_server_log(**entry) -> None:
 async def lifespan(app: FastAPI):
     _ensure_log_worker()
     # Startup: Ensure RBAC & observability tables and columns exist without taking unnecessary DDL locks
+    schema_ready = False
     try:
         _ensure_schema_ready()
+        schema_ready = True
     except Exception as e:
         print(f"Schema check warning: {e}")
+
+    # Trim login_attempts older than 2 days on startup so database storage stays bounded
+    if schema_ready:
+        try:
+            from auth.security import prune_expired_login_attempts
+
+            cleanup_db = SessionLocal()
+            try:
+                prune_expired_login_attempts(cleanup_db, commit=True)
+            finally:
+                cleanup_db.close()
+        except Exception as e:
+            print(f"Login attempt cleanup warning: {e}")
 
     # Load ML models in memory
     model_dir = os.path.join(os.path.dirname(__file__), "models")
