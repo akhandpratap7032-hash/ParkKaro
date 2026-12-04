@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text, func
 from datetime import datetime, timezone
 from typing import List, Optional
+import re
 
 from auth.dependencies import require_guard_access
 from database import get_db
@@ -104,6 +105,16 @@ def _calculate_spot_stats(spot: ParkingSpot, db: Session) -> AttendantSpotStats:
     )
 
 
+def _natural_spot_sort_key(spot: AttendantSpotStats):
+    """Natural case-insensitive sort key by spot name, then city and spot_id."""
+    parts = [
+        (0, int(token), "") if token.isdigit() else (1, 0, token.casefold())
+        for token in re.split(r"(\d+)", (spot.name or "").strip())
+        if token
+    ]
+    return (parts, (spot.city or "").strip().casefold(), spot.spot_id)
+
+
 @router.get("/spots", response_model=List[AttendantSpotStats])
 def list_attendant_spots(
     city: Optional[str] = Query(None, description="Filter by city (e.g. Chandigarh)"),
@@ -176,6 +187,7 @@ def list_attendant_spots(
                 recent_events=[]
             )
         )
+    results.sort(key=_natural_spot_sort_key)
     return results
 
 
