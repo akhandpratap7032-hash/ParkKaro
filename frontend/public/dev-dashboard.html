@@ -27,6 +27,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs font-bold">
         <span id="devEmailLabel" class="hidden sm:inline text-blue-100 font-mono"></span>
+        <a id="devGuardShortcut" href="/attendant" class="hidden px-3 py-1.5 rounded-xl bg-[#FFCA20] text-[#111827] font-extrabold">Guard Portal</a>
         <a href="/dashboard" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">User View</a>
         <a href="/" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">Live Map</a>
         <button onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white">Sign Out</button>
@@ -118,6 +119,10 @@
         return false;
       }
       document.getElementById('devEmailLabel').innerText = me.email;
+      const guardBtn = document.getElementById('devGuardShortcut');
+      if (guardBtn) {
+        guardBtn.classList.toggle('hidden', !Boolean(me.can_access_guard_portal));
+      }
       document.getElementById('devContent').classList.remove('hidden');
       return true;
     }

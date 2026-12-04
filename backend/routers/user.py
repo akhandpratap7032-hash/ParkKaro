@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from auth.dependencies import require_role
+from auth.dependencies import is_guard_portal_authorized, require_role
 from database import get_db
 from db_models import ActiveBooking, ParkingSpot, User
 from routers.bookings import auto_release_no_shows
@@ -67,8 +67,10 @@ def user_dashboard(
             )
         )
 
+    user_out = AuthUserOut.model_validate(current_user)
+    user_out.can_access_guard_portal = is_guard_portal_authorized(current_user)
     return {
-        "user": AuthUserOut.model_validate(current_user),
+        "user": user_out,
         "summary": {
             "total_bookings": len(bookings_out),
             "active_bookings": active_count,

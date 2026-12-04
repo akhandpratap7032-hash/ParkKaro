@@ -569,9 +569,34 @@
       }
     }
 
+    function _attendantHeaders(extra = {}) {
+      try {
+        const tok = localStorage.getItem('parkkaro_token');
+        return tok ? { ...extra, 'Authorization': `Bearer ${tok}` } : extra;
+      } catch (_) {
+        return extra;
+      }
+    }
+
+    function _handleUnauthorizedStatus(statusCode) {
+      if (statusCode === 401) {
+        window.location.replace('/auth?tab=login&next=%2Fattendant');
+        return true;
+      }
+      if (statusCode === 403) {
+        window.location.replace('/');
+        return true;
+      }
+      return false;
+    }
+
     async function loadSpots() {
       try {
-        const res = await fetch('/api/attendant/spots');
+        const res = await fetch('/api/attendant/spots', {
+          credentials: 'include',
+          headers: _attendantHeaders()
+        });
+        if (_handleUnauthorizedStatus(res.status)) return;
         if (!res.ok) throw new Error('Failed to load parking spots');
         allSpots = await res.json();
         populateLotDropdown(true);
@@ -596,7 +621,11 @@
       if (refreshIcon) refreshIcon.classList.add('animate-spin');
 
       try {
-        const res = await fetch(`/api/attendant/spot/${currentSpotId}`);
+        const res = await fetch(`/api/attendant/spot/${currentSpotId}`, {
+          credentials: 'include',
+          headers: _attendantHeaders()
+        });
+        if (_handleUnauthorizedStatus(res.status)) return;
         if (!res.ok) throw new Error('Failed to fetch spot stats');
         const data = await res.json();
         updateUI(data);
@@ -742,7 +771,8 @@
         const endpoint = `/api/attendant/${action}`;
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: _attendantHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             spot_id: currentSpotId,
             vehicle_type: vehicle_type,
@@ -751,6 +781,7 @@
           })
         });
 
+        if (_handleUnauthorizedStatus(res.status)) return;
         const body = await res.json();
         if (!res.ok) {
           showToast(body.detail || 'Action failed', 'error');
@@ -782,7 +813,8 @@
       try {
         const res = await fetch('/api/attendant/check-in-booking', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: _attendantHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             booking_id: bookingId,
             spot_id: currentSpotId,
@@ -790,6 +822,7 @@
           })
         });
 
+        if (_handleUnauthorizedStatus(res.status)) return;
         const data = await res.json();
         resultBox.classList.remove('hidden');
         if (!res.ok) {
@@ -827,7 +860,8 @@
       try {
         const res = await fetch('/api/attendant/set-occupancy', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: _attendantHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             spot_id: currentSpotId,
             occupied_car_slots: cars,
@@ -836,6 +870,7 @@
           })
         });
 
+        if (_handleUnauthorizedStatus(res.status)) return;
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Calibration failed');
         updateUI(data);
@@ -846,8 +881,28 @@
       }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
+      try {
+        const authRes = await fetch('/api/auth/me', {
+          credentials: 'include',
+          headers: _attendantHeaders()
+        });
+        if (_handleUnauthorizedStatus(authRes.status)) return;
+        if (!authRes.ok) {
+          window.location.replace('/auth?tab=login&next=%2Fattendant');
+          return;
+        }
+        const me = await authRes.json();
+        const u = me.user || me;
+        if (!(me.can_access_guard_portal || (u && u.can_access_guard_portal))) {
+          window.location.replace('/');
+          return;
+        }
+      } catch (_) {
+        window.location.replace('/auth?tab=login&next=%2Fattendant');
+        return;
+      }
       loadSpots();
       setInterval(refreshData, 8000);
     });

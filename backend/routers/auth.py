@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from auth.dependencies import auth
+from auth.dependencies import auth, is_guard_portal_authorized
 from auth.email_service import (
     UNCONFIGURED_EMAIL_DETAIL,
     EmailDeliveryError,
@@ -91,6 +91,9 @@ def _build_auth_response(
     message: Optional[str] = None,
     token: Optional[str] = None,
 ) -> AuthResponse:
+    guard_allowed = is_guard_portal_authorized(user)
+    user_out = UserOut.from_orm(user)
+    user_out.can_access_guard_portal = guard_allowed
     return AuthResponse(
         id=user.id,
         email=user.email,
@@ -101,10 +104,11 @@ def _build_auth_response(
         is_active=user.is_active,
         is_verified=bool(user.is_verified),
         is_phone_verified=bool(getattr(user, "is_phone_verified", False)),
+        can_access_guard_portal=guard_allowed,
         created_at=user.created_at,
         status=status_value,
         message=message,
-        user=UserOut.from_orm(user),
+        user=user_out,
         token=token,
         verification_code_hint=None,
     )

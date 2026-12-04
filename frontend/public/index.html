@@ -265,7 +265,7 @@
         <nav class="flex items-center gap-4 sm:gap-6 text-[13px] sm:text-sm font-medium text-[#374151]" aria-label="Main navigation">
           <a href="/home" class="hover:text-[#111827] transition-colors whitespace-nowrap">Home</a>
           <a href="/" id="navMapBtn" class="text-[#111827] font-bold border-b-2 border-[#FFCA20] py-1 whitespace-nowrap">Live Map</a>
-          <a href="/attendant" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] text-xs font-extrabold hover:bg-[#FFCA20] transition-colors whitespace-nowrap">Guard Portal</a>
+          <a id="navGuardPortalLink" href="/attendant" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] text-xs font-extrabold hover:bg-[#FFCA20] transition-colors whitespace-nowrap">Guard Portal</a>
           <a href="/home#about" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">About Us</a>
           <a href="/home#safety" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Safety</a>
           <a href="/home#contact" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Contact Us</a>
@@ -2354,19 +2354,35 @@
       fetchData().then(() => {
         if (window.location.search) resetMapView();
       });
-      fetch('/api/auth/me', { credentials: 'include' })
+      const savedAuthToken = (() => {
+        try { return localStorage.getItem('parkkaro_token'); } catch (_) { return null; }
+      })();
+      const authHeaders = savedAuthToken ? { 'Authorization': `Bearer ${savedAuthToken}` } : {};
+      fetch('/api/auth/me', { credentials: 'include', headers: authHeaders })
         .then(r => r.ok ? r.json() : null)
         .then(me => {
           const link = document.getElementById('navAccountLink');
           const txt = document.getElementById('navAccountText');
-          if (me && link && txt) {
-            const user = me.user || me;
+          const guardLink = document.getElementById('navGuardPortalLink');
+          if (!me) {
+            if (guardLink) guardLink.classList.add('hidden');
+            return;
+          }
+          const user = me.user || me;
+          if (link && txt) {
             const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
             link.href = user.role === 'developer' ? '/dev-dashboard' : '/dashboard';
             txt.innerText = firstName || (user.role === 'developer' ? 'Dev Panel' : 'Account');
           }
+          if (guardLink) {
+            const canGuard = Boolean(me.can_access_guard_portal || (user && user.can_access_guard_portal));
+            guardLink.classList.toggle('hidden', !canGuard);
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          const guardLink = document.getElementById('navGuardPortalLink');
+          if (guardLink) guardLink.classList.add('hidden');
+        });
       setInterval(fetchData, 8000);
     });
   </script>

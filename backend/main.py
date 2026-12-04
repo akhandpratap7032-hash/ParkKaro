@@ -12,12 +12,13 @@ if _CURRENT_DIR not in sys.path:
 import anyio
 from fastapi import FastAPI, Depends, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 
+from auth.dependencies import is_guard_portal_authorized, optional_auth
 from auth.logging_utils import extract_client_ip, persist_server_log
 from config import settings
 from database import Base, get_db, engine, SessionLocal
@@ -306,6 +307,7 @@ def health_check(db: Session = Depends(get_db)):
 
 # --- Static UI Mount & PWA Routing ---
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+PRIVATE_PAGES_DIR = Path(__file__).resolve().parent / "private_pages"
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -383,9 +385,35 @@ def serve_dev_dashboard():
 
 @app.get("/attendant", include_in_schema=False)
 @app.get("/guard", include_in_schema=False)
-def serve_attendant_portal():
-    """Serves the ParkKaro on-ground parking attendant & guard operations portal."""
-    attendant_file = STATIC_DIR / "attendant.html"
+def serve_attendant_portal(request: Request, db: Session = Depends(get_db)):
+    """Serves the Guard Portal strictly to allowlisted authenticated operator accounts."""
+    current_user = optional_auth(request, db)
+    if not current_user:
+        return RedirectResponse(
+            url="/auth?tab=login&next=%2Fattendant",
+            status_code=status.HTTP_302_FOUND,
+            headers=_NO_STORE_HEADERS,
+        )
+    if not is_guard_portal_authorized(current_user):
+        return HTMLResponse(
+            content=(
+                "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
+                "<meta name='viewport' content='width=device-width,initial-scale=1.0'>"
+                "<title>Access Restricted — ParkKaro</title></head>"
+                "<body style='font-family:system-ui,-apple-system,sans-serif;background:#fafbfd;color:#111827;"
+                "display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;'>"
+                "<div style='max-width:420px;background:#fff;border:1px solid #e5e7eb;border-radius:20px;padding:28px;text-align:center;"
+                "box-shadow:0 12px 30px rgba(15,23,42,.06);'>"
+                "<h1 style='margin:0 0 8px;font-size:20px;font-weight:800;'>Access Restricted</h1>"
+                "<p style='margin:0 0 20px;font-size:14px;color:#5a6270;'>This operations portal is restricted to authorized ParkKaro operators.</p>"
+                "<a href='/' style='display:inline-block;padding:10px 18px;border-radius:999px;background:#FFCA20;color:#111827;"
+                "font-weight:800;font-size:13px;text-decoration:none;'>Back to Live Map</a>"
+                "</div></body></html>"
+            ),
+            status_code=status.HTTP_403_FORBIDDEN,
+            headers=_NO_STORE_HEADERS,
+        )
+    attendant_file = PRIVATE_PAGES_DIR / "attendant.html"
     if attendant_file.exists():
         return _html_file_response(attendant_file)
     raise HTTPException(status_code=404, detail="attendant.html not found")

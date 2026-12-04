@@ -760,7 +760,7 @@
       <ul class="nav-links">
         <li><a href="/home" class="active">Home</a></li>
         <li><a href="/auth">Sign In / Sign Up</a></li>
-        <li><a href="/attendant" style="font-weight:700;"><span style="background:#FEF08A; color:#854D0E; padding:4px 10px; border-radius:999px; font-size:13px; border:1px solid #FDE047;">Guard Portal</span></a></li>
+        <li id="navGuardPortalItem" style="display:none;"><a href="/attendant" style="font-weight:700;"><span style="background:#FEF08A; color:#854D0E; padding:4px 10px; border-radius:999px; font-size:13px; border:1px solid #FDE047;">Guard Portal</span></a></li>
         <li><a href="#about">About Us</a></li>
         <li><a href="#safety">Safety</a></li>
         <li><a href="#contact">Contact Us</a></li>
@@ -1444,6 +1444,23 @@
           if (e.key === 'Enter') launchParkingSearch();
         });
       }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const guardItem = document.getElementById('navGuardPortalItem');
+      if (!guardItem) return;
+      try {
+        const savedToken = localStorage.getItem('parkkaro_token');
+        const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
+        const res = await fetch('/api/auth/me', { credentials: 'include', headers });
+        if (!res.ok) return;
+        const me = await res.json();
+        const u = me.user || me;
+        const allowed = Boolean(me.can_access_guard_portal || (u && u.can_access_guard_portal));
+        if (allowed) {
+          guardItem.style.display = '';
+        }
+      } catch (_) {}
     });
   </script>
 </body>

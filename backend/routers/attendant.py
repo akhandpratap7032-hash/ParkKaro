@@ -10,6 +10,7 @@ from sqlalchemy import text, func
 from datetime import datetime, timezone
 from typing import List, Optional
 
+from auth.dependencies import require_guard_access
 from database import get_db
 from db_models import ParkingSpot, ActiveBooking, AttendantEvent
 from schemas import (
@@ -22,7 +23,11 @@ from schemas import (
     ParkingSpotOut
 )
 
-router = APIRouter(prefix="/attendant", tags=["attendant"])
+router = APIRouter(
+    prefix="/attendant",
+    tags=["attendant"],
+    dependencies=[Depends(require_guard_access)],
+)
 
 
 def _calculate_spot_stats(spot: ParkingSpot, db: Session) -> AttendantSpotStats:

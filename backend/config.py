@@ -50,6 +50,11 @@ class Settings(BaseSettings):
         "SUPABASE_ANON_KEY",
         "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0",
     ).strip()
+    guard_portal_allowed_emails: str = os.getenv("GUARD_PORTAL_ALLOWED_EMAILS", "parkkaro99@gmail.com")
+
+    @property
+    def guard_allowed_email_set(self):
+        return {email.strip().lower() for email in (self.guard_portal_allowed_emails or "").split(",") if email.strip()}
 
     @property
     def cors_list(self):

@@ -452,6 +452,10 @@
             <button onclick="handleLogout()" class="sm:col-span-1 py-2.5 px-3 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-slate-700 font-bold text-xs uppercase rounded-full transition-all">
               Log Out
             </button>
+            <a href="/attendant" id="loggedInGuardLink" class="hidden sm:col-span-3 py-2.5 px-3 bg-[#FFF8DC] hover:bg-[#FFCA20] border border-[#FFCA20] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4 text-[#1C4178]"></i>
+              <span>Open Guard Portal</span>
+            </a>
           </div>
         </div>
 
@@ -1037,6 +1041,10 @@
       const dashLink = document.getElementById('loggedInDashLink');
       if (dashLink && user && user.role === 'developer') {
         dashLink.href = '/dev-dashboard';
+      }
+      const guardLink = document.getElementById('loggedInGuardLink');
+      if (guardLink) {
+        guardLink.classList.toggle('hidden', !Boolean(user && user.can_access_guard_portal));
       }
       document.getElementById('loggedInUserName').innerText = user.full_name || "Driver";
       document.getElementById('loggedInUserEmail').innerText = user.email;

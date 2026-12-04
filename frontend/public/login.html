@@ -189,11 +189,15 @@
     }
 
     function redirectByRole(role) {
+      if (safeLoginNext) {
+        window.location.href = safeLoginNext;
+        return;
+      }
       if (role === 'developer') {
         window.location.href = '/dev-dashboard';
         return;
       }
-      window.location.href = safeLoginNext || '/dashboard';
+      window.location.href = '/dashboard';
     }
 
     function openForgotPage() {
@@ -272,6 +276,8 @@
           window.location.href = `/auth?tab=verify&email=${encodeURIComponent(targetEmail)}${nextSuffix}`;
           return;
         }
+        if (data.token) localStorage.setItem('parkkaro_token', data.token);
+        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
         redirectByRole(data.role);
       } catch (err) {
         errBox.innerText = err.message || 'Authentication failed';

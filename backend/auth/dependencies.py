@@ -70,3 +70,22 @@ def require_role(*roles: str) -> Callable[[User], User]:
         return current_user
 
     return role_checker
+
+
+def is_guard_portal_authorized(user: Optional[User]) -> bool:
+    """Return True only when the active authenticated user's email is allowlisted for the Guard Portal."""
+    if not user or not user.is_active:
+        return False
+    if not user.is_verified and user.role != "developer":
+        return False
+    return (user.email or "").strip().lower() in settings.guard_allowed_email_set
+
+
+def require_guard_access(current_user: User = Depends(auth)) -> User:
+    """Restrict Guard Portal access strictly to authorized operator email(s)."""
+    if not is_guard_portal_authorized(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden",
+        )
+    return current_user

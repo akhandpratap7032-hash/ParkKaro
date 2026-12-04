@@ -237,6 +237,7 @@ class UserOut(BaseModel):
     is_active: bool = True
     is_verified: bool = False
     is_phone_verified: bool = False
+    can_access_guard_portal: bool = False
     created_at: Optional[datetime] = None
 
     class Config:
@@ -253,6 +254,7 @@ class AuthUserOut(BaseModel):
     is_active: bool = True
     is_verified: bool = False
     is_phone_verified: bool = False
+    can_access_guard_portal: bool = False
     created_at: Optional[datetime] = None
 
     class Config:
@@ -269,6 +271,7 @@ class AuthResponse(BaseModel):
     is_active: bool = True
     is_verified: bool = False
     is_phone_verified: bool = False
+    can_access_guard_portal: bool = False
     created_at: Optional[datetime] = None
     status: str = "success"
     message: Optional[str] = None

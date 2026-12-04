@@ -383,6 +383,48 @@ class RBACSecurityTestSuite(unittest.TestCase):
             )
             self.assertEqual(blocked.status_code, 401)
 
+    def test_09_guard_portal_restricted_to_parkkaro99_only(self):
+        # 1. Anonymous visitor cannot fetch Guard Portal HTML or APIs
+        anon = self._new_client()
+        r_att = anon.get("/attendant", follow_redirects=False)
+        self.assertEqual(r_att.status_code, 302)
+        self.assertIn("/auth", r_att.headers.get("location", ""))
+        self.assertEqual(anon.get("/static/attendant.html").status_code, 404)
+        self.assertEqual(anon.get("/api/attendant/spots").status_code, 401)
+
+        # 2. Other verified user & developer cannot see or access Guard Portal
+        user_c = self._new_client()
+        self.assertEqual(
+            user_c.post("/api/auth/login", json={"email": self.user_a_email, "password": self.user_password}).status_code,
+            200,
+        )
+        self.assertFalse(user_c.get("/api/auth/me").json()["can_access_guard_portal"])
+        self.assertEqual(user_c.get("/attendant").status_code, 403)
+        self.assertEqual(user_c.get("/guard").status_code, 403)
+        self.assertEqual(user_c.get("/api/attendant/spots").status_code, 403)
+
+        dev_c = self._new_client()
+        self.assertEqual(
+            dev_c.post("/api/auth/login", json={"email": self.dev_email, "password": self.dev_password}).status_code,
+            200,
+        )
+        self.assertFalse(dev_c.get("/api/auth/me").json()["can_access_guard_portal"])
+        self.assertEqual(dev_c.get("/attendant").status_code, 403)
+        self.assertEqual(dev_c.get("/api/attendant/spots").status_code, 403)
+
+        # 3. Verify default allowlist strictly targets parkkaro99@gmail.com
+        self.assertEqual(settings.guard_allowed_email_set, {"parkkaro99@gmail.com"})
+
+        # Temporarily allow user_a_email in settings during test without touching prod parkkaro99@gmail.com row
+        with patch.object(settings, "guard_portal_allowed_emails", self.user_a_email):
+            self.assertTrue(user_c.get("/api/auth/me").json()["can_access_guard_portal"])
+            self.assertEqual(user_c.get("/attendant").status_code, 200)
+            self.assertEqual(user_c.get("/guard").status_code, 200)
+            self.assertEqual(user_c.get("/api/attendant/spots?city=Chandigarh").status_code, 200)
+            # Unauthorized user still rejected even when another email is allowlisted
+            self.assertEqual(dev_c.get("/attendant").status_code, 403)
+            self.assertEqual(dev_c.get("/api/attendant/spots").status_code, 403)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

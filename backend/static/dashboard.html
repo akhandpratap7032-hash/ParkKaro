@@ -27,6 +27,7 @@
         </span>
       </div>
       <div class="flex items-center gap-2 text-xs font-bold">
+        <a id="guardShortcut" href="/attendant" class="hidden px-3 py-1.5 rounded-xl bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] font-extrabold">Guard Portal</a>
         <a id="devShortcut" href="/dev-dashboard" class="hidden px-3 py-1.5 rounded-xl bg-[#1C4178] text-white">Dev Panel</a>
         <a href="/" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">Live Map</a>
         <button onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Sign Out</button>
@@ -104,6 +105,9 @@
       }
       if (u.role === 'developer') {
         document.getElementById('devShortcut').classList.remove('hidden');
+      }
+      if (u.can_access_guard_portal) {
+        document.getElementById('guardShortcut').classList.remove('hidden');
       }
 
       document.getElementById('statTotal').innerText = data.summary.total_bookings;
