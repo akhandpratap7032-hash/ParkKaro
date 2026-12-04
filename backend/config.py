@@ -7,8 +7,26 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 
+_DB_ENV_CANDIDATES = (
+    "DATABASE_URL",
+    "DATABASE_PRIVATE_URL",
+    "DATABASE_PUBLIC_URL",
+    "POSTGRES_URL",
+    "POSTGRESQL_URL",
+    "SUPABASE_DB_URL",
+)
+
+
+def _read_raw_database_url(configured_default: str = "") -> str:
+    for env_name in _DB_ENV_CANDIDATES:
+        raw = (os.getenv(env_name) or "").strip().strip('"').strip("'")
+        if raw:
+            return raw
+    return (configured_default or "").strip().strip('"').strip("'")
+
+
 class Settings(BaseSettings):
-    database_url: str = os.getenv("DATABASE_URL", "").strip()
+    database_url: str = _read_raw_database_url()
     api_port: int = int(os.getenv("PORT", os.getenv("API_PORT", 8000)))
     api_host: str = os.getenv("API_HOST", "0.0.0.0")
     cors_origins: str = os.getenv(
@@ -59,8 +77,12 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
+    def has_database_url(self) -> bool:
+        return bool(_read_raw_database_url(self.database_url))
+
+    @property
     def sqlalchemy_database_url(self) -> str:
-        url = (self.database_url or "").strip()
+        url = _read_raw_database_url(self.database_url)
         if not url:
             raise RuntimeError("DATABASE_URL environment variable is required; configure it in backend/.env or platform variables.")
         if "pooler.supabase.com:5432/" in url:
@@ -69,7 +91,7 @@ class Settings(BaseSettings):
             url = url.replace("postgres://", "postgresql+psycopg2://", 1)
         elif url.startswith("postgresql://") and not url.startswith("postgresql+"):
             url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
-        if "sslmode=" not in url:
+        if url.startswith("postgresql") and "sslmode=" not in url:
             separator = "&" if "?" in url else "?"
             url = f"{url}{separator}sslmode=require"
         return url

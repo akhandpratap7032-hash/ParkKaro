@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from auth.dependencies import is_guard_portal_authorized, optional_auth
 from auth.logging_utils import extract_client_ip, persist_server_log
 from config import settings
-from database import Base, get_db, engine, SessionLocal
+from database import Base, get_db, get_engine, SessionLocal
 from db_models import ParkingSpot, ActiveBooking, FeedbackSubmission, User, AuditLog, ServerLog, LoginAttempt
 from schemas import HealthResponse
 
@@ -41,6 +41,11 @@ models = {}
 
 def _ensure_schema_ready() -> None:
     """Verify required tables/columns with a non-locking read before running DDL."""
+    active_engine = get_engine()
+    if active_engine is None:
+        print("⚠️ DATABASE_URL not configured; skipping database schema initialization.")
+        return
+
     required_columns = {
         "active_bookings": {"is_checked_in", "check_in_time", "user_id", "vehicle_number"},
         "parking_spots": {"occupied_car_slots", "occupied_bike_slots", "last_occupancy_update"},
@@ -81,11 +86,11 @@ def _ensure_schema_ready() -> None:
             "recent_attempt_at",
         },
     }
-    if engine.dialect.name != "postgresql":
-        Base.metadata.create_all(bind=engine, checkfirst=True)
+    if active_engine.dialect.name != "postgresql":
+        Base.metadata.create_all(bind=active_engine, checkfirst=True)
         return
 
-    with engine.connect() as conn:
+    with active_engine.connect() as conn:
         existing_tables = {
             row[0]
             for row in conn.execute(text(
@@ -160,7 +165,7 @@ def _ensure_schema_ready() -> None:
         return
 
     if missing_tables:
-        Base.metadata.create_all(bind=engine, checkfirst=True)
+        Base.metadata.create_all(bind=active_engine, checkfirst=True)
         need_index_attempts = True
     if not (
         need_alter_bookings
@@ -172,7 +177,7 @@ def _ensure_schema_ready() -> None:
     ):
         return
 
-    with engine.begin() as conn:
+    with active_engine.begin() as conn:
         conn.execute(text("SET LOCAL lock_timeout = '2000ms'"))
         conn.execute(text("SET LOCAL statement_timeout = '5000ms'"))
         if need_alter_bookings:
@@ -263,7 +268,7 @@ _LOG_WORKER_THREAD: threading.Thread | None = None
 
 
 def _flush_log_batch(batch: list[dict]) -> None:
-    if not batch:
+    if not batch or get_engine() is None:
         return
     log_db = None
     try:
@@ -345,11 +350,14 @@ async def lifespan(app: FastAPI):
     _ensure_log_worker()
     # Startup: Ensure RBAC & observability tables and columns exist without taking unnecessary DDL locks
     schema_ready = False
-    try:
-        _ensure_schema_ready()
-        schema_ready = True
-    except Exception as e:
-        print(f"Schema check warning: {e}")
+    if get_engine() is not None:
+        try:
+            _ensure_schema_ready()
+            schema_ready = True
+        except Exception as e:
+            print(f"Schema check warning: {e}")
+    else:
+        print("⚠️ DATABASE_URL is not configured; starting API without database connection (/api/health will report 503 until DATABASE_URL is set).")
 
     # Trim login_attempts older than 2 days on startup so database storage stays bounded
     if schema_ready:

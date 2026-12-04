@@ -22,7 +22,7 @@ from auth.logging_utils import (
     record_audit_action,
 )
 from auth.security import prune_expired_login_attempts
-from database import engine, get_db
+from database import get_db, get_engine
 from db_models import ActiveBooking, AuditLog, FeedbackSubmission, LoginAttempt, ParkingSpot, ServerLog, User
 from schemas import AuthUserOut, UserStatusUpdate
 
@@ -82,9 +82,10 @@ def dev_db_status(
         "login_attempts": db.query(LoginAttempt).count(),
     }
 
-    pool = engine.pool
+    active_engine = db.get_bind() or get_engine()
+    pool = getattr(active_engine, "pool", None)
     pool_info = {
-        "pool_class": type(pool).__name__,
+        "pool_class": type(pool).__name__ if pool is not None else "unconfigured",
         "size": pool.size() if hasattr(pool, "size") else None,
         "checked_in": pool.checkedin() if hasattr(pool, "checkedin") else None,
         "checked_out": pool.checkedout() if hasattr(pool, "checkedout") else None,

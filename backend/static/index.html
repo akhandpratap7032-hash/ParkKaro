@@ -95,8 +95,8 @@
     }
 
     #navAccountWrapper[data-signed-in="1"] #navAccountAvatar,
-    #navAccountWrapper[data-signed-in="1"] #navAccountAvatar > img,
-    #navAccountWrapper[data-signed-in="1"] #navAccountAvatar > span {
+    #navAccountWrapper[data-signed-in="1"] #navAccountAvatar>img,
+    #navAccountWrapper[data-signed-in="1"] #navAccountAvatar>span {
       width: 40px;
       height: 40px;
       border-radius: 9999px;
@@ -3869,7 +3869,7 @@
     async function handleNavbarLogout() {
       try {
         await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers: _bookingAuthHeaders() });
-      } catch (_) {}
+      } catch (_) { }
       if (window.ParkKaroSession) {
         ParkKaroSession.clearTabSession();
       }
