@@ -218,6 +218,18 @@ class RBACSecurityTestSuite(unittest.TestCase):
             200,
         )
 
+        # Ensure both users hold verified phone numbers before booking slots
+        phone_seed = int(self.run_tag, 16) % 10000000
+        db = SessionLocal()
+        try:
+            for idx, em in enumerate((self.user_a_email, self.user_b_email), start=1):
+                u = db.query(User).filter(User.email == em).first()
+                u.phone_number = f"+919{idx}{phone_seed:08d}"
+                u.is_phone_verified = True
+            db.commit()
+        finally:
+            db.close()
+
         # Find a spot with available car slots
         spots = client_a.get("/api/spots").json()
         bookable = next((s for s in spots if s["rule_type"] != "NO_PARKING" and s["available_car_slots"] >= 2), None)
@@ -225,15 +237,28 @@ class RBACSecurityTestSuite(unittest.TestCase):
 
         b_a = client_a.post(
             "/api/book",
-            json={"spot_id": bookable["id"], "user_name": f"UA-{self.run_tag}", "vehicle_type": "car", "duration_hours": 1},
+            json={
+                "spot_id": bookable["id"],
+                "user_name": f"UA-{self.run_tag}",
+                "vehicle_type": "car",
+                "vehicle_number": "MP 09 AB 1001",
+                "duration_hours": 1,
+            },
         )
         self.assertEqual(b_a.status_code, 201, b_a.text)
+        self.assertEqual(b_a.json()["vehicle_number"], "MP 09 AB 1001")
         booking_a_id = b_a.json()["id"]
         self.created_booking_ids.append(booking_a_id)
 
         b_b = client_b.post(
             "/api/book",
-            json={"spot_id": bookable["id"], "user_name": f"UB-{self.run_tag}", "vehicle_type": "car", "duration_hours": 1},
+            json={
+                "spot_id": bookable["id"],
+                "user_name": f"UB-{self.run_tag}",
+                "vehicle_type": "car",
+                "vehicle_number": "MP 09 CD 2002",
+                "duration_hours": 1,
+            },
         )
         self.assertEqual(b_b.status_code, 201, b_b.text)
         booking_b_id = b_b.json()["id"]
@@ -424,6 +449,79 @@ class RBACSecurityTestSuite(unittest.TestCase):
             # Unauthorized user still rejected even when another email is allowlisted
             self.assertEqual(dev_c.get("/attendant").status_code, 403)
             self.assertEqual(dev_c.get("/api/attendant/spots").status_code, 403)
+
+    def test_10_booking_requires_auth_verified_phone_and_vehicle(self):
+        spots = self._new_client().get("/api/spots").json()
+        bookable = next((s for s in spots if s["rule_type"] != "NO_PARKING" and s["available_car_slots"] >= 1), None)
+        self.assertIsNotNone(bookable)
+
+        # 1. Anonymous booking -> 401 Unauthorized
+        anon = self._new_client()
+        r_anon = anon.post(
+            "/api/bookings",
+            json={
+                "spot_id": bookable["id"],
+                "user_name": "Anon Driver",
+                "vehicle_type": "car",
+                "vehicle_number": "MP09AB1234",
+                "duration_hours": 1,
+            },
+        )
+        self.assertEqual(r_anon.status_code, 401)
+
+        # 2. Authenticated user with unverified phone -> 403
+        dev_c = self._new_client()
+        self.assertEqual(
+            dev_c.post("/api/auth/login", json={"email": self.dev_email, "password": self.dev_password}).status_code,
+            200,
+        )
+        r_unverified_phone = dev_c.post(
+            "/api/bookings",
+            json={
+                "spot_id": bookable["id"],
+                "user_name": "Dev Driver",
+                "vehicle_type": "car",
+                "vehicle_number": "MP09AB1234",
+                "duration_hours": 1,
+            },
+        )
+        self.assertEqual(r_unverified_phone.status_code, 403)
+
+        # 3. Verify phone via OTP mock, verify empty vehicle fails -> 422, valid vehicle succeeds -> 201
+        test_phone = f"93{int(self.run_tag, 16) % 100000000:08d}"
+        with patch("routers.auth.is_sms_configured", return_value=True), \
+             patch("routers.auth.send_phone_verification_sms", return_value="webhook") as mock_sms:
+            otp_send = dev_c.post("/api/auth/phone/send-otp", json={"phone_number": test_phone})
+            self.assertEqual(otp_send.status_code, 200, otp_send.text)
+            sent_code = mock_sms.call_args.kwargs["code"]
+            otp_ver = dev_c.post("/api/auth/phone/verify-otp", json={"phone_number": test_phone, "otp_code": sent_code})
+            self.assertEqual(otp_ver.status_code, 200, otp_ver.text)
+
+        r_no_vehicle = dev_c.post(
+            "/api/bookings",
+            json={
+                "spot_id": bookable["id"],
+                "user_name": "Dev Driver",
+                "vehicle_type": "car",
+                "duration_hours": 1,
+            },
+        )
+        self.assertEqual(r_no_vehicle.status_code, 422)
+
+        r_ok = dev_c.post(
+            "/api/bookings",
+            json={
+                "spot_id": bookable["id"],
+                "user_name": "Dev Driver",
+                "vehicle_type": "car",
+                "vehicle_number": "mp09 ab 9999",
+                "duration_hours": 1,
+            },
+        )
+        self.assertEqual(r_ok.status_code, 201, r_ok.text)
+        self.assertEqual(r_ok.json()["vehicle_number"], "MP09 AB 9999")
+        self.created_booking_ids.append(r_ok.json()["id"])
+        dev_c.post(f"/api/user/bookings/{r_ok.json()['id']}/end")
 
 
 if __name__ == "__main__":

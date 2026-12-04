@@ -54,8 +54,9 @@ class StatsResponse(BaseModel):
 
 class BookingCreate(BaseModel):
     spot_id: int
-    user_name: str = Field(..., min_length=2, max_length=50)
+    user_name: Optional[str] = Field(None, max_length=50)
     vehicle_type: str = Field("car", pattern="^(car|bike)$")
+    vehicle_number: Optional[str] = Field(None, min_length=4, max_length=30)
     duration_hours: int = Field(1, ge=1, le=24)
 
 
@@ -66,6 +67,7 @@ class BookingOut(BaseModel):
     city: Optional[str] = None
     user_name: str
     vehicle_type: str
+    vehicle_number: Optional[str] = None
     start_time: datetime
     end_time: datetime
     status: str
@@ -210,6 +212,10 @@ class PhoneSendOtpRequest(BaseModel):
 class PhoneVerifyOtpRequest(BaseModel):
     otp_code: str = Field(..., min_length=4, max_length=12)
     phone_number: Optional[str] = Field(None, max_length=30)
+
+
+class VehicleUpdateRequest(BaseModel):
+    vehicle_number: str = Field(..., min_length=4, max_length=30)
 
 
 class LoginRequest(BaseModel):

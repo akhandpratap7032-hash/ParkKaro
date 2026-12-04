@@ -539,10 +539,10 @@
 
   <!-- ================= BOOKING MODAL (WHITE & YELLOW HOME THEME) ================= -->
   <div id="bookingModal" class="hidden fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md animate-fade-in">
-    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 text-[#111827]">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200 text-[#111827]">
       
       <!-- Modal Header -->
-      <div class="px-6 py-4 bg-[#1C4178] text-white flex items-center justify-between">
+      <div class="px-6 py-4 bg-[#1C4178] text-white flex items-center justify-between shrink-0">
         <div>
           <span class="text-[10px] font-black text-[#FFCA20] uppercase tracking-wider">
             Live Slot Reservation
@@ -554,24 +554,119 @@
         </button>
       </div>
 
+      <!-- Auth Required Gate (shown only if not signed in) -->
+      <div id="bookingAuthGate" class="hidden p-6 space-y-4 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-[#FFF8DC] border border-[#FFCA20] text-[#1C4178] mx-auto flex items-center justify-center">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-black text-[#111827]">Sign In to Reserve Your Slot</h3>
+          <p class="text-xs text-[#5A6270] mt-1">
+            Sign in first to enter your vehicle registration number and verify your mobile number.
+          </p>
+        </div>
+        <a id="bookingAuthLink" href="/auth?tab=login&next=%2F" class="block w-full py-3.5 rounded-2xl font-black text-sm text-[#111827] bg-[#FFCA20] hover:bg-[#F2BC10] shadow-md transition-all">
+          Sign In / Create Account
+        </a>
+      </div>
+
       <!-- Modal Form -->
-      <form id="bookingForm" onsubmit="handleBookingSubmit(event)" class="p-6 space-y-4">
+      <form id="bookingForm" onsubmit="handleBookingSubmit(event)" class="p-5 sm:p-6 space-y-4 overflow-y-auto">
         <input type="hidden" id="bookingSpotId" />
 
         <div id="bookingError" class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
 
-        <!-- Driver Name / Plate -->
+        <!-- Driver Name -->
         <div>
           <label class="block text-xs font-black text-[#374151] uppercase tracking-wider mb-1.5">
-            Driver Name / Vehicle Plate
+            Driver Name <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             id="bookingUserName"
             required
-            placeholder="e.g. Rahul Sharma or MP-09-AB-1234"
+            placeholder="e.g. Rahul Sharma"
             class="w-full px-4 py-2.5 rounded-2xl bg-[#F4F5F7] border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-sm text-[#111827] placeholder-[#64748B]"
           />
+        </div>
+
+        <!-- Vehicle Registration Number -->
+        <div>
+          <label class="block text-xs font-black text-[#374151] uppercase tracking-wider mb-1.5">
+            Vehicle No. <span class="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            id="bookingVehicleNumber"
+            required
+            maxlength="20"
+            oninput="this.value = this.value.toUpperCase(); updateBookingSubmitState();"
+            placeholder="e.g. MP 09 AB 1234"
+            class="w-full px-4 py-2.5 rounded-2xl bg-[#F4F5F7] border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] font-mono text-sm font-bold tracking-wider uppercase text-[#111827] placeholder-[#64748B]"
+          />
+          <p class="text-[11px] text-[#5A6270] mt-1">Shown on your entry pass and verified at gate check-in.</p>
+        </div>
+
+        <!-- Phone Verification Section -->
+        <div id="bookingPhoneSection" class="rounded-2xl bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-2.5 transition-colors">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black text-[#374151] uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#1C4178]"></i>
+              <span>Phone Verification <span class="text-rose-500">*</span></span>
+            </span>
+            <span id="bookingPhoneBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800">
+              Required
+            </span>
+          </div>
+
+          <div id="bookingPhoneVerifiedRow" class="hidden flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+            <span id="bookingPhoneVerifiedText" class="text-xs font-bold text-emerald-900 font-mono"></span>
+            <button type="button" onclick="enableBookingPhoneChange()" class="text-[11px] font-bold text-[#1C4178] hover:underline shrink-0">
+              Change
+            </button>
+          </div>
+
+          <div id="bookingPhoneVerifyControls" class="space-y-2">
+            <div class="flex gap-2">
+              <input
+                type="tel"
+                id="bookingPhoneInput"
+                placeholder="+91 98765 43210"
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-xs font-semibold text-[#111827]"
+              />
+              <button
+                type="button"
+                id="bookingSendOtpBtn"
+                onclick="handleBookingSendPhoneOtp()"
+                class="px-3 py-2 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-[11px] uppercase tracking-wide shrink-0 transition-colors"
+              >
+                Send OTP
+              </button>
+            </div>
+
+            <div id="bookingPhoneOtpRow" class="hidden flex gap-2">
+              <input
+                type="text"
+                id="bookingPhoneOtpInput"
+                maxlength="8"
+                inputmode="numeric"
+                placeholder="Enter SMS OTP"
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-center font-mono text-sm font-black tracking-widest text-[#111827]"
+              />
+              <button
+                type="button"
+                id="bookingVerifyOtpBtn"
+                onclick="handleBookingVerifyPhoneOtp()"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] uppercase shrink-0 transition-colors"
+              >
+                Verify
+              </button>
+            </div>
+          </div>
+
+          <p id="bookingPhoneMsg" class="text-[11px] text-[#5A6270] leading-snug">
+            Enter your mobile number and verify via SMS OTP to confirm booking.
+          </p>
         </div>
 
         <!-- Vehicle Type Toggle -->
@@ -855,6 +950,10 @@
     let selectedSpot = null;
     let selectedVehicleType = "car";
     let selectedDuration = 1;
+    let currentAuthUser = null;
+    let authChecked = false;
+    let pendingBookSpotId = null;
+    let changingBookingPhone = false;
     let leafletMap = null;
     let mapMarkers = {};
     let markerEntries = [];
@@ -1213,7 +1312,7 @@
             <div>
               <div class="flex items-center gap-1.5 text-xs text-[#FFCA20]">
                 <i data-lucide="${b.vehicle_type === 'car' ? 'car' : 'bike'}" class="w-3.5 h-3.5"></i>
-                <span class="font-bold text-white uppercase">${escapeHtml(b.user_name)}</span>
+                <span class="font-bold text-white uppercase">${escapeHtml(b.vehicle_number || b.user_name)}</span>
                 <span class="text-blue-200 font-medium">• ${escapeHtml(b.city || '')}</span>
               </div>
               <div class="text-xs font-semibold text-white/90 truncate max-w-[200px] mt-0.5">
@@ -1906,8 +2005,287 @@
       renderUI();
     }
 
+    function _bookingAuthHeaders(extra = {}) {
+      const headers = { ...extra };
+      try {
+        const tok = localStorage.getItem('parkkaro_token');
+        if (tok) headers['Authorization'] = `Bearer ${tok}`;
+      } catch (_) {}
+      return headers;
+    }
+
+    function _validateBookingPhoneClient(raw) {
+      const compact = (raw || '').trim().replace(/[\s().-]+/g, '').replace(/^00/, '+');
+      if (!compact) return null;
+      if (compact.startsWith('+')) {
+        if (compact.startsWith('+91')) return /^\+91[6-9]\d{9}$/.test(compact) ? compact : null;
+        return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
+      }
+      if (/^[6-9]\d{9}$/.test(compact)) return `+91${compact}`;
+      if (/^0[6-9]\d{9}$/.test(compact)) return `+91${compact.slice(1)}`;
+      if (/^91[6-9]\d{9}$/.test(compact)) return `+91${compact.slice(2)}`;
+      return null;
+    }
+
+    function _validateBookingVehicleClient(raw) {
+      const cleaned = (raw || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      const compact = cleaned.replace(/[\s-]+/g, '');
+      if (compact.length < 5 || compact.length > 15) return null;
+      if (!/^[A-Z0-9][A-Z0-9 -]{3,18}[A-Z0-9]$/.test(cleaned)) return null;
+      if (!/[A-Z]/.test(compact) || !/\d/.test(compact)) return null;
+      return cleaned;
+    }
+
+    function isBookingPhoneReady() {
+      return Boolean(
+        !changingBookingPhone &&
+        currentAuthUser &&
+        currentAuthUser.phone_number &&
+        currentAuthUser.is_phone_verified
+      );
+    }
+
+    function applyAuthUserToNavbar(meData) {
+      const link = document.getElementById('navAccountLink');
+      const txt = document.getElementById('navAccountText');
+      const guardLink = document.getElementById('navGuardPortalLink');
+      if (!meData) {
+        if (link && txt) {
+          link.href = '/auth';
+          txt.innerText = 'Sign In';
+        }
+        if (guardLink) guardLink.classList.add('hidden');
+        return;
+      }
+      const user = meData.user || meData;
+      if (link && txt) {
+        const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
+        link.href = '/auth?tab=account';
+        txt.innerText = firstName || 'Account';
+      }
+      if (guardLink) {
+        const canGuard = Boolean(meData.can_access_guard_portal || (user && user.can_access_guard_portal));
+        guardLink.classList.toggle('hidden', !canGuard);
+      }
+    }
+
+    async function refreshAuthUser() {
+      try {
+        const res = await fetch('/api/auth/me', {
+          credentials: 'include',
+          headers: _bookingAuthHeaders(),
+        });
+        authChecked = true;
+        if (res.status === 401) {
+          currentAuthUser = null;
+          try {
+            localStorage.removeItem('parkkaro_token');
+            localStorage.removeItem('parkkaro_user');
+          } catch (_) {}
+          applyAuthUserToNavbar(null);
+          return null;
+        }
+        if (!res.ok) return currentAuthUser;
+        const me = await res.json();
+        const user = me.user || me;
+        user.can_access_guard_portal = Boolean(me.can_access_guard_portal || user.can_access_guard_portal);
+        currentAuthUser = user;
+        try { localStorage.setItem('parkkaro_user', JSON.stringify(user)); } catch (_) {}
+        applyAuthUserToNavbar(me);
+        return user;
+      } catch (_) {
+        authChecked = true;
+        return currentAuthUser;
+      }
+    }
+
+    function renderBookingPhoneState() {
+      const section = document.getElementById('bookingPhoneSection');
+      const badge = document.getElementById('bookingPhoneBadge');
+      const verifiedRow = document.getElementById('bookingPhoneVerifiedRow');
+      const verifiedText = document.getElementById('bookingPhoneVerifiedText');
+      const controls = document.getElementById('bookingPhoneVerifyControls');
+      const phoneInput = document.getElementById('bookingPhoneInput');
+      const otpRow = document.getElementById('bookingPhoneOtpRow');
+      const msgEl = document.getElementById('bookingPhoneMsg');
+      if (!section || !badge || !controls) return;
+
+      if (phoneInput && currentAuthUser && currentAuthUser.phone_number && !phoneInput.value.trim()) {
+        phoneInput.value = currentAuthUser.phone_number;
+      }
+
+      if (isBookingPhoneReady()) {
+        section.className = "rounded-2xl bg-emerald-50/50 border border-emerald-200 p-3.5 space-y-2.5 transition-colors";
+        badge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800";
+        badge.innerText = "Verified";
+        verifiedRow.classList.remove('hidden');
+        verifiedText.innerText = `✓ ${currentAuthUser.phone_number}`;
+        controls.classList.add('hidden');
+        otpRow.classList.add('hidden');
+        msgEl.className = "text-[11px] text-emerald-700 leading-snug";
+        msgEl.innerText = "Phone verified for this booking.";
+      } else {
+        section.className = "rounded-2xl bg-[#FFF8DC]/40 border border-[#FFCA20] p-3.5 space-y-2.5 transition-colors";
+        badge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800";
+        badge.innerText = "OTP Required";
+        verifiedRow.classList.add('hidden');
+        controls.classList.remove('hidden');
+        msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
+        if (!msgEl.dataset.customMsg) {
+          msgEl.innerText = "Enter your mobile number and click Send OTP to verify before booking.";
+        }
+      }
+      updateBookingSubmitState();
+    }
+
+    function enableBookingPhoneChange() {
+      changingBookingPhone = true;
+      const phoneInput = document.getElementById('bookingPhoneInput');
+      const otpRow = document.getElementById('bookingPhoneOtpRow');
+      const otpInput = document.getElementById('bookingPhoneOtpInput');
+      const msgEl = document.getElementById('bookingPhoneMsg');
+      if (phoneInput && currentAuthUser && currentAuthUser.phone_number) {
+        phoneInput.value = currentAuthUser.phone_number;
+      }
+      if (otpRow) otpRow.classList.add('hidden');
+      if (otpInput) otpInput.value = '';
+      if (msgEl) {
+        delete msgEl.dataset.customMsg;
+        msgEl.innerText = "Enter a new mobile number and click Send OTP to verify it.";
+      }
+      renderBookingPhoneState();
+      if (phoneInput) phoneInput.focus();
+    }
+
+    async function handleBookingSendPhoneOtp() {
+      const phoneInput = document.getElementById('bookingPhoneInput');
+      const otpRow = document.getElementById('bookingPhoneOtpRow');
+      const otpInput = document.getElementById('bookingPhoneOtpInput');
+      const sendBtn = document.getElementById('bookingSendOtpBtn');
+      const msgEl = document.getElementById('bookingPhoneMsg');
+      const errorDiv = document.getElementById('bookingError');
+      if (errorDiv) errorDiv.classList.add('hidden');
+
+      const raw = (phoneInput.value || '').trim();
+      if (!_validateBookingPhoneClient(raw)) {
+        msgEl.dataset.customMsg = '1';
+        msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
+        msgEl.innerText = "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
+        phoneInput.focus();
+        return;
+      }
+
+      sendBtn.disabled = true;
+      sendBtn.innerText = "Sending...";
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/phone/send-otp`, {
+          method: 'POST',
+          headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
+          credentials: 'include',
+          body: JSON.stringify({ phone_number: raw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          window.location.href = `/auth?tab=login&next=${encodeURIComponent('/?bookSpot=' + (selectedSpot ? selectedSpot.id : ''))}`;
+          return;
+        }
+        if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
+
+        if (data.user) {
+          currentAuthUser = { ...(currentAuthUser || {}), ...data.user };
+          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+        }
+        if (data.status === 'phone_already_verified') {
+          changingBookingPhone = false;
+          delete msgEl.dataset.customMsg;
+          renderBookingPhoneState();
+          showToast(data.message || "Phone number already verified!", "success");
+          return;
+        }
+        otpRow.classList.remove('hidden');
+        otpInput.value = '';
+        otpInput.focus();
+        msgEl.dataset.customMsg = '1';
+        msgEl.className = "text-[11px] text-emerald-700 font-semibold leading-snug";
+        msgEl.innerText = data.message || "6-digit SMS OTP sent! Enter the code above and click Verify.";
+      } catch (err) {
+        msgEl.dataset.customMsg = '1';
+        msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
+        msgEl.innerText = err.message || "Unable to send SMS OTP.";
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.innerText = "Send OTP";
+      }
+    }
+
+    async function handleBookingVerifyPhoneOtp() {
+      const phoneInput = document.getElementById('bookingPhoneInput');
+      const otpInput = document.getElementById('bookingPhoneOtpInput');
+      const verifyBtn = document.getElementById('bookingVerifyOtpBtn');
+      const msgEl = document.getElementById('bookingPhoneMsg');
+      const errorDiv = document.getElementById('bookingError');
+      if (errorDiv) errorDiv.classList.add('hidden');
+
+      const rawPhone = (phoneInput.value || '').trim();
+      const otp = (otpInput.value || '').trim();
+      if (!/^\d{4,8}$/.test(otp)) {
+        msgEl.dataset.customMsg = '1';
+        msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
+        msgEl.innerText = "Please enter the numeric SMS OTP code received on your mobile.";
+        otpInput.focus();
+        return;
+      }
+
+      verifyBtn.disabled = true;
+      verifyBtn.innerText = "Verifying...";
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/phone/verify-otp`, {
+          method: 'POST',
+          headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
+          credentials: 'include',
+          body: JSON.stringify({ phone_number: rawPhone || null, otp_code: otp }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Invalid SMS OTP code");
+
+        changingBookingPhone = false;
+        delete msgEl.dataset.customMsg;
+        if (data.user) {
+          currentAuthUser = { ...(currentAuthUser || {}), ...data.user };
+          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+        } else if (currentAuthUser) {
+          currentAuthUser.is_phone_verified = true;
+          currentAuthUser.phone_number = _validateBookingPhoneClient(rawPhone) || currentAuthUser.phone_number;
+        }
+        renderBookingPhoneState();
+        showToast("Phone verified! You can confirm your slot now.", "success");
+      } catch (err) {
+        msgEl.dataset.customMsg = '1';
+        msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
+        msgEl.innerText = err.message || "Phone verification failed.";
+      } finally {
+        verifyBtn.disabled = false;
+        verifyBtn.innerText = "Verify";
+      }
+    }
+
+    function updateBookingSubmitState() {
+      if (!selectedSpot) return;
+      const rate = selectedSpot.is_paid ? selectedSpot.price_per_hour : 0;
+      const total = rate * selectedDuration;
+      const isAvail = selectedVehicleType === 'car' ? selectedSpot.available_car_slots > 0 : selectedSpot.available_bike_slots > 0;
+      const submitBtn = document.getElementById('confirmBookingBtn');
+      if (!submitBtn) return;
+      submitBtn.disabled = !isAvail;
+      if (!isAvail) {
+        submitBtn.innerText = 'Slot Unavailable';
+      } else {
+        submitBtn.innerText = `Confirm & Park Now (${selectedSpot.is_paid ? '₹' + total : 'FREE'})`;
+      }
+    }
+
     // Booking Modal Logic
-    function openBookingModal(spotId) {
+    async function openBookingModal(spotId) {
       const spot = allSpots.find(s => s.id === spotId);
       if (!spot || spot.rule_type === 'NO_PARKING') return;
 
@@ -1922,6 +2300,42 @@
       const bottomCard = document.getElementById('spotBottomCard');
       if (bottomCard) bottomCard.classList.add('hidden');
 
+      if (!authChecked) {
+        await refreshAuthUser();
+      } else if (!currentAuthUser) {
+        await refreshAuthUser();
+      }
+
+      const authGate = document.getElementById('bookingAuthGate');
+      const formEl = document.getElementById('bookingForm');
+      const authLink = document.getElementById('bookingAuthLink');
+
+      if (!currentAuthUser) {
+        if (authLink) authLink.href = `/auth?tab=login&next=${encodeURIComponent('/?bookSpot=' + spot.id)}`;
+        if (authGate) authGate.classList.remove('hidden');
+        if (formEl) formEl.classList.add('hidden');
+        document.getElementById('bookingModal').classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      if (authGate) authGate.classList.add('hidden');
+      if (formEl) formEl.classList.remove('hidden');
+
+      const nameInput = document.getElementById('bookingUserName');
+      const vehicleInput = document.getElementById('bookingVehicleNumber');
+      if (nameInput && !nameInput.value.trim()) {
+        nameInput.value = currentAuthUser.full_name || '';
+      }
+      if (vehicleInput) {
+        vehicleInput.value = currentAuthUser.vehicle_number || '';
+      }
+      changingBookingPhone = false;
+      const phoneInput = document.getElementById('bookingPhoneInput');
+      if (phoneInput) phoneInput.value = currentAuthUser.phone_number || '';
+      const msgEl = document.getElementById('bookingPhoneMsg');
+      if (msgEl) delete msgEl.dataset.customMsg;
+
       if (currentVehicleFilter === 'bike' && spot.available_bike_slots > 0) {
         selectVehicleType('bike');
       } else if (spot.available_car_slots === 0 && spot.available_bike_slots > 0) {
@@ -1931,6 +2345,7 @@
       }
 
       setDuration(1);
+      renderBookingPhoneState();
       document.getElementById('bookingModal').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -1977,50 +2392,102 @@
       document.getElementById('modalRateText').innerText = `${selectedDuration} hr @ ${selectedSpot.is_paid ? '₹' + rate + '/hr' : 'Free'}`;
       document.getElementById('modalCostText').innerText = selectedSpot.is_paid ? `₹${total}` : 'FREE';
 
-      const isAvail = selectedVehicleType === 'car' ? selectedSpot.available_car_slots > 0 : selectedSpot.available_bike_slots > 0;
-      const submitBtn = document.getElementById('confirmBookingBtn');
-      submitBtn.disabled = !isAvail;
-      submitBtn.innerText = isAvail ? `Confirm & Park Now (${selectedSpot.is_paid ? '₹' + total : 'FREE'})` : 'Slot Unavailable';
+      updateBookingSubmitState();
     }
 
     async function handleBookingSubmit(e) {
       e.preventDefault();
       const userName = document.getElementById('bookingUserName').value.trim();
+      const vehicleEl = document.getElementById('bookingVehicleNumber');
+      const vehicleNumber = _validateBookingVehicleClient(vehicleEl ? vehicleEl.value : '');
       const spotId = parseInt(document.getElementById('bookingSpotId').value);
       const submitBtn = document.getElementById('confirmBookingBtn');
       const errorDiv = document.getElementById('bookingError');
 
-      if (!userName) return;
+      errorDiv.classList.add('hidden');
+
+      if (!currentAuthUser) {
+        await refreshAuthUser();
+      }
+      if (!currentAuthUser) {
+        window.location.href = `/auth?tab=login&next=${encodeURIComponent('/?bookSpot=' + spotId)}`;
+        return;
+      }
+
+      if (!userName || userName.length < 2) {
+        errorDiv.innerText = "Please enter the driver's name.";
+        errorDiv.classList.remove('hidden');
+        document.getElementById('bookingUserName').focus();
+        return;
+      }
+
+      if (!vehicleNumber) {
+        errorDiv.innerText = "Please enter a valid Vehicle No. (letters & digits, e.g. MP 09 AB 1234).";
+        errorDiv.classList.remove('hidden');
+        if (vehicleEl) vehicleEl.focus();
+        return;
+      }
+
+      if (!isBookingPhoneReady()) {
+        errorDiv.innerText = "Please complete SMS Phone Verification before confirming your slot.";
+        errorDiv.classList.remove('hidden');
+        const msgEl = document.getElementById('bookingPhoneMsg');
+        if (msgEl) {
+          msgEl.dataset.customMsg = '1';
+          msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
+          msgEl.innerText = "Enter your mobile number, click Send OTP, and verify your OTP code to unlock booking.";
+        }
+        const otpRow = document.getElementById('bookingPhoneOtpRow');
+        const targetInput = (otpRow && !otpRow.classList.contains('hidden'))
+          ? document.getElementById('bookingPhoneOtpInput')
+          : document.getElementById('bookingPhoneInput');
+        if (targetInput) targetInput.focus();
+        return;
+      }
 
       submitBtn.disabled = true;
       submitBtn.innerText = "Reserving Slot...";
-      errorDiv.classList.add('hidden');
 
       try {
         const res = await fetch(`${API_BASE_URL}/bookings`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
           body: JSON.stringify({
             spot_id: spotId,
             user_name: userName,
             vehicle_type: selectedVehicleType,
+            vehicle_number: vehicleNumber,
             duration_hours: selectedDuration
           })
         });
 
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          window.location.href = `/auth?tab=login&next=${encodeURIComponent('/?bookSpot=' + spotId)}`;
+          return;
+        }
+        if (res.status === 403 && String(data.detail || '').toLowerCase().includes('phone verification')) {
+          if (currentAuthUser) currentAuthUser.is_phone_verified = false;
+          renderBookingPhoneState();
+          throw new Error(data.detail);
+        }
         if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.detail || "Booking failed");
+          throw new Error(data.detail || "Booking failed");
         }
 
-        const newBooking = await res.json();
+        const newBooking = data;
+        if (currentAuthUser) {
+          currentAuthUser.vehicle_number = newBooking.vehicle_number || vehicleNumber;
+          try { localStorage.setItem('parkkaro_user', JSON.stringify(currentAuthUser)); } catch (_) {}
+        }
+
         closeBookingModal();
         // Hide docked bottom card so pass modal has full focus
         const bottomCard = document.getElementById('spotBottomCard');
         if (bottomCard) bottomCard.classList.add('hidden');
 
-        showToast(`🎉 Booking confirmed for ${userName}! Slot allocated.`, 'success');
+        showToast(`🎉 Booking confirmed for ${newBooking.vehicle_number || userName}! Slot allocated.`, 'success');
         await fetchData();
 
         viewParkingPass(newBooking);
@@ -2028,8 +2495,7 @@
         errorDiv.innerText = err.message;
         errorDiv.classList.remove('hidden');
       } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerText = "Confirm & Park Now";
+        updateBookingSubmitState();
       }
     }
 
@@ -2064,7 +2530,9 @@
 
       document.getElementById('passId').innerText = `#PK-${booking.id}`;
       document.getElementById('passSpotName').innerText = booking.spot_name || (selectedSpot ? selectedSpot.name : 'ParkKaro Station');
-      document.getElementById('passUserName').innerText = booking.user_name;
+      document.getElementById('passUserName').innerText = booking.vehicle_number
+        ? `${booking.vehicle_number} · ${booking.user_name}`
+        : booking.user_name;
       document.getElementById('passVehicle').innerText = `${(booking.vehicle_type || 'car').toUpperCase()}`;
       document.getElementById('passCost').innerText = booking.total_cost !== undefined ? (booking.total_cost > 0 ? `₹${booking.total_cost}` : 'FREE') : (selectedSpot && selectedSpot.is_paid ? `₹${selectedSpot.price_per_hour}` : 'FREE');
 
@@ -2072,7 +2540,8 @@
       document.getElementById('passValidUntil').innerText = endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       const barcodeElem = document.getElementById('barcodeText');
-      if (barcodeElem) barcodeElem.innerText = `PK-${booking.id}-${(booking.vehicle_type || 'CAR').toUpperCase()}`;
+      const codePlate = ((booking.vehicle_number || booking.vehicle_type || 'CAR').replace(/\s+/g, '')).toUpperCase();
+      if (barcodeElem) barcodeElem.innerText = `PK-${booking.id}-${codePlate}`;
 
       // Dismiss any open map popups and ensure booking modal is closed
       if (leafletMap) leafletMap.closePopup();
@@ -2267,6 +2736,10 @@
       const params = new URLSearchParams(window.location.search);
       const cityParam = (params.get('city') || '').trim();
       const qParam = (params.get('q') || '').trim();
+      const bookSpotRaw = parseInt(params.get('bookSpot') || '', 10);
+      if (!Number.isNaN(bookSpotRaw) && bookSpotRaw > 0) {
+        pendingBookSpotId = bookSpotRaw;
+      }
 
       if (cityParam) {
         const knownCities = { indore: 'Indore', chandigarh: 'Chandigarh', goa: 'Goa', all: 'All' };
@@ -2295,12 +2768,9 @@
         const userStr = localStorage.getItem('parkkaro_user');
         if (userStr) {
           const user = JSON.parse(userStr);
-          const link = document.getElementById('navAccountLink');
-          const txt = document.getElementById('navAccountText');
-          if (user && txt && link) {
-            const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
-            txt.innerText = firstName || (user.role === 'developer' ? 'Dev Panel' : 'Account');
-            link.href = user.role === 'developer' ? '/dev-dashboard' : '/dashboard';
+          if (user) {
+            currentAuthUser = user;
+            applyAuthUserToNavbar(user);
           }
         }
       } catch (_) {}
@@ -2351,38 +2821,21 @@
       checkVerifiedDriverStatus();
       initMap();
       applyQueryParams();
-      fetchData().then(() => {
+      const authReadyPromise = refreshAuthUser();
+      fetchData().then(async () => {
         if (window.location.search) resetMapView();
+        await authReadyPromise;
+        if (pendingBookSpotId) {
+          const targetId = pendingBookSpotId;
+          pendingBookSpotId = null;
+          const cleanParams = new URLSearchParams(window.location.search);
+          cleanParams.delete('bookSpot');
+          const qs = cleanParams.toString();
+          window.history.replaceState({}, document.title, window.location.pathname + (qs ? `?${qs}` : ''));
+          focusSpot(targetId);
+          openBookingModal(targetId);
+        }
       });
-      const savedAuthToken = (() => {
-        try { return localStorage.getItem('parkkaro_token'); } catch (_) { return null; }
-      })();
-      const authHeaders = savedAuthToken ? { 'Authorization': `Bearer ${savedAuthToken}` } : {};
-      fetch('/api/auth/me', { credentials: 'include', headers: authHeaders })
-        .then(r => r.ok ? r.json() : null)
-        .then(me => {
-          const link = document.getElementById('navAccountLink');
-          const txt = document.getElementById('navAccountText');
-          const guardLink = document.getElementById('navGuardPortalLink');
-          if (!me) {
-            if (guardLink) guardLink.classList.add('hidden');
-            return;
-          }
-          const user = me.user || me;
-          if (link && txt) {
-            const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
-            link.href = user.role === 'developer' ? '/dev-dashboard' : '/dashboard';
-            txt.innerText = firstName || (user.role === 'developer' ? 'Dev Panel' : 'Account');
-          }
-          if (guardLink) {
-            const canGuard = Boolean(me.can_access_guard_portal || (user && user.can_access_guard_portal));
-            guardLink.classList.toggle('hidden', !canGuard);
-          }
-        })
-        .catch(() => {
-          const guardLink = document.getElementById('navGuardPortalLink');
-          if (guardLink) guardLink.classList.add('hidden');
-        });
       setInterval(fetchData, 8000);
     });
   </script>

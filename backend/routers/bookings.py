@@ -4,7 +4,8 @@ from sqlalchemy import text
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
-from auth.dependencies import optional_auth
+from auth.dependencies import auth
+from auth.security import validate_vehicle_number
 from database import get_db
 from db_models import ParkingSpot, ActiveBooking, User
 from schemas import BookingCreate, BookingOut, CheckInRequest, CheckInResponse
@@ -39,12 +40,24 @@ def auto_release_no_shows(db: Session):
 def create_booking(
     booking_in: BookingCreate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(optional_auth),
+    current_user: User = Depends(auth),
 ):
     """
     Create a live parking booking with Race-Condition Lock (SELECT ... FOR UPDATE).
-    Validates capacity, rule_type, and auto-calculates end_time.
+    Requires authenticated account, verified phone number, and valid vehicle registration number.
     """
+    if not current_user.phone_number or not getattr(current_user, "is_phone_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Phone verification is required before booking a parking slot. Please verify your mobile number with OTP.",
+        )
+
+    raw_vehicle = booking_in.vehicle_number if booking_in.vehicle_number is not None else current_user.vehicle_number
+    clean_vehicle = validate_vehicle_number(raw_vehicle, required=True)
+    clean_user_name = (booking_in.user_name or "").strip() or (current_user.full_name or "").strip() or clean_vehicle
+    if len(clean_user_name) < 2:
+        clean_user_name = clean_vehicle
+
     # 0. Sweep any expired 15-min no-shows first to free up slots
     auto_release_no_shows(db)
 
@@ -75,15 +88,19 @@ def create_booking(
             detail=f"No {booking_in.vehicle_type} slots available at this location right now."
         )
 
-    # 3. Create active booking
+    # 3. Create active booking and sync latest verified vehicle number onto user profile
     start_time = now_utc
     end_time = now_utc + timedelta(hours=booking_in.duration_hours)
 
+    if current_user.vehicle_number != clean_vehicle:
+        current_user.vehicle_number = clean_vehicle
+
     new_booking = ActiveBooking(
         spot_id=spot.id,
-        user_id=current_user.id if current_user else None,
-        user_name=booking_in.user_name,
+        user_id=current_user.id,
+        user_name=clean_user_name,
         vehicle_type=booking_in.vehicle_type,
+        vehicle_number=clean_vehicle,
         start_time=start_time,
         end_time=end_time,
         status="active",
@@ -102,6 +119,7 @@ def create_booking(
         city=spot.city,
         user_name=new_booking.user_name,
         vehicle_type=new_booking.vehicle_type,
+        vehicle_number=new_booking.vehicle_number,
         start_time=new_booking.start_time,
         end_time=new_booking.end_time,
         status=new_booking.status,
@@ -179,6 +197,7 @@ def get_active_bookings(db: Session = Depends(get_db)):
             p.is_paid,
             b.user_name,
             b.vehicle_type,
+            b.vehicle_number,
             b.start_time,
             b.end_time,
             b.status,
@@ -203,6 +222,7 @@ def get_active_bookings(db: Session = Depends(get_db)):
                 city=r.city,
                 user_name=r.user_name,
                 vehicle_type=r.vehicle_type,
+                vehicle_number=r.vehicle_number,
                 start_time=r.start_time,
                 end_time=r.end_time,
                 status=r.status,

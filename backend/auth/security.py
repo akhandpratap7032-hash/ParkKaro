@@ -67,6 +67,34 @@ def validate_phone_number(phone: str | None, *, required: bool = False) -> str |
     return normalized
 
 
+_VEHICLE_PLATE_RE = re.compile(r"^[A-Z0-9][A-Z0-9 -]{3,18}[A-Z0-9]$")
+
+
+def validate_vehicle_number(vehicle_number: str | None, *, required: bool = False) -> str | None:
+    """Normalize and validate an Indian/standard vehicle registration plate."""
+    raw = re.sub(r"\s+", " ", (vehicle_number or "").strip()).upper()
+    if not raw:
+        if required:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Please enter your vehicle registration number (e.g. MP 09 AB 1234).",
+            )
+        return None
+    compact = re.sub(r"[\s-]+", "", raw)
+    if (
+        len(compact) < 5
+        or len(compact) > 15
+        or not _VEHICLE_PLATE_RE.match(raw)
+        or not any(ch.isalpha() for ch in compact)
+        or not any(ch.isdigit() for ch in compact)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Please enter a valid vehicle number containing letters and digits (e.g. MP 09 AB 1234).",
+        )
+    return raw
+
+
 def validate_email_format(email: str) -> str:
     """Validate normalized email format or raise 422."""
     cleaned = normalize_email(email)

@@ -58,6 +58,7 @@ class ActiveBooking(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     user_name = Column(String, nullable=False)
     vehicle_type = Column(String, default="car")
+    vehicle_number = Column(String(30), nullable=True)
     start_time = Column(DateTime(timezone=True), server_default=func.now())
     end_time = Column(DateTime(timezone=True), nullable=False)
     status = Column(String, default="active")

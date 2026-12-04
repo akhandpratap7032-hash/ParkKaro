@@ -30,6 +30,7 @@ from auth.security import (
     validate_email_format,
     validate_password_strength,
     validate_phone_number,
+    validate_vehicle_number,
     verify_password,
 )
 from auth.sms_service import (
@@ -56,6 +57,7 @@ from schemas import (
     SupabaseOAuthRequest,
     UserOut,
     UserVerify,
+    VehicleUpdateRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -669,6 +671,20 @@ def update_phone_number(payload: PhoneUpdateRequest, db: Session = Depends(get_d
         current_user,
         status_value="phone_updated",
         message=f"Validated mobile number saved as {clean_phone}.",
+    )
+
+
+@router.put("/vehicle", response_model=AuthResponse)
+def update_vehicle_number(payload: VehicleUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(auth)):
+    """Validate and save the authenticated driver's vehicle registration number."""
+    clean_vehicle = validate_vehicle_number(payload.vehicle_number, required=True)
+    current_user.vehicle_number = clean_vehicle
+    db.commit()
+    db.refresh(current_user)
+    return _build_auth_response(
+        current_user,
+        status_value="vehicle_updated",
+        message=f"Vehicle number saved as {clean_vehicle}.",
     )
 
 

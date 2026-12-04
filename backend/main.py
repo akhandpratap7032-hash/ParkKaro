@@ -40,7 +40,7 @@ models = {}
 def _ensure_schema_ready() -> None:
     """Verify required tables/columns with a non-locking read before running DDL."""
     required_columns = {
-        "active_bookings": {"is_checked_in", "check_in_time", "user_id"},
+        "active_bookings": {"is_checked_in", "check_in_time", "user_id", "vehicle_number"},
         "parking_spots": {"occupied_car_slots", "occupied_bike_slots", "last_occupancy_update"},
         "users": {
             "phone_number",
@@ -99,7 +99,8 @@ def _ensure_schema_ready() -> None:
                 "ALTER TABLE active_bookings "
                 "ADD COLUMN IF NOT EXISTS is_checked_in BOOLEAN DEFAULT FALSE, "
                 "ADD COLUMN IF NOT EXISTS check_in_time TIMESTAMPTZ, "
-                "ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;"
+                "ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, "
+                "ADD COLUMN IF NOT EXISTS vehicle_number VARCHAR(30);"
             ))
         if need_alter_spots:
             conn.execute(text(

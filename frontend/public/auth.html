@@ -440,19 +440,19 @@
             </p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <a href="/" class="sm:col-span-1 py-2.5 px-3 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <a href="/" id="loggedInBookingLink" class="py-2.5 px-3 bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
               <i data-lucide="map-pin" class="w-4 h-4"></i>
-              <span>Live Map</span>
+              <span>Book Parking</span>
             </a>
-            <a href="/dashboard" id="loggedInDashLink" class="sm:col-span-1 py-2.5 px-3 bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
-              <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-              <span>Dashboard</span>
-            </a>
-            <button onclick="handleLogout()" class="sm:col-span-1 py-2.5 px-3 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-slate-700 font-bold text-xs uppercase rounded-full transition-all">
+            <button onclick="handleLogout()" class="py-2.5 px-3 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-slate-700 font-bold text-xs uppercase rounded-full transition-all">
               Log Out
             </button>
-            <a href="/attendant" id="loggedInGuardLink" class="hidden sm:col-span-3 py-2.5 px-3 bg-[#FFF8DC] hover:bg-[#FFCA20] border border-[#FFCA20] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
+            <a href="/dev-dashboard" id="loggedInDashLink" class="hidden sm:col-span-2 py-2.5 px-3 bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
+              <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+              <span>Developer Console</span>
+            </a>
+            <a href="/attendant" id="loggedInGuardLink" class="hidden sm:col-span-2 py-2.5 px-3 bg-[#FFF8DC] hover:bg-[#FFCA20] border border-[#FFCA20] text-[#111827] font-black text-xs uppercase rounded-full transition-all flex items-center justify-center gap-1.5">
               <i data-lucide="shield-check" class="w-4 h-4 text-[#1C4178]"></i>
               <span>Open Guard Portal</span>
             </a>
@@ -685,11 +685,8 @@
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
 
-        showLoggedInState(data.user);
-        showAlert(data.message, "success");
-        if (safeNextUrl) {
-          setTimeout(() => { window.location.href = safeNextUrl; }, 500);
-        }
+        showAlert(data.message || "Email verified! Opening booking page...", "success");
+        setTimeout(() => { window.location.href = safeNextUrl || '/'; }, 300);
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -777,11 +774,8 @@
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
 
-        showLoggedInState(data.user);
-        showAlert(data.message, "success");
-        if (safeNextUrl) {
-          setTimeout(() => { window.location.href = safeNextUrl; }, 500);
-        }
+        showAlert(data.message || "Email verified! Opening booking page...", "success");
+        setTimeout(() => { window.location.href = safeNextUrl || '/'; }, 300);
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -1034,13 +1028,14 @@
       if (googleSection) googleSection.classList.add('hidden');
 
       const loggedInCard = document.getElementById('loggedInCard');
-      const mapLink = loggedInCard.querySelector('a[href="/"]');
+      const mapLink = document.getElementById('loggedInBookingLink') || loggedInCard.querySelector('a[href="/"]');
       if (mapLink && safeNextUrl) {
         mapLink.href = safeNextUrl;
       }
       const dashLink = document.getElementById('loggedInDashLink');
-      if (dashLink && user && user.role === 'developer') {
+      if (dashLink) {
         dashLink.href = '/dev-dashboard';
+        dashLink.classList.toggle('hidden', !(user && user.role === 'developer'));
       }
       const guardLink = document.getElementById('loggedInGuardLink');
       if (guardLink) {
@@ -1141,12 +1136,7 @@
 
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
-        if (safeNextUrl) {
-          window.location.href = safeNextUrl;
-          return true;
-        }
-        showLoggedInState(data.user);
-        showAlert(data.message || "Signed in with Google!", "success");
+        window.location.href = safeNextUrl || '/';
         return true;
       } catch (err) {
         showAlert(err.message || "Google sign-in failed.", "error");
@@ -1166,6 +1156,7 @@
       });
       localStorage.removeItem('parkkaro_token');
       localStorage.removeItem('parkkaro_user');
+      window.history.replaceState({}, document.title, window.location.pathname);
       switchAuthTab('login');
       showAlert("You have been signed out.", "info");
     }
@@ -1196,11 +1187,12 @@
           const data = await res.json();
           const user = data.user || data;
           if (user && user.is_verified) {
-            if (safeNextUrl) {
-              window.location.href = safeNextUrl;
+            if (requestedAuthTab === 'account') {
+              showLoggedInState(user);
               return;
             }
-            showLoggedInState(user);
+            window.location.href = safeNextUrl || '/';
+            return;
           }
         }
       } catch (_) {}

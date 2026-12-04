@@ -58,6 +58,7 @@ def user_dashboard(
                 city=spot.city,
                 user_name=booking.user_name,
                 vehicle_type=booking.vehicle_type,
+                vehicle_number=getattr(booking, "vehicle_number", None),
                 start_time=booking.start_time,
                 end_time=booking.end_time,
                 status=booking.status,
