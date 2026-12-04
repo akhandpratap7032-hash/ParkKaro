@@ -1,16 +1,26 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
-from auth.dependencies import auth
+from auth.dependencies import auth, optional_auth
 from auth.security import validate_vehicle_number
 from database import get_db
 from db_models import ParkingSpot, ActiveBooking, User
 from schemas import BookingCreate, BookingOut, CheckInRequest, CheckInResponse
 
 router = APIRouter(tags=["bookings"])
+
+
+def _utc_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+def _assert_booking_owner_or_dev(booking: ActiveBooking, current_user: User) -> None:
+    if booking.user_id != current_user.id and current_user.role != "developer":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
 def auto_release_no_shows(db: Session):
     """
@@ -82,7 +92,8 @@ def create_booking(
     ).count()
 
     total_slots = (spot.total_car_slots or 0) if booking_in.vehicle_type == "car" else (spot.total_bike_slots or 0)
-    if active_count >= total_slots:
+    occupied_slots = (spot.occupied_car_slots or 0) if booking_in.vehicle_type == "car" else (spot.occupied_bike_slots or 0)
+    if (occupied_slots + active_count) >= total_slots:
         raise HTTPException(
             status_code=400,
             detail=f"No {booking_in.vehicle_type} slots available at this location right now."
@@ -130,7 +141,12 @@ def create_booking(
 
 
 @router.post("/bookings/{booking_id}/checkin", response_model=CheckInResponse)
-def checkin_booking(booking_id: int, req: CheckInRequest = None, db: Session = Depends(get_db)):
+def checkin_booking(
+    booking_id: int,
+    req: CheckInRequest = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(auth),
+):
     """
     15-Min GPS Check-In (Blueprint Page 5):
     User confirms arrival at the spot. Prevents auto-cancellation from the 15-min no-show timer.
@@ -138,6 +154,7 @@ def checkin_booking(booking_id: int, req: CheckInRequest = None, db: Session = D
     booking = db.query(ActiveBooking).filter(ActiveBooking.id == booking_id).first()
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
+    _assert_booking_owner_or_dev(booking, current_user)
 
     if booking.status != "active":
         raise HTTPException(
@@ -158,7 +175,11 @@ def checkin_booking(booking_id: int, req: CheckInRequest = None, db: Session = D
 
 
 @router.post("/bookings/{booking_id}/leave-early", response_model=dict)
-def leave_early(booking_id: int, db: Session = Depends(get_db)):
+def leave_early(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(auth),
+):
     """
     'Leaving Early' Feature (Blueprint Page 5):
     User indicates they are leaving before scheduled duration ends.
@@ -167,6 +188,7 @@ def leave_early(booking_id: int, db: Session = Depends(get_db)):
     booking = db.query(ActiveBooking).filter(ActiveBooking.id == booking_id).first()
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
+    _assert_booking_owner_or_dev(booking, current_user)
 
     if booking.status != "active":
         raise HTTPException(status_code=400, detail=f"Booking is not active (current status: {booking.status})")
@@ -183,50 +205,50 @@ def leave_early(booking_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/bookings", response_model=List[BookingOut])
-def get_active_bookings(db: Session = Depends(get_db)):
-    """Fetch all active bookings with location names and duration (with no-show sweep)."""
+def get_active_bookings(
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(optional_auth),
+):
+    """Fetch active bookings owned strictly by the currently authenticated user."""
     auto_release_no_shows(db)
+    if not current_user:
+        return []
 
-    query_sql = """
-        SELECT 
-            b.id,
-            b.spot_id,
-            p.name AS spot_name,
-            p.city,
-            p.price_per_hour,
-            p.is_paid,
-            b.user_name,
-            b.vehicle_type,
-            b.vehicle_number,
-            b.start_time,
-            b.end_time,
-            b.status,
-            COALESCE(b.is_checked_in, false) AS is_checked_in
-        FROM active_bookings b
-        JOIN parking_spots p ON b.spot_id = p.id
-        WHERE b.status = 'active' AND b.end_time > NOW()
-        ORDER BY b.start_time DESC;
-    """
-    rows = db.execute(text(query_sql)).fetchall()
-    db.rollback()
+    now_utc = datetime.now(timezone.utc)
+    rows = (
+        db.query(ActiveBooking, ParkingSpot)
+        .join(ParkingSpot, ActiveBooking.spot_id == ParkingSpot.id)
+        .filter(
+            ActiveBooking.user_id == current_user.id,
+            ActiveBooking.status == "active",
+            ActiveBooking.end_time > now_utc,
+        )
+        .order_by(ActiveBooking.start_time.desc(), ActiveBooking.id.desc())
+        .all()
+    )
 
     results = []
-    for r in rows:
-        duration_hours = max(1, int((r.end_time - r.start_time).total_seconds() // 3600))
-        cost = (r.price_per_hour or 0) * duration_hours if r.is_paid else 0
+    for booking, spot in rows:
+        start_t = _utc_aware(booking.start_time)
+        end_t = _utc_aware(booking.end_time)
+        if start_t and end_t:
+            duration_hours = max(1, int(round((end_t - start_t).total_seconds() / 3600.0)))
+        else:
+            duration_hours = 1
+        cost = (spot.price_per_hour or 0) * duration_hours if spot.is_paid else 0
         results.append(
             BookingOut(
-                id=r.id,
-                spot_id=r.spot_id,
-                spot_name=r.spot_name,
-                city=r.city,
-                user_name=r.user_name,
-                vehicle_type=r.vehicle_type,
-                vehicle_number=r.vehicle_number,
-                start_time=r.start_time,
-                end_time=r.end_time,
-                status=r.status,
-                is_checked_in=bool(r.is_checked_in),
+                id=booking.id,
+                spot_id=booking.spot_id,
+                spot_name=spot.name,
+                city=spot.city,
+                user_name=booking.user_name,
+                vehicle_type=booking.vehicle_type,
+                vehicle_number=booking.vehicle_number,
+                start_time=booking.start_time,
+                end_time=booking.end_time,
+                status=booking.status,
+                is_checked_in=bool(booking.is_checked_in),
                 duration_hours=duration_hours,
                 total_cost=cost
             )
@@ -235,11 +257,16 @@ def get_active_bookings(db: Session = Depends(get_db)):
 
 
 @router.post("/bookings/{booking_id}/end", response_model=dict)
-def end_booking(booking_id: int, db: Session = Depends(get_db)):
-    """End an active parking session (frees up slot immediately)."""
+def end_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(auth),
+):
+    """End an active parking session owned by the authenticated user (frees up slot immediately)."""
     booking = db.query(ActiveBooking).filter(ActiveBooking.id == booking_id).first()
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
+    _assert_booking_owner_or_dev(booking, current_user)
 
     booking.status = "completed"
     booking.end_time = datetime.now(timezone.utc)

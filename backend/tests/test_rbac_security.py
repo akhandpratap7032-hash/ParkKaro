@@ -523,6 +523,52 @@ class RBACSecurityTestSuite(unittest.TestCase):
         self.created_booking_ids.append(r_ok.json()["id"])
         dev_c.post(f"/api/user/bookings/{r_ok.json()['id']}/end")
 
+    def test_11_bookings_isolated_per_user_while_spot_slots_decrement(self):
+        client_a = self._new_client()
+        self.assertEqual(
+            client_a.post("/api/auth/login", json={"email": self.user_a_email, "password": self.user_password}).status_code,
+            200,
+        )
+        # Re-create an active verified user C cleanly or use dev_c + user_a (remember user_b was disabled in test_05!)
+        dev_c = self._new_client()
+        self.assertEqual(
+            dev_c.post("/api/auth/login", json={"email": self.dev_email, "password": self.dev_password}).status_code,
+            200,
+        )
+
+        spots_before = client_a.get("/api/spots").json()
+        bookable = next((s for s in spots_before if s["rule_type"] != "NO_PARKING" and s["available_car_slots"] >= 2), None)
+        self.assertIsNotNone(bookable)
+        avail_before = bookable["available_car_slots"]
+
+        # User A creates a booking
+        b_res = client_a.post(
+            "/api/bookings",
+            json={
+                "spot_id": bookable["id"],
+                "user_name": "Isolation A",
+                "vehicle_type": "car",
+                "vehicle_number": "MP09 ISO 1111",
+                "duration_hours": 1,
+            },
+        )
+        self.assertEqual(b_res.status_code, 201, b_res.text)
+        bid = b_res.json()["id"]
+        self.created_booking_ids.append(bid)
+
+        # User A sees own booking; Anonymous & User C (another normal user) do NOT see User A's booking
+        self.assertEqual(self._new_client().get("/api/bookings").json(), [])
+        a_ids = {b["id"] for b in client_a.get("/api/bookings").json()}
+        self.assertIn(bid, a_ids)
+
+        # Spot availability decreased by 1 globally for anonymous & all other users
+        spot_after = client_a.get(f"/api/spots/{bookable['id']}").json()
+        self.assertEqual(spot_after["available_car_slots"], avail_before - 1)
+
+        # Anonymous cannot end/checkin/leave-early User A's booking
+        self.assertEqual(self._new_client().post(f"/api/bookings/{bid}/end").status_code, 401)
+        self.assertEqual(client_a.post(f"/api/bookings/{bid}/end").status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

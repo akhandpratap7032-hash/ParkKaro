@@ -1146,8 +1146,12 @@
 
       try {
         const [spotsRes, bookingsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/spots`).catch(() => null),
-          fetch(`${API_BASE_URL}/bookings`).catch(() => null)
+          fetch(`${API_BASE_URL}/spots`, { cache: 'no-store' }).catch(() => null),
+          fetch(`${API_BASE_URL}/bookings`, {
+            cache: 'no-store',
+            credentials: 'include',
+            headers: _bookingAuthHeaders(),
+          }).catch(() => null)
         ]);
 
         if (spotsRes && spotsRes.ok) {
@@ -1159,9 +1163,9 @@
 
         if (bookingsRes && bookingsRes.ok) {
           const rawBookings = await bookingsRes.json();
-          if (Array.isArray(rawBookings)) {
-            activeBookings = rawBookings;
-          }
+          activeBookings = Array.isArray(rawBookings) ? rawBookings : [];
+        } else {
+          activeBookings = [];
         }
       } catch (err) {
         console.warn("API poll notice:", err);
@@ -1832,7 +1836,9 @@
         const latestEnd = new Date(Math.max(...activeForSpot.map(b => new Date(b.end_time).getTime())));
         const now = new Date();
         const minsRemaining = Math.max(0, Math.round((latestEnd - now) / 60000));
-        timerElem.innerText = `${minsRemaining}m active (${activeForSpot.length} booked)`;
+        timerElem.innerText = `${minsRemaining}m active (${activeForSpot.length === 1 ? 'Your booking' : activeForSpot.length + ' of your bookings'})`;
+      } else if ((spot.available_car_slots || 0) <= 0 && (spot.available_bike_slots || 0) <= 0) {
+        timerElem.innerText = spot.earliest_free_time ? `Next slot free ~${spot.earliest_free_time}` : "All Slots Currently Full";
       } else {
         timerElem.innerText = "Immediate Slot Free";
       }
@@ -2116,11 +2122,13 @@
         authChecked = true;
         if (res.status === 401) {
           currentAuthUser = null;
+          activeBookings = [];
           try {
             localStorage.removeItem('parkkaro_token');
             localStorage.removeItem('parkkaro_user');
           } catch (_) {}
           applyAuthUserToNavbar(null);
+          renderActiveSessions();
           return null;
         }
         if (!res.ok) return currentAuthUser;
@@ -2545,13 +2553,16 @@
 
       try {
         const res = await fetch(`${API_BASE_URL}/bookings/${bookingId}/end`, {
-          method: 'POST'
+          method: 'POST',
+          credentials: 'include',
+          headers: _bookingAuthHeaders(),
         });
         if (res.ok) {
-          showToast(`Parking session #${bookingId} ended. Slot released back to Supabase!`, 'info');
+          showToast(`Parking session #${bookingId} ended. Slot released!`, 'info');
           await fetchData();
         } else {
-          showToast("Failed to end session.", "error");
+          const errData = await res.json().catch(() => ({}));
+          showToast(errData.detail || "Failed to end session.", "error");
         }
       } catch (err) {
         showToast("Error connecting to server.", "error");
