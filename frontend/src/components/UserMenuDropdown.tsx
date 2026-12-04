@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LayoutDashboard, LogOut, ShieldCheck, User as UserIcon } from "lucide-react";
+import { LayoutDashboard, LogOut, ShieldCheck, User as UserIcon } from "lucide-react";
 import { AuthUser } from "@/types";
 import { logout } from "@/lib/api";
 import UserAvatar from "@/components/UserAvatar";
@@ -41,9 +41,7 @@ export default function UserMenuDropdown({
     };
   }, []);
 
-  const firstName = user.full_name ? user.full_name.trim().split(/\s+/)[0] : "";
   const displayName = user.full_name?.trim() || (user.role === "developer" ? "Developer" : "Driver");
-  const triggerLabel = firstName || (user.role === "developer" ? "Dev Panel" : "Account");
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -59,16 +57,17 @@ export default function UserMenuDropdown({
 
   const triggerClasses =
     tone === "dark"
-      ? "inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-semibold transition-colors shrink-0"
-      : "inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-900 text-xs sm:text-sm font-semibold transition-colors shrink-0";
+      ? "inline-flex items-center justify-center p-0.5 rounded-full hover:ring-4 hover:ring-white/25 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0 cursor-pointer"
+      : "inline-flex items-center justify-center p-0.5 rounded-full hover:ring-4 hover:ring-slate-200/80 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0 cursor-pointer";
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative group">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={`${displayName} (${user.email}) account menu`}
         className={triggerClasses}
       >
         <UserAvatar
@@ -78,9 +77,18 @@ export default function UserMenuDropdown({
           sizeClass="w-10 h-10"
           textSizeClass="text-sm"
         />
-        <span className="truncate max-w-[110px]">{triggerLabel}</span>
-        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
+
+      {!open && (
+        <div
+          role="tooltip"
+          className="hidden group-hover:block group-focus-within:block absolute right-0 top-[calc(100%+8px)] rounded-lg bg-[#3C4043] text-white px-3 py-2 shadow-lg pointer-events-none whitespace-nowrap z-[1220] text-left"
+        >
+          <p className="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
+          <p className="text-xs font-medium leading-snug text-[#BDC1C6]">{displayName}</p>
+          <p className="text-xs font-normal leading-snug text-[#BDC1C6]">{user.email}</p>
+        </div>
+      )}
 
       {open && (
         <div

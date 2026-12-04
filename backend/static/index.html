@@ -69,6 +69,14 @@
       font-family: 'JetBrains Mono', monospace;
     }
 
+    #navAccountTooltip {
+      display: none;
+    }
+    #navAccountWrapper[data-signed-in="1"]:hover:not([data-menu-open="1"]) #navAccountTooltip,
+    #navAccountWrapper[data-signed-in="1"]:focus-within:not([data-menu-open="1"]) #navAccountTooltip {
+      display: block;
+    }
+
     /* Royal Navy Banner Theme */
     .navy-panel {
       background: #1c4178;
@@ -286,13 +294,19 @@
 
         <div id="navAccountWrapper" class="relative shrink-0">
           <a id="navAccountLink" href="/auth"
-            class="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors shrink-0">
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-all shrink-0">
             <span id="navAccountAvatar" class="inline-flex items-center justify-center shrink-0">
               <i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>
             </span>
             <span id="navAccountText" class="truncate max-w-[110px]">Sign In</span>
             <i id="navAccountChevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 text-emerald-700"></i>
           </a>
+          <div id="navAccountTooltip" role="tooltip"
+            class="absolute right-0 top-[calc(100%+8px)] rounded-lg bg-[#3C4043] text-white px-3 py-2 shadow-lg pointer-events-none whitespace-nowrap z-[1220] text-left">
+            <p class="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
+            <p id="navTooltipName" class="text-xs font-medium leading-snug text-[#BDC1C6]"></p>
+            <p id="navTooltipEmail" class="text-xs font-normal leading-snug text-[#BDC1C6]"></p>
+          </div>
           <div id="navAccountDropdown"
             class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-[1210] text-slate-900">
             <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
@@ -3038,14 +3052,17 @@
           if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
         });
       } catch (_) {}
+      const wrapper = document.getElementById('navAccountWrapper');
       const dropdown = document.getElementById('navAccountDropdown');
       if (dropdown) dropdown.classList.add('hidden');
+      if (wrapper) wrapper.removeAttribute('data-menu-open');
       currentAuthUser = null;
       applyAuthUserToNavbar(null);
       window.location.href = '/login';
     }
 
     function applyAuthUserToNavbar(meData) {
+      const wrapper = document.getElementById('navAccountWrapper');
       const link = document.getElementById('navAccountLink');
       const avatarEl = document.getElementById('navAccountAvatar');
       const txt = document.getElementById('navAccountText');
@@ -3054,12 +3071,23 @@
       const ddAvatar = document.getElementById('navDropdownAvatar');
       const ddName = document.getElementById('navDropdownName');
       const ddEmail = document.getElementById('navDropdownEmail');
+      const ttName = document.getElementById('navTooltipName');
+      const ttEmail = document.getElementById('navTooltipEmail');
       const ddDevLink = document.getElementById('navDropdownDevLink');
       const guardLink = document.getElementById('navGuardPortalLink');
       if (!meData) {
-        if (link && txt) {
+        if (wrapper) {
+          wrapper.removeAttribute('data-signed-in');
+          wrapper.removeAttribute('data-menu-open');
+        }
+        if (link) {
           link.href = '/auth';
           link.onclick = null;
+          link.removeAttribute('aria-label');
+          link.className = "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-all shrink-0";
+        }
+        if (txt) {
+          txt.classList.remove('hidden');
           txt.innerText = 'Sign In';
         }
         if (avatarEl) {
@@ -3072,20 +3100,36 @@
         return;
       }
       const user = meData.user || meData;
-      if (link && txt) {
-        const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
+      const displayName = (user.full_name || '').trim() || 'ParkKaro Driver';
+      const displayEmail = (user.email || '').trim();
+      if (wrapper) {
+        wrapper.setAttribute('data-signed-in', '1');
+        wrapper.removeAttribute('data-menu-open');
+      }
+      if (link) {
         link.href = '/auth?tab=account';
+        link.className = "inline-flex items-center justify-center p-0.5 rounded-full hover:ring-4 hover:ring-slate-200/80 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0 cursor-pointer";
+        link.setAttribute('aria-label', `${displayName}${displayEmail ? ` (${displayEmail})` : ''} account menu`);
         link.onclick = (e) => {
           e.preventDefault();
-          if (dropdown) dropdown.classList.toggle('hidden');
+          if (dropdown) {
+            const isOpening = dropdown.classList.contains('hidden');
+            dropdown.classList.toggle('hidden');
+            if (wrapper) {
+              if (isOpening) wrapper.setAttribute('data-menu-open', '1');
+              else wrapper.removeAttribute('data-menu-open');
+            }
+          }
         };
-        txt.innerText = firstName || 'Account';
       }
+      if (txt) txt.classList.add('hidden');
+      if (chevron) chevron.classList.add('hidden');
       _renderAvatarNode(avatarEl, user, 'w-10 h-10', 'text-sm');
       _renderAvatarNode(ddAvatar, user, 'w-10 h-10', 'text-sm');
-      if (chevron) chevron.classList.remove('hidden');
-      if (ddName) ddName.textContent = user.full_name || 'ParkKaro Driver';
-      if (ddEmail) ddEmail.textContent = user.email || '';
+      if (ddName) ddName.textContent = displayName;
+      if (ddEmail) ddEmail.textContent = displayEmail;
+      if (ttName) ttName.textContent = displayName;
+      if (ttEmail) ttEmail.textContent = displayEmail;
       if (ddDevLink) ddDevLink.classList.toggle('hidden', user.role !== 'developer');
       if (guardLink) {
         const canGuard = Boolean(meData.can_access_guard_portal || (user && user.can_access_guard_portal));
@@ -3099,6 +3143,7 @@
       const dropdown = document.getElementById('navAccountDropdown');
       if (wrapper && dropdown && !wrapper.contains(e.target)) {
         dropdown.classList.add('hidden');
+        wrapper.removeAttribute('data-menu-open');
       }
     });
 
