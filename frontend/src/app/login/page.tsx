@@ -45,7 +45,13 @@ export default function LoginPage() {
 
   const redirectByRole = useCallback(
     (role: string) => {
-      router.replace(role === "developer" ? "/dev-dashboard" : "/dashboard");
+      void role;
+      const rawNext =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next") || ""
+          : "";
+      const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+      router.replace(safeNext);
     },
     [router]
   );
@@ -62,20 +68,36 @@ export default function LoginPage() {
           setError(oauthError);
         }
 
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
+        let accessToken = hashParams.get("access_token") || "";
+        const authCode = params.get("code") || "";
 
-        if (session?.access_token) {
+        if (accessToken || authCode) {
           if (active) setGoogleLoading(true);
-          const user = await loginWithSupabaseOAuth(session.access_token);
-          await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-          window.history.replaceState({}, document.title, window.location.pathname);
-          if (active) redirectByRole(user.role);
-          return;
+          const rawNext = params.get("next") || "";
+          const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "";
+          window.history.replaceState(
+            {},
+            document.title,
+            window.location.pathname + (safeNext ? `?next=${encodeURIComponent(safeNext)}` : "")
+          );
+
+          if (!accessToken && authCode) {
+            const { data: exchData, error: exchErr } = await supabase.auth.exchangeCodeForSession(authCode);
+            if (exchErr) throw new Error(exchErr.message || "Google sign-in failed");
+            accessToken = exchData.session?.access_token || "";
+          }
+
+          if (accessToken) {
+            const user = await loginWithSupabaseOAuth(accessToken);
+            Object.keys(localStorage).forEach((k) => {
+              if (k.startsWith("sb-") && k.endsWith("-auth-token")) localStorage.removeItem(k);
+            });
+            if (active) redirectByRole(user.role);
+            return;
+          }
         }
       } catch (err: unknown) {
-        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+        supabase.auth.signOut({ scope: "local" }).catch(() => {});
         if (active) {
           setError(err instanceof Error ? err.message : "Google sign-in failed");
           setGoogleLoading(false);
@@ -113,10 +135,13 @@ export default function LoginPage() {
     setNotice(null);
     setGoogleLoading(true);
     try {
+      const rawNext = new URLSearchParams(window.location.search).get("next") || "";
+      const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "";
+      const nextSuffix = safeNext ? `?next=${encodeURIComponent(safeNext)}` : "";
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/login`,
+          redirectTo: `${window.location.origin}/login${nextSuffix}`,
         },
       });
       if (oauthErr) throw new Error(oauthErr.message);

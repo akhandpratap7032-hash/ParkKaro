@@ -14,6 +14,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Preconnect to Supabase Auth to eliminate cold DNS/TLS wait on Google Sign-In -->
+  <link rel="preconnect" href="https://isatsybreksmsliwmipj.supabase.co" crossorigin>
   <!-- Supabase Auth JS (Google OAuth) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts -->
@@ -737,8 +739,9 @@
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
 
-        showAlert(data.message || "Email verified! Opening booking page...", "success");
-        setTimeout(() => { window.location.href = safeNextUrl || '/'; }, 300);
+        showAlert(data.message || "Verified! Opening Live Map...", "success");
+        window.location.replace(safeNextUrl || '/');
+        return;
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -828,8 +831,9 @@
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
 
-        showAlert(data.message || "Email verified! Opening booking page...", "success");
-        setTimeout(() => { window.location.href = safeNextUrl || '/'; }, 300);
+        showAlert(data.message || "Signed in! Opening Live Map...", "success");
+        window.location.replace(safeNextUrl || '/');
+        return;
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -1120,46 +1124,67 @@
 
     const DEFAULT_SUPABASE_URL = "https://isatsybreksmsliwmipj.supabase.co";
     const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_J7MXUm_P1mqI2_qZ7yDYgw_HsQ3YvQ0";
+    let _oauthConfig = { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_ANON_KEY };
     let _supabaseClient = null;
+    let _supabaseClientKey = '';
 
-    async function getSupabaseClient() {
-      if (_supabaseClient) return _supabaseClient;
-      if (!window.supabase || !window.supabase.createClient) {
-        throw new Error("Google sign-in library failed to load. Please refresh the page.");
-      }
-      let url = DEFAULT_SUPABASE_URL;
-      let key = DEFAULT_SUPABASE_ANON_KEY;
-      try {
-        const cfgRes = await fetch(`${API_BASE_URL}/api/auth/oauth/config`);
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
-          if (cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
-            url = cfg.supabase_url;
-            key = cfg.supabase_anon_key;
-          }
-        }
-      } catch (_) {}
-      _supabaseClient = window.supabase.createClient(url, key);
+    function getSupabaseClientSync() {
+      if (!window.supabase || !window.supabase.createClient) return null;
+      const cacheKey = `${_oauthConfig.url}|${_oauthConfig.key}`;
+      if (_supabaseClient && _supabaseClientKey === cacheKey) return _supabaseClient;
+      _supabaseClient = window.supabase.createClient(_oauthConfig.url, _oauthConfig.key, {
+        auth: {
+          flowType: 'implicit',
+          detectSessionInUrl: false,
+          persistSession: false,
+        },
+      });
+      _supabaseClientKey = cacheKey;
       return _supabaseClient;
     }
+
+    function refreshOAuthConfigInBackground() {
+      fetch(`${API_BASE_URL}/api/auth/oauth/config`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((cfg) => {
+          if (cfg && cfg.enabled && cfg.supabase_url && cfg.supabase_anon_key) {
+            _oauthConfig = { url: cfg.supabase_url, key: cfg.supabase_anon_key };
+            getSupabaseClientSync();
+          }
+        })
+        .catch(() => {});
+    }
+    refreshOAuthConfigInBackground();
 
     async function handleGoogleOAuth() {
       hideAlert();
       const btn = document.getElementById('googleOAuthBtn');
-      if (btn) btn.disabled = true;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Redirecting to Google...</span>';
+      }
       try {
-        const client = await getSupabaseClient();
         const nextSuffix = safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '';
-        const { error } = await client.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: `${window.location.origin}/auth${nextSuffix}`,
-          },
-        });
-        if (error) throw new Error(error.message);
+        const redirectTo = `${window.location.origin}/auth${nextSuffix}`;
+        const client = getSupabaseClientSync();
+        if (client) {
+          const { error } = await client.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo },
+          });
+          if (error) throw new Error(error.message);
+          return;
+        }
+        window.location.assign(
+          `${_oauthConfig.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}`
+        );
       } catch (err) {
         showAlert(err.message || "Unable to start Google sign-in.", "error");
-        if (btn) btn.disabled = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
       }
     }
 
@@ -1171,32 +1196,65 @@
         showAlert(oauthError, "error");
       }
 
-      const hasCallback = qParams.has('code') || hParams.has('access_token') || window.location.hash.includes('access_token=');
-      if (!hasCallback || !window.supabase) return false;
+      let accessToken = hParams.get('access_token') || '';
+      const authCode = qParams.get('code') || '';
+      if (!accessToken && !authCode) return false;
+
+      const btn = document.getElementById('googleOAuthBtn');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Signing in with Google...</span>';
+      }
+      showAlert("Completing Google sign-in...", "info");
 
       try {
-        const client = await getSupabaseClient();
-        const { data: { session } } = await client.auth.getSession();
-        if (!session || !session.access_token) return false;
+        const cleanUrl = window.location.pathname + (safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '');
+        window.history.replaceState({}, document.title, cleanUrl);
+
+        if (!accessToken && authCode) {
+          const client = getSupabaseClientSync();
+          if (!client) throw new Error("Google sign-in library failed to load. Please refresh the page.");
+          if (typeof client.auth.exchangeCodeForSession === 'function') {
+            const { data: exchData, error: exchErr } = await client.auth.exchangeCodeForSession(authCode);
+            if (exchErr) throw new Error(exchErr.message || "Google sign-in failed");
+            accessToken = exchData && exchData.session ? exchData.session.access_token : '';
+          } else {
+            const { data: { session } } = await client.auth.getSession();
+            accessToken = session ? session.access_token : '';
+          }
+        }
+
+        if (!accessToken) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+          return false;
+        }
 
         const res = await fetch(`${API_BASE_URL}/api/auth/oauth/supabase`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ access_token: session.access_token }),
+          body: JSON.stringify({ access_token: accessToken }),
         });
         const data = await res.json().catch(() => ({}));
-        await client.auth.signOut({ scope: 'local' }).catch(() => {});
-        const cleanUrl = window.location.pathname + (safeNextUrl ? `?next=${encodeURIComponent(safeNextUrl)}` : '');
-        window.history.replaceState({}, document.title, cleanUrl);
         if (!res.ok) throw new Error(data.detail || "Google sign-in failed");
 
         if (data.token) localStorage.setItem('parkkaro_token', data.token);
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
-        window.location.href = safeNextUrl || '/';
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+        });
+        window.location.replace(safeNextUrl || '/');
         return true;
       } catch (err) {
         showAlert(err.message || "Google sign-in failed.", "error");
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
         return false;
       }
     }
