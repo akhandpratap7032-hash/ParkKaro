@@ -116,11 +116,22 @@ Both `/api/*` and `/api/v1/*` prefixes are supported:
 - `POST /api/bookings/{id}/end`: Completes parking session and frees the slot in real time.
 
 ### AI Inference Routes (`routers/ai.py`)
-- `GET /api/predict-rush?spot_id={id}&hour={0-23}&day_of_week={0-6}`: Returns occupancy probability.
+- `GET /api/predict-rush?spot_id={id}&hour={0-23}&day_of_week={0-6}`: Returns occupancy probability (NULL-capacity safe).
 
 ### Feedback Routes (`routers/feedback.py`)
 - `POST /api/feedback`: Saves user feedback into Supabase PostgreSQL and returns a direct Gmail compose link for `parkkaro99@gmail.com`.
 - `GET /api/feedback`: Lists recent saved feedback submissions.
+
+---
+
+## 📦 Release & Migration Documentation
+
+- **Total Verified Spots in Supabase (`public.parking_spots`):** **698** (`Chandigarh: 138`, `Goa: 470`, `Panaji: 52`, `Indore: 38`)
+- [DATABASE_MIGRATION.md](DATABASE_MIGRATION.md) — Dataset cleaning, staging validation, PostGIS migration & rollback procedure
+- [SUPABASE_SCHEMA.md](SUPABASE_SCHEMA.md) — `parking_spots`, `parking_spots_staging`, constraints, indexes & operational tables
+- [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md) — Container configuration, env variables & deployment instructions
+- [GITHUB_RELEASE.md](GITHUB_RELEASE.md) — Repository remotes, branch reconciliation & release verification checklist
+- [CHANGELOG.md](CHANGELOG.md) — Versioned release notes
 
 ---
 

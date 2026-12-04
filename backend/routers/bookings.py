@@ -137,7 +137,7 @@ def create_booking(
     db.commit()
     db.refresh(new_booking)
 
-    total_cost = spot.price_per_hour * booking_in.duration_hours if spot.is_paid else 0
+    total_cost = (spot.price_per_hour or 0) * booking_in.duration_hours if spot.is_paid else 0
 
     return BookingOut(
         id=new_booking.id,

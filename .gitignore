@@ -31,9 +31,15 @@ ml/**/data/*.csv
 !ml/**/data/*.md
 data/raw/*.kml
 data/raw/*.osm
+data/backups/
+data/cleaned/*.csv
+data/cleaned/*.json
 runs/
 ml/**/runs/
 *.cache
+frontend/tsconfig.tsbuildinfo
+ParkKaro_Project_Report.docx
+ParkKaro_Presentation_Viva_Prep_Guide.pdf
 
 # MacOS & Windows OS Junk
 .DS_Store

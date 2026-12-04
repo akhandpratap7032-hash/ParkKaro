@@ -36,9 +36,10 @@ def predict_rush(
     try:
         spot = db.query(ParkingSpot).filter(ParkingSpot.id == spot_id).first()
         if spot:
-            city_zone = spot.city
-            total_slots = spot.total_car_slots + spot.total_bike_slots
-            price = spot.price_per_hour
+            city_zone = spot.city or "Indore"
+            computed_slots = (spot.total_car_slots or 0) + (spot.total_bike_slots or 0)
+            total_slots = computed_slots if computed_slots > 0 else 50
+            price = spot.price_per_hour if spot.price_per_hour is not None else 20
     except Exception:
         pass
 
