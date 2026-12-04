@@ -48,8 +48,8 @@ export async function fetchSpotById(spotId: number): Promise<ParkingSpot> {
 export async function fetchNearestSpots(
   lat: number,
   lng: number,
-  vehicleType: "car" | "bike" = "car",
-  limit: number = 3
+  vehicleType: "car" | "bike" | "all" = "all",
+  limit: number = 5
 ): Promise<ParkingSpot[]> {
   const res = await fetch(
     `${API_BASE_URL}/api/nearest?latitude=${lat}&longitude=${lng}&vehicle_type=${vehicleType}&limit=${limit}`

@@ -8,7 +8,7 @@ import Navbar from "@/components/Navbar";
 import SpotCard from "@/components/SpotCard";
 import BookingModal from "@/components/BookingModal";
 import ActiveSessions from "@/components/ActiveSessions";
-import { AlertCircle, CheckCircle2, ChevronDown, Disc, MapPin } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Compass, Disc, LocateFixed, MapPin } from "lucide-react";
 
 const ParkingMap = dynamic(() => import("@/components/ParkingMap"), {
   ssr: false,
@@ -53,6 +53,52 @@ export default function Home() {
   const [bookingSpot, setBookingSpot] = useState<ParkingSpot | null>(null);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<string | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [nearbySpots, setNearbySpots] = useState<ParkingSpot[]>([]);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
+  const loadNearby = useCallback(
+    async (lat: number, lng: number, veh: "all" | "car" | "bike") => {
+      try {
+        const res = await fetchNearestSpots(lat, lng, veh, 3);
+        setNearbySpots(res);
+      } catch (_) {}
+    },
+    []
+  );
+
+  const requestUserLocation = useCallback(
+    (manual = false) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        if (manual) setLocationError("Geolocation is not supported in this browser.");
+        return;
+      }
+      setLocating(true);
+      setLocationError(null);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          setUserLocation(coords);
+          setLocating(false);
+          setSortBy("closest");
+          loadNearby(coords.lat, coords.lng, vehicleFilter);
+          if (manual) {
+            setNotification("Location detected! Showing suggested nearby parking spots.");
+            setTimeout(() => setNotification(null), 4000);
+          }
+        },
+        (err) => {
+          setLocating(false);
+          if (manual || err.code === 1) {
+            setLocationError("Allow browser location to suggest nearby parking.");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+      );
+    },
+    [loadNearby, vehicleFilter]
+  );
 
   const loadData = useCallback(async () => {
     try {
@@ -75,6 +121,16 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [loadData]);
 
+  useEffect(() => {
+    requestUserLocation(false);
+  }, [requestUserLocation]);
+
+  useEffect(() => {
+    if (userLocation) {
+      loadNearby(userLocation.lat, userLocation.lng, vehicleFilter);
+    }
+  }, [userLocation, vehicleFilter, loadNearby]);
+
   const handleCityInput = (val: string) => {
     setCityQuery(val);
     const cleaned = val.trim().toLowerCase();
@@ -88,7 +144,7 @@ export default function Home() {
   };
 
   const filteredSpots = useMemo(() => {
-    const anchor = CITY_ANCHORS[selectedCity] || CITY_ANCHORS.All;
+    const anchor = userLocation || CITY_ANCHORS[selectedCity] || CITY_ANCHORS.All;
     const citySearchLower = cityQuery.trim().toLowerCase();
     const landmarkLower = landmarkQuery.trim().toLowerCase();
 
@@ -130,7 +186,7 @@ export default function Home() {
         const dB = calcDistanceKm(anchor.lat, anchor.lng, b.latitude, b.longitude);
         return dA - dB;
       });
-  }, [spots, selectedCity, cityQuery, landmarkQuery, vehicleFilter, sortBy]);
+  }, [spots, selectedCity, cityQuery, landmarkQuery, vehicleFilter, sortBy, userLocation]);
 
   const handleEndBooking = async (bookingId: number) => {
     try {
@@ -189,16 +245,24 @@ export default function Home() {
           onSubmit={handleSearchSubmit}
           className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 py-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center"
         >
-          <div className="lg:col-span-4 flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl px-3.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50">
-            <MapPin className="w-4 h-4 text-slate-500 shrink-0 mr-2.5" />
+          <div className="lg:col-span-4 flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl pl-3.5 pr-1.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50">
+            <MapPin className="w-4 h-4 text-slate-500 shrink-0 mr-2" />
             <input
               type="text"
               list="nextCityOptions"
               value={cityQuery}
               onChange={(e) => handleCityInput(e.target.value)}
               placeholder="e.g. Indore, Chandigarh, Goa"
-              className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none"
+              className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1.5"
             />
+            <button
+              type="button"
+              onClick={() => requestUserLocation(true)}
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FFF8DC] hover:bg-[#FFCA20] text-[#111827] border border-[#FFCA20] text-[11px] font-extrabold transition-colors whitespace-nowrap"
+            >
+              <LocateFixed className="w-3.5 h-3.5 text-[#1C4178]" />
+              <span>{locating ? "Locating..." : userLocation ? "GPS Active" : "Near Me"}</span>
+            </button>
             <datalist id="nextCityOptions">
               <option value="All Cities" />
               <option value="Indore" />
@@ -303,6 +367,51 @@ export default function Home() {
             >
               Cheapest
             </button>
+          </div>
+
+          <div className="shrink-0 border-b border-[#E5E7EB] bg-[#FFFDF3] px-3 sm:px-4 py-2.5">
+            {userLocation && nearbySpots.length > 0 ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-[#1C4178]">
+                  <span className="flex items-center gap-1.5">
+                    <Compass className="w-3.5 h-3.5 text-[#FFCA20]" /> Suggested Nearby
+                  </span>
+                  <span className="text-[10px] font-mono text-emerald-700">GPS Active</span>
+                </div>
+                {nearbySpots.slice(0, 3).map((s, idx) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSelectedSpot(s)}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${
+                      idx === 0
+                        ? "bg-[#FFF8DC] border-[#FFCA20]"
+                        : "bg-white border-slate-200 hover:border-[#FFCA20]"
+                    }`}
+                  >
+                    <span className="text-xs font-bold text-[#111827] truncate">
+                      #{idx + 1} {s.name}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-emerald-700 shrink-0">
+                      {s.distance_km != null ? `${s.distance_km} km` : s.city}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-[#5A6270] truncate">
+                  {locationError || "Share your location to suggest nearest open parking."}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => requestUserLocation(true)}
+                  className="shrink-0 px-2.5 py-1 rounded-lg bg-[#FFCA20] hover:bg-[#F2BC10] text-[#111827] text-[11px] font-extrabold"
+                >
+                  {locating ? "Locating..." : "Use My Location"}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#FAFBFC]">
