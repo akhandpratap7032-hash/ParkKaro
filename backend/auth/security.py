@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 import re
+import threading
+import time
 from typing import Optional
 
 import bcrypt
@@ -18,6 +20,8 @@ _DUMMY_BCRYPT_HASH = bcrypt.hashpw(b"parkkaro-timing-equalizer-password", bcrypt
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 _INDIAN_MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
 _E164_PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")
+_PRUNE_LOCK = threading.Lock()
+_LAST_ATTEMPT_PRUNE_MONO: float = 0.0
 
 
 def normalize_email(email: str) -> str:
@@ -408,3 +412,43 @@ def clear_login_failures(
     ).update({"rate_limit_active": False}, synchronize_session=False)
     if commit:
         db.commit()
+
+
+def prune_expired_login_attempts(
+    db: Session,
+    *,
+    retention_days: Optional[int] = None,
+    commit: bool = True,
+) -> int:
+    """Remove login_attempts rows older than retention_days (default 2 days) to bound DB storage."""
+    days = int(retention_days if retention_days is not None else settings.login_attempt_retention_days)
+    if days <= 0:
+        return 0
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    deleted = (
+        db.query(LoginAttempt)
+        .filter(
+            or_(
+                LoginAttempt.recent_attempt_at < cutoff,
+                (LoginAttempt.recent_attempt_at.is_(None)) & (LoginAttempt.created_at < cutoff),
+            )
+        )
+        .delete(synchronize_session=False)
+    )
+    if commit:
+        db.commit()
+    return int(deleted or 0)
+
+
+def prune_expired_login_attempts_if_due(db: Session, *, interval_sec: float = 3600.0) -> int:
+    """Prune expired (>2 day) login_attempts at most once per interval inside background work."""
+    global _LAST_ATTEMPT_PRUNE_MONO
+    now_mono = time.monotonic()
+    if _LAST_ATTEMPT_PRUNE_MONO > 0 and (now_mono - _LAST_ATTEMPT_PRUNE_MONO) < interval_sec:
+        return 0
+    with _PRUNE_LOCK:
+        now_mono = time.monotonic()
+        if _LAST_ATTEMPT_PRUNE_MONO > 0 and (now_mono - _LAST_ATTEMPT_PRUNE_MONO) < interval_sec:
+            return 0
+        _LAST_ATTEMPT_PRUNE_MONO = now_mono
+    return prune_expired_login_attempts(db, commit=True)

@@ -78,7 +78,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h2 class="text-sm font-black uppercase tracking-wider text-[#1C4178]">Recent Login Attempts</h2>
-          <p class="text-[11px] text-slate-500">Live records from Supabase <code class="font-mono">login_attempts</code> per user (timestamp, method, status, IP, device)</p>
+          <p class="text-[11px] text-slate-500">Live records from Supabase <code class="font-mono">login_attempts</code> per user (auto-removes records older than 2 days)</p>
         </div>
         <select id="attemptStatusFilter" onchange="loadLoginAttempts()" class="px-2.5 py-1 rounded-xl bg-slate-100 text-xs font-bold">
           <option value="">All Attempts</option>
