@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/static/tab-session.js?v=1"></script>
 
   <style>
     :root {
@@ -472,6 +473,7 @@
     }
 
     function _attendantHeaders(extra = {}) {
+      if (window.ParkKaroSession) return ParkKaroSession.authHeaders(extra);
       try {
         const tok = localStorage.getItem('parkkaro_token');
         return tok ? { ...extra, 'Authorization': `Bearer ${tok}` } : extra;

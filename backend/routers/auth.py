@@ -1248,9 +1248,25 @@ def logout(request: Request, response: Response):
 
 
 @router.get("/me", response_model=AuthResponse)
-def get_me(current_user: User = Depends(auth)):
+def get_me(request: Request, current_user: User = Depends(auth)):
     """Return the authenticated user's profile and DB-authoritative role."""
-    return _build_auth_response(current_user, status_value="authenticated")
+    auth_header = request.headers.get("Authorization")
+    has_bearer = bool(auth_header and auth_header.startswith("Bearer "))
+    pin_token = None
+    if not has_bearer:
+        pin_token = request.cookies.get(settings.cookie_name) or create_access_token(
+            user_id=current_user.id,
+            role=current_user.role,
+        )
+    return _build_auth_response(current_user, status_value="authenticated", token=pin_token)
+
+
+@router.post("/sync-cookie")
+def sync_tab_cookie(request: Request, response: Response, current_user: User = Depends(auth)):
+    """Align the HttpOnly session cookie with the active tab's verified Bearer token before page navigation."""
+    token = create_access_token(user_id=current_user.id, role=current_user.role)
+    set_auth_cookie(response, token, request=request)
+    return {"status": "synced", "email": current_user.email}
 
 
 @router.get("/oauth/config")

@@ -9,6 +9,7 @@
   <link rel="apple-touch-icon" href="/static/icon-192.png?v=4" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/tab-session.js?v=1"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; background: #fafbfd; color: #1e2025; }
@@ -32,7 +33,7 @@
         </span>
       </div>
       <div class="flex items-center gap-2 text-xs font-bold">
-        <a id="guardShortcut" href="/attendant" class="hidden px-3 py-1.5 rounded-xl bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] font-extrabold">Guard Portal</a>
+        <a id="guardShortcut" href="/attendant" onclick="return window.ParkKaroSession ? ParkKaroSession.openWithCookieSync(event, '/attendant') : true;" class="hidden px-3 py-1.5 rounded-xl bg-[#FFF8DC] border border-[#FFCA20] text-[#111827] font-extrabold">Guard Portal</a>
         <a id="devShortcut" href="/dev-dashboard" class="hidden px-3 py-1.5 rounded-xl bg-[#1C4178] text-white">Dev Panel</a>
         <a href="/" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">Live Map</a>
         <div id="dashProfileWrap" class="relative">
@@ -184,14 +185,18 @@
       }
     });
 
+    function _dashHeaders(extra = {}) {
+      return window.ParkKaroSession ? ParkKaroSession.authHeaders(extra) : { ...extra };
+    }
+
     async function loadDashboard() {
-      let headers = {};
-      try {
-        const tok = localStorage.getItem('parkkaro_token');
-        if (tok) headers = { 'Authorization': `Bearer ${tok}` };
-      } catch (_) {}
-      const res = await fetch('/api/user/dashboard', { credentials: 'include', cache: 'no-store', headers });
+      if (window.ParkKaroSession && ParkKaroSession.isTabLoggedOut()) {
+        window.location.href = '/login';
+        return;
+      }
+      const res = await fetch('/api/user/dashboard', { credentials: 'include', cache: 'no-store', headers: _dashHeaders() });
       if (res.status === 401) {
+        if (window.ParkKaroSession) ParkKaroSession.clearCurrentTabOnly();
         window.location.href = '/login';
         return;
       }
@@ -201,7 +206,7 @@
       const u = data.user;
       if (u) {
         u.avatar_url = u.avatar_url || data.avatar_url || null;
-        try { localStorage.setItem('parkkaro_user', JSON.stringify(u)); } catch (_) {}
+        if (window.ParkKaroSession) ParkKaroSession.updateTabUser(u);
       }
       renderAvatar('userAvatarContainer', u, 'w-16 h-16', 'text-xl');
       renderAvatar('dashNavAvatar', u, 'w-9 h-9', 'text-xs');
@@ -263,19 +268,20 @@
     }
 
     async function endBooking(id) {
-      const res = await fetch(`/api/user/bookings/${id}/end`, { method: 'POST', credentials: 'include' });
+      const res = await fetch(`/api/user/bookings/${id}/end`, { method: 'POST', credentials: 'include', headers: _dashHeaders() });
       if (res.ok) loadDashboard();
     }
 
     async function handleLogout() {
       try {
-        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers: _dashHeaders() });
       } catch (_) {}
-      localStorage.removeItem('parkkaro_token');
-      localStorage.removeItem('parkkaro_user');
-      Object.keys(localStorage).forEach(k => {
-        if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
-      });
+      if (window.ParkKaroSession) ParkKaroSession.clearTabSession();
+      try {
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+        });
+      } catch (_) {}
       window.location.href = '/login';
     }
 

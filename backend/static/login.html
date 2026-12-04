@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icon-192.png?v=4" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/tab-session.js?v=1"></script>
   <link rel="preconnect" href="https://isatsybreksmsliwmipj.supabase.co" crossorigin />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
@@ -315,8 +316,7 @@
           window.location.href = `/auth?tab=verify&email=${encodeURIComponent(targetEmail)}${nextSuffix}`;
           return;
         }
-        if (data.token) localStorage.setItem('parkkaro_token', data.token);
-        if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+        if (window.ParkKaroSession) ParkKaroSession.setTabSession(data.token, data.user);
         redirectByRole(data.role);
       } catch (err) {
         errBox.innerText = err.message || 'Authentication failed';
@@ -443,8 +443,7 @@
             });
             const data = await oauthRes.json().catch(() => ({}));
             if (!oauthRes.ok) throw new Error(data.detail || 'Google sign-in failed');
-            if (data.token) localStorage.setItem('parkkaro_token', data.token);
-            if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
+            if (window.ParkKaroSession) ParkKaroSession.setTabSession(data.token, data.user);
             Object.keys(localStorage).forEach(k => {
               if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
             });
@@ -461,10 +460,13 @@
         }
       }
 
+      if (window.ParkKaroSession && ParkKaroSession.isTabLoggedOut()) return;
       try {
-        const res = await fetch('/api/auth/me', { credentials: 'include' });
+        const headers = window.ParkKaroSession ? ParkKaroSession.authHeaders() : {};
+        const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers });
         if (res.ok) {
           const me = await res.json();
+          if (window.ParkKaroSession) ParkKaroSession.pinFromMeResponse(me);
           redirectByRole(me.role);
         }
       } catch (_) { }

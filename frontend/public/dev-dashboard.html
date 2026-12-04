@@ -8,6 +8,7 @@
   <link rel="icon" type="image/png" href="/static/favicon.png?v=4" />
   <link rel="apple-touch-icon" href="/static/icon-192.png?v=4" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/static/tab-session.js?v=1"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; background: #fafbfd; color: #1e2025; }
@@ -28,7 +29,7 @@
       <div class="flex items-center gap-2 text-xs font-bold">
         <span id="devAvatarWrap" class="hidden sm:inline-flex items-center"></span>
         <span id="devEmailLabel" class="hidden sm:inline text-blue-100 font-mono"></span>
-        <a id="devGuardShortcut" href="/attendant" class="hidden px-3 py-1.5 rounded-xl bg-[#FFCA20] text-[#111827] font-extrabold">Guard Portal</a>
+        <a id="devGuardShortcut" href="/attendant" onclick="return window.ParkKaroSession ? ParkKaroSession.openWithCookieSync(event, '/attendant') : true;" class="hidden px-3 py-1.5 rounded-xl bg-[#FFCA20] text-[#111827] font-extrabold">Guard Portal</a>
         <a href="/dashboard" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">User View</a>
         <a href="/" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">Live Map</a>
         <button onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white">Sign Out</button>
@@ -141,13 +142,22 @@
       </div>`;
     }
 
+    function _devHeaders(extra = {}) {
+      return window.ParkKaroSession ? ParkKaroSession.authHeaders(extra) : { ...extra };
+    }
+
     async function verifyDevSession() {
-      const meRes = await fetch('/api/auth/me', { credentials: 'include' });
+      if (window.ParkKaroSession && ParkKaroSession.isTabLoggedOut()) {
+        window.location.href = '/login';
+        return false;
+      }
+      const meRes = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers: _devHeaders() });
       if (meRes.status === 401) {
         window.location.href = '/login';
         return false;
       }
       const me = await meRes.json();
+      if (window.ParkKaroSession) ParkKaroSession.pinFromMeResponse(me);
       if (me.role !== 'developer') {
         window.location.href = '/dashboard';
         return false;
@@ -185,8 +195,8 @@
 
     async function loadDbAndHealth() {
       const [dbRes, healthRes] = await Promise.all([
-        fetch('/api/dev/db-status', { credentials: 'include' }),
-        fetch('/api/dev/health', { credentials: 'include' }),
+        fetch('/api/dev/db-status', { credentials: 'include', headers: _devHeaders() }),
+        fetch('/api/dev/health', { credentials: 'include', headers: _devHeaders() }),
       ]);
       if (dbRes.status === 401 || healthRes.status === 401) return (window.location.href = '/login');
       if (dbRes.status === 403 || healthRes.status === 403) return (window.location.href = '/dashboard');
@@ -227,7 +237,7 @@
     }
 
     async function loadUsers() {
-      const res = await fetch('/api/dev/users', { credentials: 'include' });
+      const res = await fetch('/api/dev/users', { credentials: 'include', headers: _devHeaders() });
       if (!res.ok) return;
       const data = await res.json();
       document.getElementById('usersTableBody').innerHTML = (data.users || []).map(u => {
@@ -264,7 +274,7 @@
       const url = statusVal
         ? `/api/dev/login-attempts?status=${encodeURIComponent(statusVal)}&limit=100`
         : '/api/dev/login-attempts?limit=100';
-      const res = await fetch(url, { credentials: 'include' });
+      const res = await fetch(url, { credentials: 'include', headers: _devHeaders() });
       if (!res.ok) return;
       const data = await res.json();
       const rows = data.recent_attempts || [];
@@ -298,7 +308,7 @@
     async function toggleUser(userId, newActive) {
       const res = await fetch(`/api/dev/users/${userId}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: _devHeaders({ 'Content-Type': 'application/json' }),
         credentials: 'include',
         body: JSON.stringify({ is_active: newActive }),
       });
@@ -313,7 +323,7 @@
     async function loadLogs() {
       const level = document.getElementById('logLevelFilter').value;
       const url = level ? `/api/dev/logs?level=${encodeURIComponent(level)}` : '/api/dev/logs';
-      const res = await fetch(url, { credentials: 'include' });
+      const res = await fetch(url, { credentials: 'include', headers: _devHeaders() });
       if (!res.ok) return;
       const data = await res.json();
 
@@ -341,7 +351,8 @@
     }
 
     async function handleLogout() {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers: _devHeaders() }).catch(() => {});
+      if (window.ParkKaroSession) ParkKaroSession.clearTabSession();
       window.location.href = '/login';
     }
 

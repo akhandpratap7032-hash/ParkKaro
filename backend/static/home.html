@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <script src="/static/tab-session.js?v=1"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1453,15 +1454,18 @@
         btn.innerHTML = '<span>Opening...</span>';
       }
 
-      try {
-        const savedToken = localStorage.getItem('parkkaro_token');
-        const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
-        const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers });
-        if (res.ok) {
-          window.location.href = targetUrl;
-          return;
-        }
-      } catch (_) {}
+      if (!(window.ParkKaroSession && ParkKaroSession.isTabLoggedOut())) {
+        try {
+          const headers = window.ParkKaroSession ? ParkKaroSession.authHeaders() : {};
+          const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers });
+          if (res.ok) {
+            const me = await res.json();
+            if (window.ParkKaroSession) ParkKaroSession.pinFromMeResponse(me);
+            window.location.href = targetUrl;
+            return;
+          }
+        } catch (_) {}
+      }
 
       if (btn) {
         btn.disabled = false;
@@ -1571,16 +1575,20 @@
       const guardItem = document.getElementById('navGuardPortalItem');
       const authItem = document.getElementById('navAuthItem');
       if (!guardItem && !authItem) return;
+      if (window.ParkKaroSession && ParkKaroSession.isTabLoggedOut()) return;
       try {
-        const savedToken = localStorage.getItem('parkkaro_token');
-        const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
+        const headers = window.ParkKaroSession ? ParkKaroSession.authHeaders() : {};
         const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers });
         if (!res.ok) return;
         const me = await res.json();
-        const u = me.user || me;
+        const u = window.ParkKaroSession ? ParkKaroSession.pinFromMeResponse(me) : (me.user || me);
         const allowed = Boolean(me.can_access_guard_portal || (u && u.can_access_guard_portal));
         if (allowed && guardItem) {
           guardItem.style.display = '';
+          const guardLink = guardItem.querySelector('a') || guardItem;
+          if (guardLink && window.ParkKaroSession) {
+            guardLink.onclick = (evt) => ParkKaroSession.openWithCookieSync(evt, '/attendant');
+          }
           if (window._repositionHomeNavBar) requestAnimationFrame(window._repositionHomeNavBar);
         }
         if (authItem && u && u.email) {
@@ -1645,9 +1653,9 @@
           outBtn.textContent = 'Sign Out';
           outBtn.style.cssText = 'display:block;width:100%;text-align:left;padding:8px 14px;margin-top:4px;border:none;border-top:1px solid #f1f5f9;background:transparent;color:#dc2626;font-size:13px;font-weight:700;cursor:pointer;';
           outBtn.onclick = async () => {
-            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
-            localStorage.removeItem('parkkaro_token');
-            localStorage.removeItem('parkkaro_user');
+            const headers = window.ParkKaroSession ? ParkKaroSession.authHeaders() : {};
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers }).catch(() => {});
+            if (window.ParkKaroSession) ParkKaroSession.clearTabSession();
             window.location.href = '/login';
           };
           menu.appendChild(outBtn);
