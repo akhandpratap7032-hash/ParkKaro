@@ -3,8 +3,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from datetime import datetime, timezone
 from typing import List, Optional
+from auth.dependencies import require_role
 from database import get_db
-from db_models import ActiveBooking
+from db_models import ActiveBooking, User
 from schemas import ParkingSpotOut, ParkingSpotCreate, StatsResponse
 from routers.bookings import auto_release_no_shows
 
@@ -201,8 +202,12 @@ def get_nearest_spots(
 
 
 @router.post("/spots", response_model=ParkingSpotOut, status_code=status.HTTP_201_CREATED)
-def create_parking_spot(spot_in: ParkingSpotCreate, db: Session = Depends(get_db)):
-    """Create a new parking spot with PostGIS Point geometry."""
+def create_parking_spot(
+    spot_in: ParkingSpotCreate,
+    current_dev: User = Depends(require_role("developer")),
+    db: Session = Depends(get_db),
+):
+    """Create a new parking spot with PostGIS Point geometry (developer-only)."""
     query_sql = """
         INSERT INTO parking_spots (
             name, city, address, location, total_car_slots, total_bike_slots,

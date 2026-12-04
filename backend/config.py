@@ -8,17 +8,14 @@ load_dotenv(BASE_DIR / ".env")
 
 
 class Settings(BaseSettings):
-    database_url: str = os.getenv(
-        "DATABASE_URL",
-        "postgresql://postgres.isatsybreksmsliwmipj:Siddarth890@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres"
-    )
+    database_url: str = os.getenv("DATABASE_URL", "").strip()
     api_port: int = int(os.getenv("PORT", os.getenv("API_PORT", 8000)))
     api_host: str = os.getenv("API_HOST", "0.0.0.0")
     cors_origins: str = os.getenv(
         "CORS_ORIGINS",
         "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000"
     )
-    jwt_secret: str = os.getenv("JWT_SECRET", "parkkaro-jwt-supa-auth-secret-key-2026-production-token-998877")
+    jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", 60))
     cookie_name: str = "pk_access_token"
@@ -63,7 +60,9 @@ class Settings(BaseSettings):
 
     @property
     def sqlalchemy_database_url(self) -> str:
-        url = self.database_url
+        url = (self.database_url or "").strip()
+        if not url:
+            raise RuntimeError("DATABASE_URL environment variable is required; configure it in backend/.env or platform variables.")
         if "pooler.supabase.com:5432/" in url:
             url = url.replace("pooler.supabase.com:5432/", "pooler.supabase.com:6543/")
         if url.startswith("postgres://"):

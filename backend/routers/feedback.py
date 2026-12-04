@@ -3,8 +3,9 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from urllib.parse import quote
 
+from auth.dependencies import require_role
 from database import get_db
-from db_models import FeedbackSubmission
+from db_models import FeedbackSubmission, User
 from schemas import FeedbackCreate, FeedbackOut
 
 TARGET_FEEDBACK_EMAIL = "parkkaro99@gmail.com"
@@ -64,8 +65,12 @@ def submit_feedback(payload: FeedbackCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/feedback", response_model=List[FeedbackOut])
-def list_feedback(limit: int = Query(50, ge=1, le=200), db: Session = Depends(get_db)):
-    """List recent saved user feedback submissions ordered newest first."""
+def list_feedback(
+    limit: int = Query(50, ge=1, le=200),
+    current_dev: User = Depends(require_role("developer")),
+    db: Session = Depends(get_db),
+):
+    """List recent saved user feedback submissions ordered newest first (developer-only)."""
     rows = (
         db.query(FeedbackSubmission)
         .order_by(FeedbackSubmission.created_at.desc(), FeedbackSubmission.id.desc())

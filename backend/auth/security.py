@@ -206,11 +206,19 @@ def dummy_password_check(plain_password: str) -> None:
         pass
 
 
+_EPHEMERAL_FALLBACK_JWT_SECRET: str | None = None
+
+
 def _require_jwt_secret() -> str:
+    global _EPHEMERAL_FALLBACK_JWT_SECRET
     secret = (settings.jwt_secret or "").strip()
-    if not secret:
-        return "parkkaro-jwt-supa-auth-secret-key-2026-production-token-998877"
-    return secret
+    if secret:
+        return secret
+    if _EPHEMERAL_FALLBACK_JWT_SECRET is None:
+        import secrets as _secrets
+        _EPHEMERAL_FALLBACK_JWT_SECRET = _secrets.token_urlsafe(48)
+        print("⚠️ JWT_SECRET not configured; using ephemeral per-process runtime secret.")
+    return _EPHEMERAL_FALLBACK_JWT_SECRET
 
 
 def create_access_token(user_id: int, role: str) -> str:
