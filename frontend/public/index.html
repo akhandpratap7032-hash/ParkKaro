@@ -331,17 +331,30 @@
   <!-- ================= SEARCH & FILTER BAR ROW ================= -->
   <section class="w-full bg-white border-b border-[#E5E7EB]">
     <form onsubmit="handleSearchSubmit(event)" class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 pt-3 pb-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
-      <!-- City / Location Search + GPS Button -->
-      <div class="lg:col-span-4 relative flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl pl-3.5 pr-1.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
+      <!-- City / Location Search + Available Cities Dropdown + GPS Button -->
+      <div id="citySearchContainer" class="lg:col-span-4 relative flex items-center h-11 sm:h-12 bg-white border border-[#E2E8F0] rounded-xl pl-3.5 pr-1.5 focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-[#FFCA20]/50 transition-all">
         <i data-lucide="map-pin" class="w-4 h-4 text-slate-500 shrink-0 mr-2"></i>
         <input
           type="text"
           id="citySearchInput"
-          list="cityOptionsList"
+          autocomplete="off"
+          onfocus="openCityDropdown({ showAll: true })"
+          onclick="openCityDropdown({ showAll: true })"
           oninput="handleCityInput(this.value)"
-          placeholder="City or area (e.g. Indore, Rajwada, Sector 17)"
-          class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1.5"
+          placeholder="e.g. Indore, Chandigarh, Goa, Panaji"
+          class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1"
         />
+        <button
+          type="button"
+          id="cityDropdownToggleBtn"
+          onclick="toggleCityDropdown(event)"
+          title="Show available cities"
+          aria-label="Show available cities"
+          aria-expanded="false"
+          class="shrink-0 p-1.5 mr-1 rounded-lg text-slate-500 hover:text-[#111827] hover:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <i id="cityDropdownChevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-150"></i>
+        </button>
         <button
           type="button"
           id="useMyLocationBtn"
@@ -352,13 +365,15 @@
           <i id="useMyLocationIcon" data-lucide="locate-fixed" class="w-3.5 h-3.5 text-[#1C4178]"></i>
           <span id="useMyLocationText">Near Me</span>
         </button>
-        <datalist id="cityOptionsList">
-          <option value="All Cities"></option>
-          <option value="Indore"></option>
-          <option value="Chandigarh"></option>
-          <option value="Goa"></option>
-          <option value="Panaji"></option>
-        </datalist>
+
+        <div id="cityDropdownMenu"
+          class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-[1100] bg-white border border-[#E2E8F0] rounded-2xl shadow-xl overflow-hidden">
+          <div class="px-3.5 py-2 bg-[#FAFBFD] border-b border-slate-100 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500">
+            <span>Available Cities</span>
+            <span id="availableCitiesCountLabel" class="font-mono text-[#1C4178]"></span>
+          </div>
+          <div id="cityDropdownOptions" class="max-h-64 overflow-y-auto py-1 divide-y divide-slate-100"></div>
+        </div>
       </div>
 
       <!-- Landmark or Parking Zone -->
@@ -1820,6 +1835,10 @@
           const rawSpots = await spotsRes.json();
           if (Array.isArray(rawSpots) && rawSpots.length > 0) {
             allSpots = rawSpots;
+            const ddMenu = document.getElementById('cityDropdownMenu');
+            if (ddMenu && !ddMenu.classList.contains('hidden')) {
+              renderCityDropdown('');
+            }
           }
         }
 
@@ -2639,6 +2658,131 @@
       }
     }
 
+    function getAvailableCityStats() {
+      const cityMap = new Map();
+      let totalOpenAll = 0;
+      (allSpots || []).forEach((s) => {
+        const rawCity = String((s && s.city) || '').trim();
+        if (!rawCity) return;
+        const key = rawCity.toLowerCase();
+        const openSlots =
+          s.rule_type === 'NO_PARKING'
+            ? 0
+            : (Number(s.available_car_slots) || 0) + (Number(s.available_bike_slots) || 0);
+        totalOpenAll += openSlots;
+        if (!cityMap.has(key)) {
+          cityMap.set(key, { name: rawCity, spotsCount: 0, openSlots: 0 });
+        }
+        const entry = cityMap.get(key);
+        entry.spotsCount += 1;
+        entry.openSlots += openSlots;
+      });
+      const cities = Array.from(cityMap.values()).sort((a, b) => b.spotsCount - a.spotsCount || a.name.localeCompare(b.name));
+      return {
+        totalSpots: (allSpots || []).length,
+        totalOpen: totalOpenAll,
+        cities,
+      };
+    }
+
+    function renderCityDropdown(filterText = '') {
+      const optionsWrap = document.getElementById('cityDropdownOptions');
+      const countLabel = document.getElementById('availableCitiesCountLabel');
+      if (!optionsWrap) return;
+
+      const stats = getAvailableCityStats();
+      if (countLabel) {
+        countLabel.innerText = `${stats.cities.length} ${stats.cities.length === 1 ? 'city' : 'cities'}`;
+      }
+
+      const query = (filterText || '').trim().toLowerCase();
+      const matchingCities = query
+        ? stats.cities.filter((c) => c.name.toLowerCase().includes(query))
+        : stats.cities;
+
+      const rows = [];
+      const showAllEntry = !query || 'all cities'.includes(query);
+      if (showAllEntry) {
+        const isSelected = currentCityFilter === 'All' && !currentCitySearchText;
+        rows.push(`
+          <button type="button" onmousedown="event.preventDefault(); selectCityFromDropdown('All')"
+            class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${isSelected ? 'bg-[#FFF8DC] text-[#111827]' : 'bg-white hover:bg-slate-50 text-[#111827]'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full ${isSelected ? 'bg-[#FFCA20]' : 'bg-[#1C4178]'} shrink-0"></span>
+              <span class="text-xs sm:text-sm font-extrabold truncate">All Cities</span>
+              ${isSelected ? '<span class="px-1.5 py-0.5 rounded bg-[#FFCA20] text-[#111827] text-[9px] font-black uppercase">Active</span>' : ''}
+            </div>
+            <span class="text-[11px] font-bold text-slate-500 shrink-0">${stats.totalSpots} spots · <span class="text-emerald-700">${stats.totalOpen} free</span></span>
+          </button>
+        `);
+      }
+
+      matchingCities.forEach((city) => {
+        const isSelected = (currentCityFilter || '').toLowerCase() === city.name.toLowerCase();
+        rows.push(`
+          <button type="button" onmousedown="event.preventDefault(); selectCityFromDropdown('${escapeHtml(city.name)}')"
+            class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${isSelected ? 'bg-[#FFF8DC] text-[#111827]' : 'bg-white hover:bg-slate-50 text-[#111827]'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 ${isSelected ? 'text-[#111827]' : 'text-[#1C4178]'} shrink-0"></i>
+              <span class="text-xs sm:text-sm font-bold truncate">${escapeHtml(city.name)}</span>
+              ${isSelected ? '<span class="px-1.5 py-0.5 rounded bg-[#FFCA20] text-[#111827] text-[9px] font-black uppercase">Selected</span>' : ''}
+            </div>
+            <span class="text-[11px] font-semibold text-slate-500 shrink-0">${city.spotsCount} zones · <span class="text-emerald-700 font-bold">${city.openSlots} free</span></span>
+          </button>
+        `);
+      });
+
+      if (query && matchingCities.length === 0) {
+        rows.push(`
+          <button type="button" onmousedown="event.preventDefault(); handleSearchSubmit(); closeCityDropdown();"
+            class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left bg-white hover:bg-slate-50 text-[#111827] cursor-pointer">
+            <div class="text-xs font-bold text-[#1C4178] truncate">Search area "${escapeHtml(filterText.trim())}"</div>
+            <span class="text-[10px] font-bold uppercase text-slate-400 shrink-0">Press Enter</span>
+          </button>
+        `);
+      }
+
+      optionsWrap.innerHTML = rows.join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openCityDropdown(opts = {}) {
+      const menu = document.getElementById('cityDropdownMenu');
+      const toggleBtn = document.getElementById('cityDropdownToggleBtn');
+      const chevron = document.getElementById('cityDropdownChevron');
+      if (!menu) return;
+      const filterText = opts.showAll ? '' : (opts.filterText !== undefined ? opts.filterText : '');
+      renderCityDropdown(filterText);
+      menu.classList.remove('hidden');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+      if (chevron) chevron.classList.add('rotate-180');
+    }
+
+    function closeCityDropdown() {
+      const menu = document.getElementById('cityDropdownMenu');
+      const toggleBtn = document.getElementById('cityDropdownToggleBtn');
+      const chevron = document.getElementById('cityDropdownChevron');
+      if (menu) menu.classList.add('hidden');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+      if (chevron) chevron.classList.remove('rotate-180');
+    }
+
+    function toggleCityDropdown(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('cityDropdownMenu');
+      if (!menu) return;
+      if (menu.classList.contains('hidden')) {
+        openCityDropdown({ showAll: true });
+      } else {
+        closeCityDropdown();
+      }
+    }
+
+    function selectCityFromDropdown(cityName) {
+      closeCityDropdown();
+      setCityFilter(cityName);
+    }
+
     // Filter Handlers
     function setCityFilter(city) {
       currentCityFilter = city;
@@ -2655,16 +2799,20 @@
     function handleCityInput(val) {
       const cleaned = (val || '').trim();
       const lower = cleaned.toLowerCase();
+      const stats = getAvailableCityStats();
+      const matched = stats.cities.find((c) => c.name.toLowerCase() === lower);
+
       if (!cleaned || lower === 'all' || lower === 'all cities') {
         currentCityFilter = 'All';
         currentCitySearchText = '';
-      } else if (lower === 'indore' || lower === 'chandigarh' || lower === 'goa' || lower === 'panaji') {
-        currentCityFilter = lower.charAt(0).toUpperCase() + lower.slice(1);
+      } else if (matched) {
+        currentCityFilter = matched.name;
         currentCitySearchText = '';
       } else {
         currentCityFilter = 'All';
         currentCitySearchText = lower;
       }
+      openCityDropdown({ showAll: !cleaned || Boolean(matched), filterText: cleaned });
       updateLandmarkPills(currentCityFilter);
       renderUI();
     }
@@ -2679,14 +2827,17 @@
 
     async function handleSearchSubmit(e) {
       if (e) e.preventDefault();
+      closeCityDropdown();
       const cityInput = document.getElementById('citySearchInput');
       const searchInput = document.getElementById('searchInput');
       const rawCityOrPlace = cityInput ? cityInput.value.trim() : '';
       const lowerPlace = rawCityOrPlace.toLowerCase();
       if (cityInput) handleCityInput(rawCityOrPlace);
+      closeCityDropdown();
       if (searchInput) currentSearchQuery = searchInput.value;
 
-      const isBuiltInCity = !rawCityOrPlace || ['all', 'all cities', 'indore', 'chandigarh', 'goa', 'panaji'].includes(lowerPlace);
+      const availableLower = new Set(getAvailableCityStats().cities.map((c) => c.name.toLowerCase()));
+      const isBuiltInCity = !rawCityOrPlace || ['all', 'all cities'].includes(lowerPlace) || availableLower.has(lowerPlace);
       if (rawCityOrPlace && !isBuiltInCity) {
         await geocodeAndSuggestLocation(rawCityOrPlace);
         return;
@@ -3690,6 +3841,17 @@
 
       requestUserLocation({ auto: true, flyToOnFirstFix: true });
     }
+
+    document.addEventListener('click', (evt) => {
+      const container = document.getElementById('citySearchContainer');
+      if (container && !container.contains(evt.target)) {
+        closeCityDropdown();
+      }
+    });
+
+    document.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Escape') closeCityDropdown();
+    });
 
     // Startup
     window.addEventListener('DOMContentLoaded', () => {
