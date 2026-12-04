@@ -1654,7 +1654,7 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.setAttribute('aria-label', `${displayName} (${u.email}) account menu`);
-          btn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:2px;border-radius:9999px;border:none;background:transparent;cursor:pointer;transition:box-shadow .15s ease;';
+          btn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:9999px;border:none;background:transparent;cursor:pointer;overflow:hidden;transition:box-shadow .15s ease;';
           btn.appendChild(_homeAvatarNode(u, 40, 14));
 
           const tooltip = document.createElement('div');
@@ -1672,6 +1672,16 @@
           tooltip.appendChild(ttHead);
           tooltip.appendChild(ttName);
           tooltip.appendChild(ttEmail);
+          const homeMetaParts = [
+            u.vehicle_number ? String(u.vehicle_number).trim() : '',
+            u.phone_number ? String(u.phone_number).trim() : '',
+          ].filter(Boolean);
+          if (homeMetaParts.length) {
+            const ttMeta = document.createElement('div');
+            ttMeta.style.cssText = 'font-size:11px;font-weight:400;line-height:1.35;color:#9AA0A6;margin-top:2px;';
+            ttMeta.textContent = homeMetaParts.join(' • ');
+            tooltip.appendChild(ttMeta);
+          }
 
           const menu = document.createElement('div');
           menu.style.cssText = 'display:none;position:absolute;right:0;top:calc(100% + 8px);width:230px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 12px 30px rgba(15,23,42,.12);padding:8px 0;z-index:100;';
@@ -1724,7 +1734,9 @@
             tooltip.style.display = 'none';
           };
           btn.addEventListener('mouseenter', showTooltipIfClosed);
-          btn.addEventListener('focus', showTooltipIfClosed);
+          btn.addEventListener('focus', () => {
+            if (btn.matches && btn.matches(':focus-visible')) showTooltipIfClosed();
+          });
           btn.addEventListener('mouseleave', hideTooltip);
           btn.addEventListener('blur', hideTooltip);
 

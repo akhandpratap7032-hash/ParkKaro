@@ -14,9 +14,28 @@
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; background: #fafbfd; color: #1e2025; }
     .font-mono { font-family: 'JetBrains Mono', monospace; }
+    #dashProfileBtn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 9999px;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #dashNavAvatar,
+    #dashNavAvatar > img,
+    #dashNavAvatar > span {
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      display: inline-flex;
+      object-fit: cover;
+    }
     #dashProfileTooltip { display: none; }
     #dashProfileWrap:hover:not([data-menu-open="1"]) #dashProfileTooltip,
-    #dashProfileWrap:focus-within:not([data-menu-open="1"]) #dashProfileTooltip {
+    #dashProfileWrap:has(#dashProfileBtn:focus-visible):not([data-menu-open="1"]) #dashProfileTooltip {
       display: block;
     }
   </style>
@@ -44,6 +63,7 @@
             <p class="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
             <p id="dashTooltipName" class="text-xs font-medium leading-snug text-[#BDC1C6]"></p>
             <p id="dashTooltipEmail" class="text-xs font-normal leading-snug text-[#BDC1C6]"></p>
+            <p id="dashTooltipMeta" class="hidden text-[11px] font-normal leading-snug text-[#9AA0A6] mt-0.5"></p>
           </div>
           <div id="dashProfileDropdown" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-slate-900">
             <div class="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3">
@@ -216,9 +236,23 @@
       document.getElementById('dashDropdownEmail').innerText = u.email;
       const dashTtName = document.getElementById('dashTooltipName');
       const dashTtEmail = document.getElementById('dashTooltipEmail');
+      const dashTtMeta = document.getElementById('dashTooltipMeta');
       const dashBtn = document.getElementById('dashProfileBtn');
       if (dashTtName) dashTtName.innerText = dashDisplayName;
       if (dashTtEmail) dashTtEmail.innerText = u.email || '';
+      if (dashTtMeta) {
+        const metaParts = [
+          u.vehicle_number ? String(u.vehicle_number).trim() : '',
+          u.phone_number ? String(u.phone_number).trim() : '',
+        ].filter(Boolean);
+        if (metaParts.length) {
+          dashTtMeta.innerText = metaParts.join(' • ');
+          dashTtMeta.classList.remove('hidden');
+        } else {
+          dashTtMeta.innerText = '';
+          dashTtMeta.classList.add('hidden');
+        }
+      }
       if (dashBtn) dashBtn.setAttribute('aria-label', `${dashDisplayName} (${u.email || ''}) account menu`);
       document.getElementById('userGreeting').innerText = u.full_name || u.email;
       if (window.lucide) lucide.createIcons();

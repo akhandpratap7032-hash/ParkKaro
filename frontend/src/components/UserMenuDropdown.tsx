@@ -57,8 +57,14 @@ export default function UserMenuDropdown({
 
   const triggerClasses =
     tone === "dark"
-      ? "inline-flex items-center justify-center p-0.5 rounded-full hover:ring-4 hover:ring-white/25 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0 cursor-pointer"
-      : "inline-flex items-center justify-center p-0.5 rounded-full hover:ring-4 hover:ring-slate-200/80 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0 cursor-pointer";
+      ? "peer w-10 h-10 inline-flex items-center justify-center p-0 rounded-full overflow-hidden hover:ring-4 hover:ring-white/25 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0 cursor-pointer"
+      : "peer w-10 h-10 inline-flex items-center justify-center p-0 rounded-full overflow-hidden hover:ring-4 hover:ring-slate-200/80 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0 cursor-pointer";
+  const tooltipMeta = [
+    user.vehicle_number?.trim() || "",
+    user.phone_number?.trim() || "",
+  ]
+    .filter(Boolean)
+    .join(" • ");
 
   return (
     <div ref={containerRef} className="relative group">
@@ -82,11 +88,14 @@ export default function UserMenuDropdown({
       {!open && (
         <div
           role="tooltip"
-          className="hidden group-hover:block group-focus-within:block absolute right-0 top-[calc(100%+8px)] rounded-lg bg-[#3C4043] text-white px-3 py-2 shadow-lg pointer-events-none whitespace-nowrap z-[1220] text-left"
+          className="hidden group-hover:block peer-focus-visible:block absolute right-0 top-[calc(100%+8px)] rounded-lg bg-[#3C4043] text-white px-3 py-2 shadow-lg pointer-events-none whitespace-nowrap z-[1220] text-left"
         >
           <p className="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
           <p className="text-xs font-medium leading-snug text-[#BDC1C6]">{displayName}</p>
           <p className="text-xs font-normal leading-snug text-[#BDC1C6]">{user.email}</p>
+          {tooltipMeta && (
+            <p className="text-[11px] font-normal leading-snug text-[#9AA0A6] mt-0.5">{tooltipMeta}</p>
+          )}
         </div>
       )}
 

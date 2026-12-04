@@ -76,12 +76,45 @@
       font-family: 'JetBrains Mono', monospace;
     }
 
+    #navAccountWrapper[data-signed-in="1"] #navAccountLink {
+      width: 42px;
+      height: 42px;
+      padding: 0 !important;
+      gap: 0 !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      border-radius: 9999px !important;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #navAccountWrapper[data-signed-in="1"] #navAccountLink:hover {
+      box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.24);
+    }
+
+    #navAccountWrapper[data-signed-in="1"] #navAccountAvatar,
+    #navAccountWrapper[data-signed-in="1"] #navAccountAvatar > img,
+    #navAccountWrapper[data-signed-in="1"] #navAccountAvatar > span {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      display: inline-flex;
+      object-fit: cover;
+    }
+
+    #navAccountWrapper[data-signed-in="1"] #navAccountText,
+    #navAccountWrapper[data-signed-in="1"] #navAccountChevron {
+      display: none !important;
+    }
+
     #navAccountTooltip {
       display: none;
     }
 
     #navAccountWrapper[data-signed-in="1"]:hover:not([data-menu-open="1"]) #navAccountTooltip,
-    #navAccountWrapper[data-signed-in="1"]:focus-within:not([data-menu-open="1"]) #navAccountTooltip {
+    #navAccountWrapper[data-signed-in="1"]:has(#navAccountLink:focus-visible):not([data-menu-open="1"]) #navAccountTooltip {
       display: block;
     }
 
@@ -381,6 +414,7 @@
               <p class="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
               <p id="navTooltipName" class="text-xs font-medium leading-snug text-[#BDC1C6]"></p>
               <p id="navTooltipEmail" class="text-xs font-normal leading-snug text-[#BDC1C6]"></p>
+              <p id="navTooltipMeta" class="hidden text-[11px] font-normal leading-snug text-[#9AA0A6] mt-0.5"></p>
             </div>
             <div id="navAccountDropdown"
               class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-[1210] text-slate-900">
@@ -3865,6 +3899,7 @@
       const ddEmail = document.getElementById('navDropdownEmail');
       const ttName = document.getElementById('navTooltipName');
       const ttEmail = document.getElementById('navTooltipEmail');
+      const ttMeta = document.getElementById('navTooltipMeta');
       const ddDevLink = document.getElementById('navDropdownDevLink');
       const guardLink = document.getElementById('navGuardPortalLink');
       if (!meData) {
@@ -3889,6 +3924,12 @@
         if (chevron) chevron.classList.add('hidden');
         if (dropdown) dropdown.classList.add('hidden');
         if (guardLink) guardLink.classList.add('hidden');
+        if (ttName) ttName.textContent = '';
+        if (ttEmail) ttEmail.textContent = '';
+        if (ttMeta) {
+          ttMeta.textContent = '';
+          ttMeta.classList.add('hidden');
+        }
         return;
       }
       const user = meData.user || meData;
@@ -3922,6 +3963,19 @@
       if (ddEmail) ddEmail.textContent = displayEmail;
       if (ttName) ttName.textContent = displayName;
       if (ttEmail) ttEmail.textContent = displayEmail;
+      if (ttMeta) {
+        const metaParts = [
+          user.vehicle_number ? String(user.vehicle_number).trim() : '',
+          user.phone_number ? String(user.phone_number).trim() : '',
+        ].filter(Boolean);
+        if (metaParts.length) {
+          ttMeta.textContent = metaParts.join(' • ');
+          ttMeta.classList.remove('hidden');
+        } else {
+          ttMeta.textContent = '';
+          ttMeta.classList.add('hidden');
+        }
+      }
       if (ddDevLink) ddDevLink.classList.toggle('hidden', user.role !== 'developer');
       if (guardLink) {
         const canGuard = Boolean(meData.can_access_guard_portal || (user && user.can_access_guard_portal));
