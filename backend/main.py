@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 import queue
+import re
 import sys
 import threading
 import time
@@ -98,6 +99,27 @@ def _ensure_schema_ready() -> None:
         idx_rows = conn.execute(text(
             "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'login_attempts'"
         )).fetchall()
+        phone_unique_cons = []
+        phone_unique_idxs = []
+        if "users" in existing_tables:
+            phone_unique_cons = [
+                row[0]
+                for row in conn.execute(text(
+                    "SELECT conname FROM pg_constraint "
+                    "WHERE conrelid = 'public.users'::regclass "
+                    "AND contype = 'u' "
+                    "AND pg_get_constraintdef(oid) ILIKE '%phone_number%'"
+                )).fetchall()
+            ]
+            phone_unique_idxs = [
+                row[0]
+                for row in conn.execute(text(
+                    "SELECT indexname FROM pg_indexes "
+                    "WHERE schemaname = 'public' AND tablename = 'users' "
+                    "AND indexdef ILIKE 'CREATE UNIQUE INDEX%' "
+                    "AND indexdef ILIKE '%phone_number%'"
+                )).fetchall()
+            ]
         conn.rollback()
 
     existing_cols = {"active_bookings": set(), "users": set(), "parking_spots": set(), "login_attempts": set()}
@@ -125,6 +147,7 @@ def _ensure_schema_ready() -> None:
         "login_attempts" in existing_tables
         and not needed_attempt_indexes.issubset(existing_attempt_indexes)
     )
+    need_drop_phone_unique = bool(phone_unique_cons or phone_unique_idxs)
     if (
         not missing_tables
         and not need_alter_bookings
@@ -132,13 +155,21 @@ def _ensure_schema_ready() -> None:
         and not need_alter_users
         and not need_alter_attempts
         and not need_index_attempts
+        and not need_drop_phone_unique
     ):
         return
 
     if missing_tables:
         Base.metadata.create_all(bind=engine, checkfirst=True)
         need_index_attempts = True
-    if not (need_alter_bookings or need_alter_spots or need_alter_users or need_alter_attempts or need_index_attempts):
+    if not (
+        need_alter_bookings
+        or need_alter_spots
+        or need_alter_users
+        or need_alter_attempts
+        or need_index_attempts
+        or need_drop_phone_unique
+    ):
         return
 
     with engine.begin() as conn:
@@ -216,6 +247,14 @@ def _ensure_schema_ready() -> None:
                 "CREATE INDEX IF NOT EXISTS ix_login_attempts_rate_key "
                 "ON login_attempts (rate_limit_key);"
             ))
+        if need_drop_phone_unique:
+            for conname in phone_unique_cons:
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", conname):
+                    conn.execute(text(f'ALTER TABLE users DROP CONSTRAINT IF EXISTS "{conname}";'))
+            for idxname in phone_unique_idxs:
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", idxname):
+                    conn.execute(text(f'DROP INDEX IF EXISTS "{idxname}";'))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_phone_number ON users (phone_number);"))
 
 
 _LOG_QUEUE: queue.Queue = queue.Queue(maxsize=2000)

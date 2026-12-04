@@ -35,7 +35,7 @@ def normalize_phone_lookup(phone: str | None) -> str | None:
     if not raw:
         return None
     cleaned = re.sub(r"^tel:\s*", "", raw, flags=re.IGNORECASE)
-    compact = re.sub(r"[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+", "", cleaned)
+    compact = re.sub(r"[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+", "", cleaned)
     if not compact:
         return None
     if compact.startswith("00"):
@@ -78,6 +78,34 @@ def phone_lookup_variants(phone: str | None) -> list[str]:
     return variants
 
 
+def _describe_phone_validation_error(raw: str) -> str:
+    """Return an actionable validation error showing digit count or prefix issues."""
+    cleaned = re.sub(r"^tel:\s*", "", (raw or "").strip(), flags=re.IGNORECASE)
+    compact = re.sub(
+        r"[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+",
+        "",
+        cleaned,
+    )
+    if compact.startswith("00"):
+        compact = "+" + compact[2:]
+    if compact.startswith("+91"):
+        nat = compact[3:].lstrip("0")
+        if nat.isdigit() and len(nat) != 10:
+            return f"Enter 10 digits after +91 (you entered {len(nat)} digits)."
+        return "10-digit Indian mobile numbers after +91 must start with 6-9."
+    if compact.startswith("+"):
+        return "Enter a valid E.164 international mobile number (e.g. +919876543210)."
+    if compact.isdigit():
+        if len(compact) == 10 and not _INDIAN_MOBILE_RE.match(compact):
+            return "10-digit Indian mobile numbers must start with 6, 7, 8, or 9 (or prefix +countrycode...)."
+        if len(compact) != 10:
+            return (
+                f"You entered {len(compact)} digits. "
+                "Enter a 10-digit Indian mobile number (starting with 6-9) or E.164 number (+countrycode...)."
+            )
+    return "Please enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 number (+countrycode...)."
+
+
 def validate_phone_number(phone: str | None, *, required: bool = False) -> str | None:
     """Validate and canonicalize Indian (+91) or E.164 mobile numbers."""
     raw = (phone or "").strip()
@@ -92,7 +120,7 @@ def validate_phone_number(phone: str | None, *, required: bool = False) -> str |
     if not normalized:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Please enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 number (+countrycode...).",
+            detail=_describe_phone_validation_error(raw),
         )
     return normalized
 

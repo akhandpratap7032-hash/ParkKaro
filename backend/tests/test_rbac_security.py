@@ -569,6 +569,37 @@ class RBACSecurityTestSuite(unittest.TestCase):
         self.assertEqual(self._new_client().post(f"/api/bookings/{bid}/end").status_code, 401)
         self.assertEqual(client_a.post(f"/api/bookings/{bid}/end").status_code, 200)
 
+    def test_12_shared_phone_number_across_accounts_and_digit_validation(self):
+        client_a = self._new_client()
+        dev_c = self._new_client()
+        self.assertEqual(
+            client_a.post("/api/auth/login", json={"email": self.user_a_email, "password": self.user_password}).status_code,
+            200,
+        )
+        self.assertEqual(
+            dev_c.post("/api/auth/login", json={"email": self.dev_email, "password": self.dev_password}).status_code,
+            200,
+        )
+
+        # Invalid 11-digit phone gives explicit digit count feedback
+        bad_11 = client_a.put("/api/auth/phone", json={"phone_number": "92362387089"})
+        self.assertEqual(bad_11.status_code, 422)
+        self.assertIn("11 digits", bad_11.json()["detail"])
+
+        # Two distinct accounts can link and OTP-verify the exact same valid phone number
+        shared_phone = f"94{int(self.run_tag, 16) % 100000000:08d}"
+        with patch("routers.auth.is_sms_configured", return_value=True), \
+             patch("routers.auth.send_phone_verification_sms", return_value="webhook") as mock_sms:
+            for c in (client_a, dev_c):
+                r_save = c.put("/api/auth/phone", json={"phone_number": shared_phone})
+                self.assertEqual(r_save.status_code, 200, r_save.text)
+                r_send = c.post("/api/auth/phone/send-otp", json={"phone_number": shared_phone})
+                self.assertEqual(r_send.status_code, 200, r_send.text)
+                otp_code = mock_sms.call_args.kwargs["code"]
+                r_ver = c.post("/api/auth/phone/verify-otp", json={"phone_number": shared_phone, "otp_code": otp_code})
+                self.assertEqual(r_ver.status_code, 200, r_ver.text)
+                self.assertTrue(r_ver.json()["user"]["is_phone_verified"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

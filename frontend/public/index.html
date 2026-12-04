@@ -2875,7 +2875,7 @@
 
     function _validateBookingPhoneClient(raw) {
       const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
-      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
       if (!compact) return null;
       if (compact.startsWith('+')) {
         if (compact.startsWith('+91')) {
@@ -2897,6 +2897,31 @@
       return null;
     }
 
+    function _explainBookingPhoneError(raw) {
+      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      if (!compact) return "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
+      if (compact.startsWith('+91')) {
+        const nat = compact.slice(3).replace(/^0+/, '');
+        if (/^\d+$/.test(nat) && nat.length !== 10) {
+          return `Enter 10 digits after +91 (you entered ${nat.length} digits).`;
+        }
+        return "10-digit Indian mobile numbers after +91 must start with 6-9.";
+      }
+      if (compact.startsWith('+')) {
+        return "Enter a valid E.164 international mobile number (e.g. +919876543210).";
+      }
+      if (/^\d+$/.test(compact)) {
+        if (compact.length === 10 && !/^[6-9]/.test(compact)) {
+          return "10-digit Indian mobile numbers must start with 6, 7, 8, or 9 (or prefix +countrycode...).";
+        }
+        if (compact.length !== 10) {
+          return `You entered ${compact.length} digits. Enter a 10-digit Indian mobile (starting 6-9) or +countrycode...`;
+        }
+      }
+      return "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
+    }
+
     function handleBookingPhoneTyping(val) {
       const msgEl = document.getElementById('bookingPhoneMsg');
       if (!msgEl) return;
@@ -2915,9 +2940,16 @@
           ? `🇮🇳 Identified India (+91): ${norm} — click Send OTP to verify.`
           : `🌐 Identified number: ${norm} — click Send OTP to verify.`;
       } else {
-        delete msgEl.dataset.customMsg;
-        msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
-        msgEl.innerText = "Enter 10-digit mobile (e.g. 9876543210) or with country code (+91...).";
+        const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '');
+        if (/^\d{1,9}$/.test(compact)) {
+          delete msgEl.dataset.customMsg;
+          msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
+          msgEl.innerText = `Enter 10-digit mobile (${compact.length}/10 digits) or with country code (+91...).`;
+        } else {
+          msgEl.dataset.customMsg = '1';
+          msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
+          msgEl.innerText = _explainBookingPhoneError(trimmed);
+        }
       }
     }
 
@@ -3162,7 +3194,7 @@
       if (!normPhone) {
         msgEl.dataset.customMsg = '1';
         msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
-        msgEl.innerText = "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
+        msgEl.innerText = _explainBookingPhoneError(raw);
         phoneInput.focus();
         return;
       }

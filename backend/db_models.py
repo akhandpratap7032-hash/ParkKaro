@@ -13,7 +13,7 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     full_name = Column(String(120), nullable=True)
     avatar_url = Column(String(1024), nullable=True)
-    phone_number = Column(String(30), unique=True, index=True, nullable=True)
+    phone_number = Column(String(30), index=True, nullable=True)
     vehicle_number = Column(String(30), nullable=True)
     password_hash = Column(String(255), nullable=False)
     role = Column(String(32), nullable=False, default="user")

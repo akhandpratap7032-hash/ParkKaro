@@ -605,7 +605,7 @@
     function _validatePhoneClient(raw) {
       const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
       if (!trimmed) return '';
-      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
       if (!compact) return '';
       if (compact.startsWith('+')) {
         if (compact.startsWith('+91')) {
@@ -627,18 +627,61 @@
       return null;
     }
 
+    function _explainPhoneError(raw) {
+      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      if (!compact) return "Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).";
+      if (compact.startsWith('+91')) {
+        const nat = compact.slice(3).replace(/^0+/, '');
+        if (/^\d+$/.test(nat) && nat.length !== 10) {
+          return `Enter 10 digits after +91 (you entered ${nat.length} digits).`;
+        }
+        return "10-digit Indian mobile numbers after +91 must start with 6-9.";
+      }
+      if (compact.startsWith('+')) {
+        return "Enter a valid E.164 international mobile number (e.g. +919876543210).";
+      }
+      if (/^\d+$/.test(compact)) {
+        if (compact.length === 10 && !/^[6-9]/.test(compact)) {
+          return "10-digit Indian mobile numbers must start with 6, 7, 8, or 9 (or prefix +countrycode...).";
+        }
+        if (compact.length !== 10) {
+          return `You entered ${compact.length} digits. Enter a 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).`;
+        }
+      }
+      return "Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).";
+    }
+
     function _updatePhoneFieldHint(val, hintId, alwaysShow = false) {
       const el = document.getElementById(hintId);
       if (!el) return;
-      const norm = _validatePhoneClient(val);
+      const trimmed = (val || '').trim();
+      if (!trimmed) {
+        if (alwaysShow) {
+          el.className = "text-[11px] text-slate-500";
+          el.innerText = "Add a 10-digit Indian mobile (or +91...) to verify your number.";
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+          el.innerText = '';
+        }
+        return;
+      }
+      const norm = _validatePhoneClient(trimmed);
       if (norm && norm !== '') {
+        el.className = hintId === 'phoneSmsHint' ? "text-[11px] font-semibold text-emerald-700" : "text-[11px] font-semibold text-[#1C4178] mt-1";
         el.innerText = norm.startsWith('+91') ? `🇮🇳 Identified India (+91): ${norm}` : `🌐 Identified mobile: ${norm}`;
         el.classList.remove('hidden');
-      } else if (!alwaysShow) {
-        el.classList.add('hidden');
-        el.innerText = '';
       } else {
-        el.innerText = "Add a 10-digit Indian mobile (or +91...) to verify your number.";
+        const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '');
+        if (/^\d{1,9}$/.test(compact)) {
+          el.className = hintId === 'phoneSmsHint' ? "text-[11px] text-slate-500" : "text-[11px] font-semibold text-slate-500 mt-1";
+          el.innerText = `Keep typing — ${compact.length}/10 digits for an Indian mobile (+91...).`;
+        } else {
+          el.className = hintId === 'phoneSmsHint' ? "text-[11px] font-semibold text-rose-600" : "text-[11px] font-semibold text-rose-600 mt-1";
+          el.innerText = _explainPhoneError(trimmed);
+        }
+        el.classList.remove('hidden');
       }
     }
 
@@ -667,7 +710,7 @@
       const rawPhone = document.getElementById('signupPhone').value.trim();
       const normPhone = rawPhone ? _validatePhoneClient(rawPhone) : '';
       if (rawPhone && normPhone === null) {
-        showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
+        showAlert(_explainPhoneError(rawPhone), "error");
         return;
       }
 
@@ -981,7 +1024,7 @@
       const raw = document.getElementById('profilePhoneInput').value.trim();
       const normPhone = _validatePhoneClient(raw);
       if (!raw || !normPhone) {
-        showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
+        showAlert(_explainPhoneError(raw), "error");
         return;
       }
       const btn = document.getElementById('savePhoneBtn');
@@ -994,7 +1037,7 @@
           credentials: 'include',
           body: JSON.stringify({ phone_number: normPhone })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Could not save phone number");
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
         _renderPhoneCardState(data.user || data);
@@ -1012,7 +1055,7 @@
       const raw = document.getElementById('profilePhoneInput').value.trim();
       const normPhone = _validatePhoneClient(raw);
       if (!raw || !normPhone) {
-        showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
+        showAlert(_explainPhoneError(raw), "error");
         return;
       }
       const btn = document.getElementById('sendPhoneOtpBtn');
@@ -1025,7 +1068,7 @@
           credentials: 'include',
           body: JSON.stringify({ phone_number: normPhone })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
         if (data.user) localStorage.setItem('parkkaro_user', JSON.stringify(data.user));
         _renderPhoneCardState(data.user || data);
