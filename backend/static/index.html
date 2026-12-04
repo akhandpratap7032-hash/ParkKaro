@@ -2228,7 +2228,7 @@
       sendBtn.disabled = true;
       sendBtn.innerText = "Sending...";
       try {
-        const res = await fetch(`${API_BASE_URL}/api/auth/phone/send-otp`, {
+        const res = await fetch('/api/auth/phone/send-otp', {
           method: 'POST',
           headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
@@ -2290,7 +2290,7 @@
       verifyBtn.disabled = true;
       verifyBtn.innerText = "Verifying...";
       try {
-        const res = await fetch(`${API_BASE_URL}/api/auth/phone/verify-otp`, {
+        const res = await fetch('/api/auth/phone/verify-otp', {
           method: 'POST',
           headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
