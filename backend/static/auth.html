@@ -1072,6 +1072,11 @@
         if (res.status === 429 && /wait\s+\d+\s*s/i.test(String(data.detail || ''))) {
           document.getElementById('phoneOtpBox').classList.remove('hidden');
           document.getElementById('phoneOtpCode').focus();
+          const hintEl = document.getElementById('phoneSmsHint');
+          if (hintEl) {
+            hintEl.className = 'text-[11px] font-semibold text-[#1C4178]';
+            hintEl.innerText = data.detail;
+          }
           showAlert(data.detail, "info");
           return;
         }
@@ -1083,8 +1088,20 @@
           document.getElementById('phoneOtpCode').value = '';
           document.getElementById('phoneOtpCode').focus();
         }
+        const hintEl = document.getElementById('phoneSmsHint');
+        if (hintEl && data.message) {
+          hintEl.className = data.status === 'phone_otp_email_fallback'
+            ? 'text-[11px] font-semibold text-[#1C4178]'
+            : 'text-[11px] font-semibold text-emerald-700';
+          hintEl.innerText = data.message;
+        }
         showAlert(data.message || "SMS verification code sent.", "info");
       } catch (err) {
+        const hintEl = document.getElementById('phoneSmsHint');
+        if (hintEl) {
+          hintEl.className = 'text-[11px] font-semibold text-red-600';
+          hintEl.innerText = err.message;
+        }
         showAlert(err.message, "error");
       } finally {
         btn.disabled = false;
@@ -1164,7 +1181,13 @@
         credentials: 'include',
         headers: _authFetchHeaders()
       }).then(r => r.ok ? r.json() : null).then(st => {
-        if (st) _renderPhoneCardState({ ...user, ...st }, st.sms_configured);
+        if (st) {
+          _renderPhoneCardState({ ...user, ...st }, st.sms_configured);
+          if (st.phone_otp_pending && !st.is_phone_verified) {
+            const box = document.getElementById('phoneOtpBox');
+            if (box) box.classList.remove('hidden');
+          }
+        }
       }).catch(() => {});
 
       document.getElementById('authTitle').innerText = "Account Active";

@@ -326,6 +326,12 @@ def _try_send_via_twilio(cfg: dict, to_phone: str, message: str) -> Optional[str
     return None
 
 
+def _is_non_cellular_test_webhook(url: str) -> bool:
+    """Return True for Apps Script mail-only test webhooks that cannot send cellular SMS."""
+    host = (urllib.parse.urlparse(url or "").hostname or "").lower()
+    return host in ("script.google.com", "script.googleusercontent.com")
+
+
 def send_phone_verification_sms(
     *,
     to_phone: str,
@@ -359,8 +365,15 @@ def send_phone_verification_sms(
         except Exception as exc:
             last_error = SMSDeliveryError(502, f"Unable to deliver SMS via Fast2SMS: {type(exc).__name__}")
 
-    # 3. Custom webhook relay (e.g. Android gateway or SMS relay script)
-    if cfg["webhook_url"] and cfg["webhook_url"].startswith(("https://", "http://")):
+    # 3. Custom webhook relay (e.g. Android gateway or SMS relay script).
+    # Skip non-cellular Apps Script test relays when a cellular gateway already failed
+    # (e.g. Twilio trial rejection for an unverified recipient) so callers get the real error
+    # and can trigger verified-email OTP fallback instead of masking the failure.
+    if (
+        cfg["webhook_url"]
+        and cfg["webhook_url"].startswith(("https://", "http://"))
+        and not (last_error is not None and _is_non_cellular_test_webhook(cfg["webhook_url"]))
+    ):
         try:
             _send_via_webhook(cfg, to_phone, code, message)
             return "webhook"
