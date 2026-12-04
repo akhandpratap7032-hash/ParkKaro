@@ -3916,7 +3916,12 @@
           openBookingModal(targetId);
         }
       });
-      setInterval(fetchData, 8000);
+      setInterval(() => {
+        if (!document.hidden) fetchData();
+      }, 8000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) fetchData();
+      });
     });
   </script>
 </body>
