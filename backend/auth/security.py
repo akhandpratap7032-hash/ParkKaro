@@ -2,17 +2,19 @@
 
 from datetime import datetime, timedelta, timezone
 import re
+import secrets
 
 import bcrypt
 import jwt
 from fastapi import HTTPException, Response, status
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from config import settings
 from db_models import LoginAttempt
 
 # Precomputed valid bcrypt hash used to normalize timing when an email is unknown.
-_DUMMY_BCRYPT_HASH = bcrypt.hashpw(b"parkkaro-timing-equalizer-password", bcrypt.gensalt()).decode("utf-8")
+_DUMMY_BCRYPT_HASH = bcrypt.hashpw(b"parkkaro-timing-equalizer-password", bcrypt.gensalt(rounds=10)).decode("utf-8")
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 _INDIAN_MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
 _E164_PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")
@@ -149,7 +151,7 @@ def validate_password_strength(password: str, min_length: int = 8) -> str:
 
 def hash_password(password: str) -> str:
     """Hash a plaintext password with bcrypt."""
-    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=12))
+    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=10))
     return hashed.decode("utf-8")
 
 
@@ -229,37 +231,37 @@ def clear_auth_cookie(response: Response) -> None:
     )
 
 
-def check_login_rate_limit(db: Session, ip_address: str, email: str) -> None:
-    """Enforce login rate limits stored directly in Supabase PostgreSQL."""
+def check_login_rate_limit(db: Session, ip_address: str, email: str) -> int:
+    """Enforce login rate limits in a single query and return matching pair count."""
     now = datetime.now(timezone.utc)
     window_start = now - timedelta(seconds=settings.login_rate_limit_window_sec)
     ip_key = (ip_address or "unknown")[:64]
     email_key = normalize_email(email)[:254]
 
-    # Opportunistic cleanup of expired attempts older than 2 windows
-    stale_cutoff = now - timedelta(seconds=settings.login_rate_limit_window_sec * 2)
-    db.query(LoginAttempt).filter(LoginAttempt.created_at < stale_cutoff).delete(synchronize_session=False)
-    db.commit()
+    row = db.query(
+        func.coalesce(func.sum(case((LoginAttempt.email == email_key, 1), else_=0)), 0),
+        func.count(LoginAttempt.id),
+    ).filter(
+        LoginAttempt.ip_address == ip_key,
+        LoginAttempt.created_at >= window_start,
+    ).first()
 
-    pair_count = db.query(LoginAttempt).filter(
-        LoginAttempt.ip_address == ip_key,
-        LoginAttempt.email == email_key,
-        LoginAttempt.created_at >= window_start,
-    ).count()
-    ip_count = db.query(LoginAttempt).filter(
-        LoginAttempt.ip_address == ip_key,
-        LoginAttempt.created_at >= window_start,
-    ).count()
+    pair_count = int(row[0] or 0) if row else 0
+    ip_count = int(row[1] or 0) if row else 0
 
     if pair_count >= settings.login_rate_limit_max or ip_count >= (settings.login_rate_limit_max * 3):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many login attempts. Please wait a minute before trying again.",
         )
+    return pair_count
 
 
 def record_failed_login(db: Session, ip_address: str, email: str) -> None:
-    """Persist a failed login attempt into Supabase PostgreSQL."""
+    """Persist a failed login attempt into Supabase PostgreSQL (and sweep old attempts periodically)."""
+    if secrets.randbelow(20) == 0:
+        stale_cutoff = datetime.now(timezone.utc) - timedelta(seconds=settings.login_rate_limit_window_sec * 2)
+        db.query(LoginAttempt).filter(LoginAttempt.created_at < stale_cutoff).delete(synchronize_session=False)
     entry = LoginAttempt(
         ip_address=(ip_address or "unknown")[:64],
         email=normalize_email(email)[:254],

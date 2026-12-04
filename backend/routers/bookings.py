@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
+import threading
+import time
 from typing import List, Optional
 
 from auth.dependencies import auth, optional_auth
@@ -22,12 +24,24 @@ def _assert_booking_owner_or_dev(booking: ActiveBooking, current_user: User) -> 
     if booking.user_id != current_user.id and current_user.role != "developer":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
-def auto_release_no_shows(db: Session):
+_NO_SHOW_LOCK = threading.Lock()
+_LAST_NO_SHOW_SWEEP = 0.0
+
+
+def auto_release_no_shows(db: Session, *, force: bool = False):
     """
     India-Specific Rule (Blueprint Page 5): 15-Min No-Show Auto-Release.
     If a user has not checked in (is_checked_in=False) within 15 minutes of booking start,
     auto-cancel the reservation so the slot is not held hostage.
     """
+    global _LAST_NO_SHOW_SWEEP
+    now_mono = time.monotonic()
+    if not force:
+        with _NO_SHOW_LOCK:
+            if (now_mono - _LAST_NO_SHOW_SWEEP) < 15.0:
+                return
+            _LAST_NO_SHOW_SWEEP = now_mono
+
     now_utc = datetime.now(timezone.utc)
     cutoff = now_utc - timedelta(minutes=15)
     expired = db.query(ActiveBooking).filter(
@@ -43,6 +57,8 @@ def auto_release_no_shows(db: Session):
             db.commit()
         except Exception:
             db.rollback()
+    with _NO_SHOW_LOCK:
+        _LAST_NO_SHOW_SWEEP = time.monotonic()
 
 
 @router.post("/book", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
@@ -69,7 +85,7 @@ def create_booking(
         clean_user_name = clean_vehicle
 
     # 0. Sweep any expired 15-min no-shows first to free up slots
-    auto_release_no_shows(db)
+    auto_release_no_shows(db, force=True)
 
     # 1. Lock the spot row to prevent concurrent race condition on the last remaining slot
     spot = db.query(ParkingSpot).filter(ParkingSpot.id == booking_in.spot_id).with_for_update().first()
@@ -210,9 +226,9 @@ def get_active_bookings(
     current_user: Optional[User] = Depends(optional_auth),
 ):
     """Fetch active bookings owned strictly by the currently authenticated user."""
-    auto_release_no_shows(db)
     if not current_user:
         return []
+    auto_release_no_shows(db)
 
     now_utc = datetime.now(timezone.utc)
     rows = (

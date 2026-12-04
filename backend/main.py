@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+import queue
 import sys
+import threading
 import time
 
 # Ensure backend directory is in sys.path for direct imports in any runtime environment
@@ -9,7 +11,6 @@ _CURRENT_DIR = str(Path(__file__).resolve().parent)
 if _CURRENT_DIR not in sys.path:
     sys.path.insert(0, _CURRENT_DIR)
 
-import anyio
 from fastapi import FastAPI, Depends, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -127,43 +128,92 @@ def _ensure_schema_ready() -> None:
             ))
 
 
-def _persist_request_log_sync(
-    *,
-    level: str,
-    method: str,
-    path: str,
-    status_code: int,
-    duration_ms: float,
-    ip_address: str,
-    user_id,
-    user_role,
-    message,
-) -> None:
-    """Persist API request telemetry on a worker thread so the ASGI loop never blocks."""
+_LOG_QUEUE: queue.Queue = queue.Queue(maxsize=2000)
+_LOG_WORKER_LOCK = threading.Lock()
+_LOG_WORKER_THREAD: threading.Thread | None = None
+
+
+def _flush_log_batch(batch: list[dict]) -> None:
+    if not batch:
+        return
     log_db = None
     try:
         log_db = SessionLocal()
-        persist_server_log(
-            log_db,
-            level=level,
-            method=method,
-            path=path,
-            status_code=status_code,
-            duration_ms=duration_ms,
-            ip_address=ip_address,
-            user_id=user_id,
-            user_role=user_role,
-            message=message,
-        )
+        rows = [
+            ServerLog(
+                level=item["level"],
+                method=item["method"][:12],
+                path=item["path"][:255],
+                status_code=item["status_code"],
+                duration_ms=round(item["duration_ms"], 2),
+                user_id=item["user_id"],
+                user_role=item["user_role"],
+                ip_address=item["ip_address"][:64] if item["ip_address"] else None,
+                message=item["message"][:1000] if item["message"] else None,
+            )
+            for item in batch
+        ]
+        log_db.add_all(rows)
+        log_db.commit()
     except Exception:
-        pass
+        if log_db is not None:
+            try:
+                log_db.rollback()
+            except Exception:
+                pass
     finally:
         if log_db is not None:
             log_db.close()
 
 
+def _log_worker_loop() -> None:
+    while True:
+        item = _LOG_QUEUE.get()
+        if item is None:
+            _LOG_QUEUE.task_done()
+            break
+        batch = [item]
+        stop_after = False
+        while len(batch) < 25:
+            try:
+                nxt = _LOG_QUEUE.get_nowait()
+            except queue.Empty:
+                break
+            if nxt is None:
+                _LOG_QUEUE.task_done()
+                stop_after = True
+                break
+            batch.append(nxt)
+        try:
+            _flush_log_batch(batch)
+        finally:
+            for _ in batch:
+                _LOG_QUEUE.task_done()
+        if stop_after:
+            break
+
+
+def _ensure_log_worker() -> None:
+    global _LOG_WORKER_THREAD
+    if _LOG_WORKER_THREAD and _LOG_WORKER_THREAD.is_alive():
+        return
+    with _LOG_WORKER_LOCK:
+        if not (_LOG_WORKER_THREAD and _LOG_WORKER_THREAD.is_alive()):
+            _LOG_WORKER_THREAD = threading.Thread(target=_log_worker_loop, daemon=True, name="parkkaro-log-writer")
+            _LOG_WORKER_THREAD.start()
+
+
+def _enqueue_server_log(**entry) -> None:
+    _ensure_log_worker()
+    try:
+        _LOG_QUEUE.put_nowait(entry)
+    except queue.Full:
+        pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _ensure_log_worker()
     # Startup: Ensure RBAC & observability tables and columns exist without taking unnecessary DDL locks
     try:
         _ensure_schema_ready()
@@ -193,8 +243,16 @@ async def lifespan(app: FastAPI):
         models["rush"] = None
 
     app.state.models = models
-    yield
-    models.clear()
+    try:
+        yield
+    finally:
+        models.clear()
+        if _LOG_WORKER_THREAD and _LOG_WORKER_THREAD.is_alive():
+            try:
+                _LOG_QUEUE.put_nowait(None)
+                _LOG_WORKER_THREAD.join(timeout=2.0)
+            except Exception:
+                pass
 
 
 app = FastAPI(
@@ -216,7 +274,7 @@ app.add_middleware(
 
 @app.middleware("http")
 async def supabase_request_logger(request: Request, call_next):
-    """Record API latency and security/error status into Supabase server_logs."""
+    """Queue API latency and security telemetry without blocking the HTTP response."""
     start = time.perf_counter()
     status_code = 500
     err_message = None
@@ -237,18 +295,16 @@ async def supabase_request_logger(request: Request, call_next):
         ):
             duration_ms = (time.perf_counter() - start) * 1000.0
             level = "ERROR" if status_code >= 500 else ("WARN" if status_code >= 400 else "INFO")
-            await anyio.to_thread.run_sync(
-                lambda: _persist_request_log_sync(
-                    level=level,
-                    method=request.method,
-                    path=path,
-                    status_code=status_code,
-                    duration_ms=duration_ms,
-                    ip_address=extract_client_ip(request),
-                    user_id=getattr(request.state, "auth_user_id", None),
-                    user_role=getattr(request.state, "auth_user_role", None),
-                    message=err_message or getattr(request.state, "log_message", None),
-                )
+            _enqueue_server_log(
+                level=level,
+                method=request.method,
+                path=path,
+                status_code=status_code,
+                duration_ms=duration_ms,
+                ip_address=extract_client_ip(request),
+                user_id=getattr(request.state, "auth_user_id", None),
+                user_role=getattr(request.state, "auth_user_role", None),
+                message=err_message or getattr(request.state, "log_message", None),
             )
 
 
@@ -286,9 +342,15 @@ app.include_router(attendant_router)
 def health_check(db: Session = Depends(get_db)):
     """Health check endpoint that verifies Supabase PostgreSQL connection and ML models."""
     try:
-        spots_count = db.query(ParkingSpot).count()
-        bookings_count = db.query(ActiveBooking).filter(ActiveBooking.status == "active").count()
-        db.rollback()
+        row = db.execute(
+            text(
+                "SELECT "
+                "(SELECT COUNT(*) FROM parking_spots), "
+                "(SELECT COUNT(*) FROM active_bookings WHERE status = 'active')"
+            )
+        ).fetchone()
+        spots_count = int(row[0] or 0) if row else 0
+        bookings_count = int(row[1] or 0) if row else 0
         return HealthResponse(
             status="ok",
             database="connected",

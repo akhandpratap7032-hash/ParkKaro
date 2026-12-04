@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import secrets
 from typing import Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -43,7 +43,7 @@ from auth.sms_service import (
 )
 from auth.supabase_oauth import verify_supabase_oauth_token
 from config import settings
-from database import get_db
+from database import SessionLocal, get_db
 from db_models import User
 from schemas import (
     AuthResponse,
@@ -136,12 +136,48 @@ def _send_otp_or_http_error(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
+def _clear_login_failures_bg(ip_address: str, email: str) -> None:
+    """Clear login failure counters asynchronously using an isolated DB session."""
+    bg_db = SessionLocal()
+    try:
+        clear_login_failures(bg_db, ip_address, email)
+    except Exception:
+        bg_db.rollback()
+    finally:
+        bg_db.close()
+
+
+def _send_signup_otp_bg(*, email: str, full_name: Optional[str], code: str, expires_minutes: int) -> None:
+    """Dispatch initial signup OTP email after returning the 201 response."""
+    try:
+        send_verification_email(
+            to_email=email,
+            code=code,
+            full_name=full_name,
+            expires_minutes=expires_minutes,
+        )
+    except Exception as exc:
+        print(f"Background signup email warning: {type(exc).__name__}: {exc}")
+
+
 @router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def signup(payload: SignupRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+def signup(
+    payload: SignupRequest,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     """
-    Register a user account in Supabase as unverified and email a 6-digit OTP code.
+    Register a user account in Supabase as unverified and dispatch a 6-digit OTP email.
     No auth token or session cookie is issued until /api/auth/verify confirms the email OTP.
     """
+    if not is_email_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=UNCONFIGURED_EMAIL_DETAIL,
+        )
+
     clean_email = validate_email_format(payload.email)
     validate_password_strength(payload.password, min_length=8)
 
@@ -177,12 +213,7 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
                 detail="An account with this phone number already exists.",
             )
 
-    # Release read transaction before making the external email delivery request.
-    db.rollback()
-
     otp_code, expires_at = _generate_otp()
-    _send_otp_or_http_error(email=clean_email, full_name=clean_name, code=otp_code)
-
     pwd_hash = hash_password(payload.password)
     new_user = User(
         email=clean_email,
@@ -210,6 +241,14 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
             detail=f"Database error during registration: {str(exc)}",
         )
 
+    background_tasks.add_task(
+        _send_signup_otp_bg,
+        email=clean_email,
+        full_name=clean_name,
+        code=otp_code,
+        expires_minutes=settings.otp_expire_minutes,
+    )
+
     clear_auth_cookie(response)
     user_out = UserOut.from_orm(new_user)
     return AuthResponse(
@@ -231,7 +270,13 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
 
 
 @router.post("/verify", response_model=AuthResponse)
-def verify_account(data: UserVerify, request: Request, response: Response, db: Session = Depends(get_db)):
+def verify_account(
+    data: UserVerify,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     """
     Verify a user's email address with the 6-digit OTP code sent to their inbox.
     Issues the authenticated JWT cookie only after the OTP matches and has not expired.
@@ -241,7 +286,7 @@ def verify_account(data: UserVerify, request: Request, response: Response, db: S
     client_ip = extract_client_ip(request)
     verify_rate_key = f"verify:{clean_email}"
 
-    check_login_rate_limit(db, client_ip, verify_rate_key)
+    fail_count = check_login_rate_limit(db, client_ip, verify_rate_key)
 
     if len(code) != 6 or not code.isdigit():
         record_failed_login(db, client_ip, verify_rate_key)
@@ -265,7 +310,8 @@ def verify_account(data: UserVerify, request: Request, response: Response, db: S
         )
 
     if user.is_verified:
-        clear_login_failures(db, client_ip, verify_rate_key)
+        if fail_count > 0:
+            background_tasks.add_task(_clear_login_failures_bg, client_ip, verify_rate_key)
         token = create_access_token(user_id=user.id, role=user.role)
         set_auth_cookie(response, token)
         return _build_auth_response(
@@ -290,7 +336,8 @@ def verify_account(data: UserVerify, request: Request, response: Response, db: S
             detail="Invalid verification code. Please check your email and enter the 6-digit code.",
         )
 
-    clear_login_failures(db, client_ip, verify_rate_key)
+    if fail_count > 0:
+        background_tasks.add_task(_clear_login_failures_bg, client_ip, verify_rate_key)
     user.is_verified = True
     user.verification_code = None
     user.verification_expires_at = None
@@ -394,13 +441,19 @@ def resend_verification_code(payload: ResendCodeRequest, request: Request, db: S
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+def login(
+    payload: LoginRequest,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     """Verify credentials against Supabase, enforce rate limit & email verification, and issue HttpOnly JWT cookie."""
     raw_ident = payload.email_or_phone or payload.email or ""
     clean_ident = raw_ident.strip().lower()
     client_ip = extract_client_ip(request)
 
-    check_login_rate_limit(db, client_ip, clean_ident)
+    fail_count = check_login_rate_limit(db, client_ip, clean_ident)
 
     lookup_variants = phone_lookup_variants(raw_ident)
     phone_candidates = [User.email == clean_ident]
@@ -475,7 +528,8 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
             verification_code_hint=None,
         )
 
-    clear_login_failures(db, client_ip, clean_ident)
+    if fail_count > 0:
+        background_tasks.add_task(_clear_login_failures_bg, client_ip, clean_ident)
     token = create_access_token(user_id=user.id, role=user.role)
     set_auth_cookie(response, token)
     request.state.auth_user_id = user.id
@@ -864,6 +918,7 @@ def get_oauth_config():
 @router.post("/oauth/supabase", response_model=AuthResponse)
 def oauth_supabase_login(
     payload: SupabaseOAuthRequest,
+    background_tasks: BackgroundTasks,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
@@ -871,7 +926,7 @@ def oauth_supabase_login(
     """Verify a Supabase Auth OAuth token server-side and issue an RBAC HttpOnly session cookie."""
     client_ip = extract_client_ip(request)
     oauth_rate_key = "oauth:supabase"
-    check_login_rate_limit(db, client_ip, oauth_rate_key)
+    fail_count = check_login_rate_limit(db, client_ip, oauth_rate_key)
 
     try:
         identity = verify_supabase_oauth_token(payload.access_token)
@@ -925,7 +980,8 @@ def oauth_supabase_login(
         db.commit()
         db.refresh(user)
 
-    clear_login_failures(db, client_ip, oauth_rate_key)
+    if fail_count > 0:
+        background_tasks.add_task(_clear_login_failures_bg, client_ip, oauth_rate_key)
     token = create_access_token(user_id=user.id, role=user.role)
     set_auth_cookie(response, token)
     request.state.auth_user_id = user.id

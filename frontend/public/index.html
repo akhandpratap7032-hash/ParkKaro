@@ -1145,13 +1145,16 @@
       if (refreshIcon) refreshIcon.classList.add('animate-spin');
 
       try {
+        const shouldFetchBookings = !authChecked || Boolean(currentAuthUser);
         const [spotsRes, bookingsRes] = await Promise.all([
           fetch(`${API_BASE_URL}/spots`, { cache: 'no-store' }).catch(() => null),
-          fetch(`${API_BASE_URL}/bookings`, {
-            cache: 'no-store',
-            credentials: 'include',
-            headers: _bookingAuthHeaders(),
-          }).catch(() => null)
+          shouldFetchBookings
+            ? fetch(`${API_BASE_URL}/bookings`, {
+                cache: 'no-store',
+                credentials: 'include',
+                headers: _bookingAuthHeaders(),
+              }).catch(() => null)
+            : Promise.resolve(null),
         ]);
 
         if (spotsRes && spotsRes.ok) {
