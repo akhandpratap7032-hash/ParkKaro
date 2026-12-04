@@ -1385,6 +1385,10 @@
         if (res.ok) {
           const data = await res.json();
           const user = data.user || data;
+          if (user) {
+            user.avatar_url = user.avatar_url || data.avatar_url || null;
+            try { localStorage.setItem('parkkaro_user', JSON.stringify(user)); } catch (_) {}
+          }
           if (user && user.is_verified) {
             if (requestedAuthTab === 'account') {
               showLoggedInState(user);

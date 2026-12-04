@@ -224,6 +224,32 @@ class GoogleAvatarSyncTestSuite(unittest.TestCase):
             self.assertEqual(body["full_name"], "Alice Custom Name")
             self.assertEqual(body["vehicle_number"], "MP 09 XY 4321")
 
+    def test_04_extracts_avatar_from_google_identity_when_user_metadata_empty(self):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "id": "supa-uid-ident-1",
+            "email": self.email_c,
+            "email_confirmed_at": "2026-01-01T00:00:00Z",
+            "user_metadata": {"email_verified": True},
+            "identities": [
+                {
+                    "provider": "google",
+                    "identity_data": {
+                        "full_name": "Linked Google User",
+                        "picture": "//lh3.googleusercontent.com/a/linked-google-photo=s96-c",
+                    },
+                }
+            ],
+        }
+        with patch("auth.supabase_oauth._supabase_http_client.get", return_value=resp):
+            identity = verify_supabase_oauth_token("tok-ident")
+            self.assertEqual(
+                identity["avatar_url"],
+                "https://lh3.googleusercontent.com/a/linked-google-photo=s96-c",
+            )
+            self.assertEqual(identity["full_name"], "Linked Google User")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -167,7 +167,12 @@
     });
 
     async function loadDashboard() {
-      const res = await fetch('/api/user/dashboard', { credentials: 'include', cache: 'no-store' });
+      let headers = {};
+      try {
+        const tok = localStorage.getItem('parkkaro_token');
+        if (tok) headers = { 'Authorization': `Bearer ${tok}` };
+      } catch (_) {}
+      const res = await fetch('/api/user/dashboard', { credentials: 'include', cache: 'no-store', headers });
       if (res.status === 401) {
         window.location.href = '/login';
         return;
@@ -176,6 +181,10 @@
       const data = await res.json();
 
       const u = data.user;
+      if (u) {
+        u.avatar_url = u.avatar_url || data.avatar_url || null;
+        try { localStorage.setItem('parkkaro_user', JSON.stringify(u)); } catch (_) {}
+      }
       renderAvatar('userAvatarContainer', u, 'w-16 h-16', 'text-xl');
       renderAvatar('dashNavAvatar', u, 'w-6 h-6', 'text-[10px]');
       renderAvatar('dashDropdownAvatar', u, 'w-9 h-9', 'text-xs');

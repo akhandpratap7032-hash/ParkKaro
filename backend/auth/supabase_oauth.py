@@ -21,12 +21,58 @@ def _sanitize_avatar_url(raw_url: object) -> Optional[str]:
     if not isinstance(raw_url, str):
         return None
     cleaned = raw_url.strip()
+    if cleaned.startswith("//"):
+        cleaned = f"https:{cleaned}"
     if not cleaned or len(cleaned) > 1024:
         return None
     parsed = urlparse(cleaned)
     if parsed.scheme not in ("https", "http") or not parsed.netloc:
         return None
     return cleaned
+
+
+def _iter_profile_sources(data: dict) -> list[dict]:
+    """Return candidate Supabase profile dictionaries ordered by priority."""
+    sources: list[dict] = []
+    for key in ("user_metadata", "raw_user_meta_data"):
+        meta = data.get(key)
+        if isinstance(meta, dict):
+            sources.append(meta)
+
+    identities = data.get("identities")
+    if isinstance(identities, list):
+        google_identities = [
+            ident for ident in identities
+            if isinstance(ident, dict) and str(ident.get("provider") or "").lower() == "google"
+        ]
+        other_identities = [
+            ident for ident in identities
+            if isinstance(ident, dict) and str(ident.get("provider") or "").lower() != "google"
+        ]
+        for ident in (*google_identities, *other_identities):
+            ident_data = ident.get("identity_data")
+            if isinstance(ident_data, dict):
+                sources.append(ident_data)
+    return sources
+
+
+def _extract_avatar_from_supabase_user(data: dict) -> Optional[str]:
+    """Extract the first safe HTTP(S) avatar URL from Supabase user metadata or Google identity data."""
+    for src in _iter_profile_sources(data):
+        for field in ("avatar_url", "picture", "avatar", "photo_url"):
+            sanitized = _sanitize_avatar_url(src.get(field))
+            if sanitized:
+                return sanitized
+    return None
+
+
+def _extract_name_from_supabase_user(data: dict) -> Optional[str]:
+    """Extract display name from Supabase user metadata or linked identity metadata."""
+    for src in _iter_profile_sources(data):
+        raw_name = (src.get("full_name") or src.get("name") or "").strip()
+        if raw_name:
+            return raw_name[:120]
+    return None
 
 
 def verify_supabase_oauth_token(access_token: str) -> dict:
@@ -87,13 +133,11 @@ def verify_supabase_oauth_token(access_token: str) -> dict:
             detail="Your Google email address is not verified.",
         )
 
-    raw_name = (user_meta.get("full_name") or user_meta.get("name") or "").strip()
-    avatar_url = _sanitize_avatar_url(user_meta.get("avatar_url")) or _sanitize_avatar_url(
-        user_meta.get("picture")
-    )
+    full_name = _extract_name_from_supabase_user(data)
+    avatar_url = _extract_avatar_from_supabase_user(data)
     return {
         "email": clean_email,
-        "full_name": raw_name[:120] if raw_name else None,
+        "full_name": full_name,
         "avatar_url": avatar_url,
         "provider_id": data.get("id"),
     }

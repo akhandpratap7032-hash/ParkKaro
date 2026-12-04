@@ -3111,6 +3111,7 @@
         if (!res.ok) return currentAuthUser;
         const me = await res.json();
         const user = me.user || me;
+        user.avatar_url = user.avatar_url || me.avatar_url || null;
         user.can_access_guard_portal = Boolean(me.can_access_guard_portal || user.can_access_guard_portal);
         currentAuthUser = user;
         try { localStorage.setItem('parkkaro_user', JSON.stringify(user)); } catch (_) {}

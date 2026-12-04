@@ -6,6 +6,13 @@ export interface AvatarMetadataUser {
     full_name?: string | null;
     name?: string | null;
   } | null;
+  identities?: Array<{
+    provider?: string | null;
+    identity_data?: {
+      avatar_url?: string | null;
+      picture?: string | null;
+    } | null;
+  }> | null;
 }
 
 /**
@@ -29,11 +36,16 @@ export function isValidAvatarUrl(rawUrl?: string | null): rawUrl is string {
  */
 export function extractAvatarUrl(user?: AvatarMetadataUser | null): string | null {
   if (!user) return null;
-  const candidates = [
+  const candidates: Array<string | null | undefined> = [
     user.avatar_url,
     user.user_metadata?.avatar_url,
     user.user_metadata?.picture,
   ];
+  if (Array.isArray(user.identities)) {
+    for (const ident of user.identities) {
+      candidates.push(ident?.identity_data?.avatar_url, ident?.identity_data?.picture);
+    }
+  }
   for (const candidate of candidates) {
     if (isValidAvatarUrl(candidate)) {
       return candidate.trim();
