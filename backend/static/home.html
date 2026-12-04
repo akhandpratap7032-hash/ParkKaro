@@ -30,6 +30,7 @@
     }
 
     html { scroll-behavior: smooth; }
+    #home, #about, #safety, #contact { scroll-margin-top: 80px; }
 
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -1513,6 +1514,8 @@
       if (!links.length) return;
 
       let activeLink = links.find(l => l.classList.contains('active')) || links[0];
+      let hoverTimer = null;
+      let programmaticScrollUntil = 0;
 
       const moveBarTo = (target) => {
         if (!target || target.offsetWidth === 0) {
@@ -1531,19 +1534,62 @@
         moveBarTo(target);
       };
 
+      const activateAndScrollToNav = (target, opts = {}) => {
+        if (!target) return;
+        const sectionId = target.dataset.navLink;
+        setActive(target);
+        if (!sectionId) return;
+
+        programmaticScrollUntil = Date.now() + 800;
+        const behavior = opts.instant ? 'auto' : 'smooth';
+        if (sectionId === 'home') {
+          window.scrollTo({ top: 0, behavior });
+        } else {
+          const sec = document.getElementById(sectionId);
+          if (sec) {
+            const top = Math.max(0, sec.getBoundingClientRect().top + window.scrollY - 78);
+            window.scrollTo({ top, behavior });
+          }
+        }
+        if (opts.updateHash !== false && window.history && window.history.replaceState) {
+          const nextHash = sectionId === 'home' ? window.location.pathname : `#${sectionId}`;
+          window.history.replaceState(null, '', nextHash);
+        }
+      };
+
       links.forEach(link => {
-        link.addEventListener('mouseenter', () => moveBarTo(link));
-        link.addEventListener('focus', () => moveBarTo(link));
-        link.addEventListener('click', () => setActive(link));
+        link.addEventListener('mouseenter', () => {
+          if (hoverTimer) clearTimeout(hoverTimer);
+          hoverTimer = setTimeout(() => {
+            hoverTimer = null;
+            if (link !== activeLink) {
+              activateAndScrollToNav(link);
+            }
+          }, 90);
+        });
+        link.addEventListener('mouseleave', () => {
+          if (hoverTimer) {
+            clearTimeout(hoverTimer);
+            hoverTimer = null;
+          }
+        });
+        link.addEventListener('click', (e) => {
+          if (hoverTimer) {
+            clearTimeout(hoverTimer);
+            hoverTimer = null;
+          }
+          e.preventDefault();
+          activateAndScrollToNav(link);
+        });
       });
 
-      navList.addEventListener('mouseleave', () => moveBarTo(activeLink));
       window.addEventListener('resize', () => moveBarTo(activeLink));
       window._repositionHomeNavBar = () => moveBarTo(activeLink);
 
-      // Update active bar as user scrolls across Home, About Us, Safety, Contact Us
+      // Update active bar as user scrolls manually across sections (ordered by vertical position)
       const sectionIds = ['home', 'about', 'safety', 'contact'];
       const updateFromScroll = () => {
+        if (Date.now() < programmaticScrollUntil) return;
         if (window.scrollY < 120) {
           setActive(links[0]);
           return;
@@ -1553,17 +1599,26 @@
           if (contactLink) { setActive(contactLink); return; }
         }
         const pivot = window.scrollY + 140;
+        const orderedSections = sectionIds
+          .map(id => document.getElementById(id))
+          .filter(Boolean)
+          .sort((a, b) => a.offsetTop - b.offsetTop);
         let currentId = 'home';
-        for (const id of sectionIds) {
-          const sec = document.getElementById(id);
-          if (sec && sec.offsetTop <= pivot) currentId = id;
+        for (const sec of orderedSections) {
+          if (sec.offsetTop <= pivot) currentId = sec.id;
         }
         const match = links.find(l => l.dataset.navLink === currentId);
         if (match && match !== activeLink) setActive(match);
       };
 
       window.addEventListener('scroll', updateFromScroll, { passive: true });
-      requestAnimationFrame(() => moveBarTo(activeLink));
+      const initialHash = (window.location.hash || '').replace('#', '').toLowerCase();
+      const hashLink = initialHash ? links.find(l => l.dataset.navLink === initialHash) : null;
+      if (hashLink) {
+        requestAnimationFrame(() => activateAndScrollToNav(hashLink, { instant: true, updateHash: false }));
+      } else {
+        requestAnimationFrame(() => moveBarTo(activeLink));
+      }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
