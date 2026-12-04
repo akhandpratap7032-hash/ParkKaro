@@ -85,7 +85,7 @@ export default function UserMenuDropdown({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-slate-900"
+          className="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-[1210] text-slate-900"
         >
           <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
             <UserAvatar

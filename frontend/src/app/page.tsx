@@ -379,7 +379,7 @@ export default function Home() {
                 id="nextCityDropdownMenu"
                 role="listbox"
                 aria-label="Available cities"
-                className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-white border border-[#E2E8F0] rounded-2xl shadow-[0_14px_34px_rgba(15,23,42,0.12)] overflow-hidden"
+                className="absolute left-0 right-0 top-[calc(100%+6px)] z-[1100] bg-white border border-[#E2E8F0] rounded-2xl shadow-[0_14px_34px_rgba(15,23,42,0.12)] overflow-hidden"
               >
                 <div className="px-3.5 py-2 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <span>Available Cities</span>
@@ -581,7 +581,8 @@ export default function Home() {
             </button>
           </div>
 
-          <div className="shrink-0 border-b border-[#E5E7EB] bg-[#FFFDF3] px-3 sm:px-4 py-2.5">
+          <div className="flex-1 overflow-y-auto bg-[#FAFBFC]">
+            <div className="border-b border-[#E5E7EB] bg-[#FFFDF3] px-3 sm:px-4 py-2.5">
             {userLocation && nearbySpots.length > 0 ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-[#1C4178]">
@@ -624,9 +625,9 @@ export default function Home() {
                 </button>
               </div>
             )}
-          </div>
+            </div>
 
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#FAFBFC]">
+            <div className="p-3 sm:p-4 space-y-3">
             {loading ? (
               <div className="p-8 text-center bg-white rounded-xl border border-slate-200">
                 <div className="w-6 h-6 border-2 border-[#1C4178] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
@@ -650,6 +651,7 @@ export default function Home() {
                 />
               ))
             )}
+            </div>
           </div>
         </aside>
 

@@ -263,7 +263,7 @@
   </div>
 
   <!-- ================= TOP CLEAN WHITE NAVBAR ================= -->
-  <header class="sticky top-0 z-40 w-full bg-white border-b border-[#E5E7EB]">
+  <header class="sticky top-0 z-[1200] w-full bg-white border-b border-[#E5E7EB]">
     <div class="max-w-[1440px] mx-auto w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <!-- Left: Yellow pill logo badge -->
       <button type="button" onclick="resetMapView()"
@@ -293,7 +293,7 @@
             <i id="navAccountChevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 text-emerald-700"></i>
           </a>
           <div id="navAccountDropdown"
-            class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-slate-900">
+            class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-[1210] text-slate-900">
             <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
               <div id="navDropdownAvatar" class="shrink-0"></div>
               <div class="min-w-0">
@@ -494,14 +494,17 @@
       <span id="statBikeSlots" class="sr-only">0</span>
       <span id="statDangerZones" class="sr-only">0</span>
 
-      <!-- Smart Nearby Parking Suggestions Panel (driven by GPS / Pin / Area) -->
-      <div id="nearbySuggestionsPanel" class="shrink-0 border-b border-[#E5E7EB] bg-gradient-to-b from-[#FFFDF3] to-white px-3 sm:px-4 py-2.5">
-        <!-- Rendered dynamically by renderNearbySuggestions() -->
-      </div>
+      <!-- Scrollable Nearby Suggestions + Parking Cards -->
+      <div id="sidebarScrollContainer" class="flex-1 overflow-y-auto bg-[#FAFBFC]">
+        <!-- Smart Nearby Parking Suggestions Panel (scrolls with cards) -->
+        <div id="nearbySuggestionsPanel" class="border-b border-[#E5E7EB] bg-gradient-to-b from-[#FFFDF3] to-white px-3 sm:px-4 py-2.5">
+          <!-- Rendered dynamically by renderNearbySuggestions() -->
+        </div>
 
-      <!-- Scrollable Cards Container -->
-      <div id="spotsContainer" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#FAFBFC]">
-        <!-- Rendered dynamically -->
+        <!-- Parking Cards Container -->
+        <div id="spotsContainer" class="p-3 sm:p-4 space-y-3">
+          <!-- Rendered dynamically -->
+        </div>
       </div>
     </aside>
 

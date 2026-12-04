@@ -55,7 +55,7 @@ export default function Navbar({ onSelectCity }: NavbarProps) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white border-b border-[#E5E7EB]">
+    <header className="sticky top-0 z-[1200] w-full bg-white border-b border-[#E5E7EB]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <button
           type="button"
