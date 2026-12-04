@@ -99,6 +99,7 @@
       align-items: center;
       gap: 32px;
       list-style: none;
+      position: relative;
     }
     .nav-links a {
       font-size: 15px;
@@ -113,15 +114,41 @@
     .nav-links a.active {
       color: #111827;
     }
-    .nav-links a.active::after {
-      content: '';
+    #navActiveBar {
       position: absolute;
       left: 0;
-      right: 0;
       bottom: -2px;
+      width: 0;
       height: 2.5px;
       background: #111827;
       border-radius: 2px;
+      pointer-events: none;
+      transition: left 0.24s cubic-bezier(0.4, 0, 0.2, 1), width 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease;
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-left: auto;
+    }
+    .nav-auth-signin {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background: #ecfdf5;
+      border: 1px solid #10b981;
+      color: #065f46;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+    .nav-auth-signin:hover {
+      background: #d1fae5;
+      transform: translateY(-1px);
     }
 
     .btn-black-pill {
@@ -756,15 +783,21 @@
         <img src="/static/parkkaro-logo.png?v=3" alt="parkkaro" style="height: 38px; width: auto; display: block;" />
       </a>
 
-      <!-- Clean Nav Links (No Blog, Careers, Press, Download) -->
-      <ul class="nav-links">
-        <li><a href="/home" class="active">Home</a></li>
-        <li id="navAuthItem"><a href="/auth">Sign In / Sign Up</a></li>
-        <li id="navGuardPortalItem" style="display:none;"><a href="/attendant" style="font-weight:700;"><span style="background:#FEF08A; color:#854D0E; padding:4px 10px; border-radius:999px; font-size:13px; border:1px solid #FDE047;">Guard Portal</span></a></li>
-        <li><a href="#about">About Us</a></li>
-        <li><a href="#safety">Safety</a></li>
-        <li><a href="#contact">Contact Us</a></li>
-      </ul>
+      <!-- Right: Navigation Links + Auth Corner Pill -->
+      <div class="nav-right">
+        <ul class="nav-links" id="homeNavLinks">
+          <li><a href="#home" data-nav-link="home" class="active">Home</a></li>
+          <li id="navGuardPortalItem" style="display:none;"><a href="/attendant" style="font-weight:700;"><span style="background:#FEF08A; color:#854D0E; padding:4px 10px; border-radius:999px; font-size:13px; border:1px solid #FDE047;">Guard Portal</span></a></li>
+          <li><a href="#about" data-nav-link="about">About Us</a></li>
+          <li><a href="#safety" data-nav-link="safety">Safety</a></li>
+          <li><a href="#contact" data-nav-link="contact">Contact Us</a></li>
+          <span id="navActiveBar" aria-hidden="true"></span>
+        </ul>
+
+        <div id="navAuthItem" style="flex-shrink:0;">
+          <a href="/auth" class="nav-auth-signin">Sign In / Sign Up</a>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -1472,7 +1505,69 @@
       return makeFallback();
     }
 
+    function _initSlidingNavBar() {
+      const navList = document.getElementById('homeNavLinks');
+      const bar = document.getElementById('navActiveBar');
+      if (!navList || !bar) return;
+      const links = Array.from(navList.querySelectorAll('a[data-nav-link]'));
+      if (!links.length) return;
+
+      let activeLink = links.find(l => l.classList.contains('active')) || links[0];
+
+      const moveBarTo = (target) => {
+        if (!target || target.offsetWidth === 0) {
+          bar.style.opacity = '0';
+          return;
+        }
+        bar.style.opacity = '1';
+        bar.style.left = `${target.offsetLeft}px`;
+        bar.style.width = `${target.offsetWidth}px`;
+      };
+
+      const setActive = (target) => {
+        if (!target) return;
+        activeLink = target;
+        links.forEach(l => l.classList.toggle('active', l === target));
+        moveBarTo(target);
+      };
+
+      links.forEach(link => {
+        link.addEventListener('mouseenter', () => moveBarTo(link));
+        link.addEventListener('focus', () => moveBarTo(link));
+        link.addEventListener('click', () => setActive(link));
+      });
+
+      navList.addEventListener('mouseleave', () => moveBarTo(activeLink));
+      window.addEventListener('resize', () => moveBarTo(activeLink));
+      window._repositionHomeNavBar = () => moveBarTo(activeLink);
+
+      // Update active bar as user scrolls across Home, About Us, Safety, Contact Us
+      const sectionIds = ['home', 'about', 'safety', 'contact'];
+      const updateFromScroll = () => {
+        if (window.scrollY < 120) {
+          setActive(links[0]);
+          return;
+        }
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+          const contactLink = links.find(l => l.dataset.navLink === 'contact');
+          if (contactLink) { setActive(contactLink); return; }
+        }
+        const pivot = window.scrollY + 140;
+        let currentId = 'home';
+        for (const id of sectionIds) {
+          const sec = document.getElementById(id);
+          if (sec && sec.offsetTop <= pivot) currentId = id;
+        }
+        const match = links.find(l => l.dataset.navLink === currentId);
+        if (match && match !== activeLink) setActive(match);
+      };
+
+      window.addEventListener('scroll', updateFromScroll, { passive: true });
+      requestAnimationFrame(() => moveBarTo(activeLink));
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      _initSlidingNavBar();
       const guardItem = document.getElementById('navGuardPortalItem');
       const authItem = document.getElementById('navAuthItem');
       if (!guardItem && !authItem) return;
@@ -1486,6 +1581,7 @@
         const allowed = Boolean(me.can_access_guard_portal || (u && u.can_access_guard_portal));
         if (allowed && guardItem) {
           guardItem.style.display = '';
+          if (window._repositionHomeNavBar) requestAnimationFrame(window._repositionHomeNavBar);
         }
         if (authItem && u && u.email) {
           const firstName = u.full_name ? u.full_name.trim().split(/\s+/)[0] : 'Account';
