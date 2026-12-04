@@ -27,6 +27,12 @@ class User(Base):
     phone_verified_at = Column(DateTime(timezone=True), nullable=True)
     reset_code = Column(String(10), nullable=True)
     reset_expires_at = Column(DateTime(timezone=True), nullable=True)
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
+    last_attempt_at = Column(DateTime(timezone=True), nullable=True)
+    last_attempt_status = Column(String(32), nullable=True)
+    last_login_method = Column(String(32), nullable=True)
+    last_login_ip = Column(String(64), nullable=True)
+    login_attempt_count = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -110,12 +116,25 @@ class ServerLog(Base):
 
 
 class LoginAttempt(Base):
-    """Supabase-persisted failed login timestamps for distributed rate limiting."""
+    """Supabase-persisted login attempt history and rate-limit tracking per user."""
     __tablename__ = "login_attempts"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    ip_address = Column(String(64), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    identifier = Column(String(255), nullable=True)
     email = Column(String(255), nullable=False, index=True)
+    full_name = Column(String(120), nullable=True)
+    phone_number = Column(String(30), nullable=True)
+    vehicle_number = Column(String(30), nullable=True)
+    role = Column(String(32), nullable=True)
+    auth_method = Column(String(32), nullable=False, default="password", index=True)
+    status = Column(String(32), nullable=False, default="failed", index=True)
+    failure_reason = Column(String(255), nullable=True)
+    ip_address = Column(String(64), nullable=False, index=True)
+    user_agent = Column(String(255), nullable=True)
+    rate_limit_key = Column(String(255), nullable=True, index=True)
+    rate_limit_active = Column(Boolean, nullable=False, default=True, index=True)
+    recent_attempt_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 

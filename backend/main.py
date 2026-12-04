@@ -56,6 +56,27 @@ def _ensure_schema_ready() -> None:
             "phone_verified_at",
             "reset_code",
             "reset_expires_at",
+            "last_login_at",
+            "last_attempt_at",
+            "last_attempt_status",
+            "last_login_method",
+            "last_login_ip",
+            "login_attempt_count",
+        },
+        "login_attempts": {
+            "user_id",
+            "identifier",
+            "full_name",
+            "phone_number",
+            "vehicle_number",
+            "role",
+            "auth_method",
+            "status",
+            "failure_reason",
+            "user_agent",
+            "rate_limit_key",
+            "rate_limit_active",
+            "recent_attempt_at",
         },
     }
     if engine.dialect.name != "postgresql":
@@ -71,11 +92,11 @@ def _ensure_schema_ready() -> None:
         }
         col_rows = conn.execute(text(
             "SELECT table_name, column_name FROM information_schema.columns "
-            "WHERE table_schema = 'public' AND table_name IN ('active_bookings', 'users', 'parking_spots')"
+            "WHERE table_schema = 'public' AND table_name IN ('active_bookings', 'users', 'parking_spots', 'login_attempts')"
         )).fetchall()
         conn.rollback()
 
-    existing_cols = {"active_bookings": set(), "users": set(), "parking_spots": set()}
+    existing_cols = {"active_bookings": set(), "users": set(), "parking_spots": set(), "login_attempts": set()}
     for tbl, col in col_rows:
         if tbl in existing_cols:
             existing_cols[tbl].add(col)
@@ -84,12 +105,16 @@ def _ensure_schema_ready() -> None:
     need_alter_bookings = not required_columns["active_bookings"].issubset(existing_cols["active_bookings"])
     need_alter_spots = not required_columns["parking_spots"].issubset(existing_cols["parking_spots"])
     need_alter_users = not required_columns["users"].issubset(existing_cols["users"])
-    if not missing_tables and not need_alter_bookings and not need_alter_spots and not need_alter_users:
+    need_alter_attempts = (
+        "login_attempts" in existing_tables
+        and not required_columns["login_attempts"].issubset(existing_cols["login_attempts"])
+    )
+    if not missing_tables and not need_alter_bookings and not need_alter_spots and not need_alter_users and not need_alter_attempts:
         return
 
     if missing_tables:
         Base.metadata.create_all(bind=engine, checkfirst=True)
-    if not (need_alter_bookings or need_alter_spots or need_alter_users):
+    if not (need_alter_bookings or need_alter_spots or need_alter_users or need_alter_attempts):
         return
 
     with engine.begin() as conn:
@@ -124,7 +149,30 @@ def _ensure_schema_ready() -> None:
                 "ADD COLUMN IF NOT EXISTS phone_verification_expires_at TIMESTAMPTZ, "
                 "ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ, "
                 "ADD COLUMN IF NOT EXISTS reset_code VARCHAR(10), "
-                "ADD COLUMN IF NOT EXISTS reset_expires_at TIMESTAMPTZ;"
+                "ADD COLUMN IF NOT EXISTS reset_expires_at TIMESTAMPTZ, "
+                "ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ, "
+                "ADD COLUMN IF NOT EXISTS last_attempt_at TIMESTAMPTZ, "
+                "ADD COLUMN IF NOT EXISTS last_attempt_status VARCHAR(32), "
+                "ADD COLUMN IF NOT EXISTS last_login_method VARCHAR(32), "
+                "ADD COLUMN IF NOT EXISTS last_login_ip VARCHAR(64), "
+                "ADD COLUMN IF NOT EXISTS login_attempt_count INTEGER DEFAULT 0;"
+            ))
+        if need_alter_attempts:
+            conn.execute(text(
+                "ALTER TABLE login_attempts "
+                "ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, "
+                "ADD COLUMN IF NOT EXISTS identifier VARCHAR(255), "
+                "ADD COLUMN IF NOT EXISTS full_name VARCHAR(120), "
+                "ADD COLUMN IF NOT EXISTS phone_number VARCHAR(30), "
+                "ADD COLUMN IF NOT EXISTS vehicle_number VARCHAR(30), "
+                "ADD COLUMN IF NOT EXISTS role VARCHAR(32), "
+                "ADD COLUMN IF NOT EXISTS auth_method VARCHAR(32) DEFAULT 'password', "
+                "ADD COLUMN IF NOT EXISTS status VARCHAR(32) DEFAULT 'failed', "
+                "ADD COLUMN IF NOT EXISTS failure_reason VARCHAR(255), "
+                "ADD COLUMN IF NOT EXISTS user_agent VARCHAR(255), "
+                "ADD COLUMN IF NOT EXISTS rate_limit_key VARCHAR(255), "
+                "ADD COLUMN IF NOT EXISTS rate_limit_active BOOLEAN DEFAULT TRUE, "
+                "ADD COLUMN IF NOT EXISTS recent_attempt_at TIMESTAMPTZ DEFAULT NOW();"
             ))
 
 

@@ -244,6 +244,12 @@ class UserOut(BaseModel):
     is_verified: bool = False
     is_phone_verified: bool = False
     can_access_guard_portal: bool = False
+    last_login_at: Optional[datetime] = None
+    last_attempt_at: Optional[datetime] = None
+    last_attempt_status: Optional[str] = None
+    last_login_method: Optional[str] = None
+    last_login_ip: Optional[str] = None
+    login_attempt_count: int = 0
     created_at: Optional[datetime] = None
 
     class Config:
@@ -261,6 +267,12 @@ class AuthUserOut(BaseModel):
     is_verified: bool = False
     is_phone_verified: bool = False
     can_access_guard_portal: bool = False
+    last_login_at: Optional[datetime] = None
+    last_attempt_at: Optional[datetime] = None
+    last_attempt_status: Optional[str] = None
+    last_login_method: Optional[str] = None
+    last_login_ip: Optional[str] = None
+    login_attempt_count: int = 0
     created_at: Optional[datetime] = None
 
     class Config:

@@ -21,6 +21,12 @@ def extract_client_ip(request: Request) -> str:
     return "unknown"
 
 
+def extract_user_agent(request: Request) -> Optional[str]:
+    """Extract bounded browser/client User-Agent string for attempt diagnostics."""
+    ua = (request.headers.get("user-agent") or "").strip()
+    return ua[:255] if ua else None
+
+
 def persist_server_log(
     db: Session,
     *,

@@ -107,6 +107,12 @@ export interface AuthUser {
   role: "user" | "developer" | string;
   is_active: boolean;
   is_verified?: boolean;
+  last_login_at?: string | null;
+  last_attempt_at?: string | null;
+  last_attempt_status?: string | null;
+  last_login_method?: string | null;
+  last_login_ip?: string | null;
+  login_attempt_count?: number;
   created_at?: string | null;
 }
 
@@ -179,4 +185,44 @@ export interface DevLogsResponse {
 export interface DevUsersResponse {
   total: number;
   users: AuthUser[];
+}
+
+export interface LoginAttemptRecord {
+  id: number;
+  user_id?: number | null;
+  email: string;
+  identifier?: string | null;
+  full_name?: string | null;
+  phone_number?: string | null;
+  vehicle_number?: string | null;
+  role?: string | null;
+  auth_method: string;
+  status: string;
+  failure_reason?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  recent_attempt_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface DevLoginAttemptsResponse {
+  total_attempts: number;
+  recent_attempts: LoginAttemptRecord[];
+  per_user_summary: Array<{
+    user_id: number;
+    email: string;
+    full_name?: string | null;
+    phone_number?: string | null;
+    vehicle_number?: string | null;
+    role: string;
+    is_active: boolean;
+    is_verified: boolean;
+    is_phone_verified: boolean;
+    login_attempt_count: number;
+    recent_attempt_at?: string | null;
+    last_login_at?: string | null;
+    last_attempt_status?: string | null;
+    last_login_method?: string | null;
+    last_login_ip?: string | null;
+  }>;
 }

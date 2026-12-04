@@ -16,7 +16,7 @@ from auth.email_service import (
     send_password_reset_email,
     send_verification_email,
 )
-from auth.logging_utils import extract_client_ip
+from auth.logging_utils import extract_client_ip, extract_user_agent
 from auth.security import (
     check_login_rate_limit,
     clear_auth_cookie,
@@ -27,6 +27,7 @@ from auth.security import (
     normalize_phone_lookup,
     phone_lookup_variants,
     record_failed_login,
+    record_login_attempt,
     set_auth_cookie,
     validate_email_format,
     validate_password_strength,
@@ -284,12 +285,28 @@ def verify_account(
     clean_email = validate_email_format(data.email)
     code = (data.verification_code or "").strip()
     client_ip = extract_client_ip(request)
+    user_agent = extract_user_agent(request)
     verify_rate_key = f"verify:{clean_email}"
 
-    fail_count = check_login_rate_limit(db, client_ip, verify_rate_key)
+    fail_count = check_login_rate_limit(
+        db,
+        client_ip,
+        verify_rate_key,
+        auth_method="email_otp",
+        identifier=clean_email,
+        user_agent=user_agent,
+    )
 
     if len(code) != 6 or not code.isdigit():
-        record_failed_login(db, client_ip, verify_rate_key)
+        record_failed_login(
+            db,
+            client_ip,
+            clean_email,
+            auth_method="email_otp",
+            failure_reason="Invalid 6-digit OTP format",
+            user_agent=user_agent,
+            rate_limit_key=verify_rate_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please enter a valid 6-digit numeric verification code.",
@@ -297,13 +314,31 @@ def verify_account(
 
     user = db.query(User).filter(User.email == clean_email).first()
     if not user:
-        record_failed_login(db, client_ip, verify_rate_key)
+        record_failed_login(
+            db,
+            client_ip,
+            clean_email,
+            auth_method="email_otp",
+            failure_reason="Unknown user email",
+            user_agent=user_agent,
+            rate_limit_key=verify_rate_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User account not found with this email.",
         )
 
     if not user.is_active:
+        record_failed_login(
+            db,
+            client_ip,
+            user.email,
+            user=user,
+            auth_method="email_otp",
+            failure_reason="Account is disabled",
+            user_agent=user_agent,
+            rate_limit_key=verify_rate_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is disabled.",
@@ -311,7 +346,20 @@ def verify_account(
 
     if user.is_verified:
         if fail_count > 0:
-            background_tasks.add_task(_clear_login_failures_bg, client_ip, verify_rate_key)
+            clear_login_failures(db, client_ip, verify_rate_key, commit=False)
+        record_login_attempt(
+            db,
+            ip_address=client_ip,
+            email=user.email,
+            status_value="success",
+            auth_method="email_otp",
+            user=user,
+            identifier=clean_email,
+            user_agent=user_agent,
+            rate_limit_key=verify_rate_key,
+            rate_limit_active=False,
+            commit=True,
+        )
         token = create_access_token(user_id=user.id, role=user.role)
         set_auth_cookie(response, token)
         return _build_auth_response(
@@ -330,18 +378,40 @@ def verify_account(
 
     stored_code = (user.verification_code or "").strip()
     if not stored_code or not secrets.compare_digest(stored_code, code):
-        record_failed_login(db, client_ip, verify_rate_key)
+        record_failed_login(
+            db,
+            client_ip,
+            user.email,
+            user=user,
+            auth_method="email_otp",
+            failure_reason="Incorrect email OTP code",
+            user_agent=user_agent,
+            rate_limit_key=verify_rate_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid verification code. Please check your email and enter the 6-digit code.",
         )
 
     if fail_count > 0:
-        background_tasks.add_task(_clear_login_failures_bg, client_ip, verify_rate_key)
+        clear_login_failures(db, client_ip, verify_rate_key, commit=False)
     user.is_verified = True
     user.verification_code = None
     user.verification_expires_at = None
     user.verified_at = datetime.now(timezone.utc)
+    record_login_attempt(
+        db,
+        ip_address=client_ip,
+        email=user.email,
+        status_value="success",
+        auth_method="email_otp",
+        user=user,
+        identifier=clean_email,
+        user_agent=user_agent,
+        rate_limit_key=verify_rate_key,
+        rate_limit_active=False,
+        commit=False,
+    )
 
     try:
         db.commit()
@@ -420,7 +490,16 @@ def resend_verification_code(payload: ResendCodeRequest, request: Request, db: S
     db.commit()
     db.refresh(user)
 
-    record_failed_login(db, client_ip, resend_rate_key)
+    record_failed_login(
+        db,
+        client_ip,
+        user.email,
+        user=user,
+        auth_method="resend_code",
+        status_value="otp_sent",
+        failure_reason=None,
+        rate_limit_key=resend_rate_key,
+    )
 
     return AuthResponse(
         id=user.id,
@@ -452,8 +531,16 @@ def login(
     raw_ident = payload.email_or_phone or payload.email or ""
     clean_ident = raw_ident.strip().lower()
     client_ip = extract_client_ip(request)
+    user_agent = extract_user_agent(request)
 
-    fail_count = check_login_rate_limit(db, client_ip, clean_ident)
+    fail_count = check_login_rate_limit(
+        db,
+        client_ip,
+        clean_ident,
+        auth_method="password",
+        identifier=raw_ident.strip(),
+        user_agent=user_agent,
+    )
 
     lookup_variants = phone_lookup_variants(raw_ident)
     phone_candidates = [User.email == clean_ident]
@@ -464,7 +551,16 @@ def login(
 
     if not user:
         dummy_password_check(payload.password)
-        record_failed_login(db, client_ip, clean_ident)
+        record_failed_login(
+            db,
+            client_ip,
+            clean_ident,
+            identifier=raw_ident.strip(),
+            auth_method="password",
+            failure_reason="Unknown email or phone number",
+            user_agent=user_agent,
+            rate_limit_key=clean_ident,
+        )
         request.state.log_message = "Failed login attempt (unknown email)"
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -473,7 +569,17 @@ def login(
 
     password_ok = verify_password(payload.password, user.password_hash)
     if not password_ok or not user.is_active:
-        record_failed_login(db, client_ip, clean_ident)
+        record_failed_login(
+            db,
+            client_ip,
+            user.email,
+            user=user,
+            identifier=raw_ident.strip(),
+            auth_method="password",
+            failure_reason="Account disabled" if not user.is_active else "Invalid password",
+            user_agent=user_agent,
+            rate_limit_key=clean_ident,
+        )
         request.state.auth_user_id = user.id
         request.state.auth_user_role = user.role
         request.state.log_message = "Failed login attempt (invalid password or disabled account)"
@@ -505,10 +611,37 @@ def login(
             user = db.query(User).filter(User.id == user_id).first()
             user.verification_code = otp_code
             user.verification_expires_at = expires_at
-            db.commit()
+            record_login_attempt(
+                db,
+                ip_address=client_ip,
+                email=user.email,
+                status_value="unverified",
+                auth_method="password",
+                user=user,
+                identifier=raw_ident.strip(),
+                failure_reason="Email verification required",
+                user_agent=user_agent,
+                rate_limit_key=clean_ident,
+                rate_limit_active=False,
+                commit=True,
+            )
             db.refresh(user)
             msg = f"Your email is not verified yet. We sent a 6-digit verification code to {user.email}."
         else:
+            record_login_attempt(
+                db,
+                ip_address=client_ip,
+                email=user.email,
+                status_value="unverified",
+                auth_method="password",
+                user=user,
+                identifier=raw_ident.strip(),
+                failure_reason="Email verification required",
+                user_agent=user_agent,
+                rate_limit_key=clean_ident,
+                rate_limit_active=False,
+                commit=True,
+            )
             msg = f"Your email is not verified yet. Enter the 6-digit code recently sent to {user.email}."
 
         return AuthResponse(
@@ -529,7 +662,21 @@ def login(
         )
 
     if fail_count > 0:
-        background_tasks.add_task(_clear_login_failures_bg, client_ip, clean_ident)
+        clear_login_failures(db, client_ip, clean_ident, commit=False)
+    record_login_attempt(
+        db,
+        ip_address=client_ip,
+        email=user.email,
+        status_value="success",
+        auth_method="password",
+        user=user,
+        identifier=raw_ident.strip(),
+        failure_reason=None,
+        user_agent=user_agent,
+        rate_limit_key=clean_ident,
+        rate_limit_active=False,
+        commit=True,
+    )
     token = create_access_token(user_id=user.id, role=user.role)
     set_auth_cookie(response, token)
     request.state.auth_user_id = user.id
@@ -559,7 +706,14 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
 
     user = db.query(User).filter(User.email == clean_email).first()
     if not user:
-        record_failed_login(db, client_ip, forgot_rate_key)
+        record_failed_login(
+            db,
+            client_ip,
+            clean_email,
+            auth_method="forgot_password",
+            failure_reason="Account not found",
+            rate_limit_key=forgot_rate_key,
+        )
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No account found with {clean_email}. Check your email spelling or create an account first.",
@@ -589,7 +743,16 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
     user.reset_code = otp_code
     user.reset_expires_at = expires_at
     db.commit()
-    record_failed_login(db, client_ip, forgot_rate_key)
+    record_failed_login(
+        db,
+        client_ip,
+        user.email,
+        user=user,
+        auth_method="forgot_password",
+        status_value="otp_sent",
+        failure_reason=None,
+        rate_limit_key=forgot_rate_key,
+    )
 
     return {
         "status": "reset_requested",
@@ -801,7 +964,17 @@ def send_phone_otp(
     user.phone_verified_at = None
     db.commit()
     db.refresh(user)
-    record_failed_login(db, client_ip, sms_rate_key)
+    record_failed_login(
+        db,
+        client_ip,
+        user.email,
+        user=user,
+        identifier=target_phone,
+        auth_method="phone_otp",
+        status_value="otp_sent",
+        failure_reason=None,
+        rate_limit_key=sms_rate_key,
+    )
 
     return _build_auth_response(
         user,
@@ -925,14 +1098,29 @@ def oauth_supabase_login(
 ):
     """Verify a Supabase Auth OAuth token server-side and issue an RBAC HttpOnly session cookie."""
     client_ip = extract_client_ip(request)
+    user_agent = extract_user_agent(request)
     oauth_rate_key = "oauth:supabase"
-    fail_count = check_login_rate_limit(db, client_ip, oauth_rate_key)
+    fail_count = check_login_rate_limit(
+        db,
+        client_ip,
+        oauth_rate_key,
+        auth_method="google_oauth",
+        user_agent=user_agent,
+    )
 
     try:
         identity = verify_supabase_oauth_token(payload.access_token)
     except HTTPException as exc:
         if exc.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN):
-            record_failed_login(db, client_ip, oauth_rate_key)
+            record_failed_login(
+                db,
+                client_ip,
+                oauth_rate_key,
+                auth_method="google_oauth",
+                failure_reason=str(exc.detail),
+                user_agent=user_agent,
+                rate_limit_key=oauth_rate_key,
+            )
         raise
 
     clean_email = identity["email"]
@@ -940,7 +1128,17 @@ def oauth_supabase_login(
 
     if user:
         if not user.is_active:
-            record_failed_login(db, client_ip, oauth_rate_key)
+            record_failed_login(
+                db,
+                client_ip,
+                user.email,
+                user=user,
+                identifier=clean_email,
+                auth_method="google_oauth",
+                failure_reason="Account disabled",
+                user_agent=user_agent,
+                rate_limit_key=oauth_rate_key,
+            )
             request.state.auth_user_id = user.id
             request.state.auth_user_role = user.role
             request.state.log_message = "Blocked OAuth login attempt for disabled account"
@@ -960,8 +1158,7 @@ def oauth_supabase_login(
             user.full_name = identity["full_name"]
             changed = True
         if changed:
-            db.commit()
-            db.refresh(user)
+            db.flush()
     else:
         # New OAuth users always start as standard "user" role; never allow client role escalation.
         user = User(
@@ -977,11 +1174,24 @@ def oauth_supabase_login(
             is_phone_verified=False,
         )
         db.add(user)
-        db.commit()
-        db.refresh(user)
+        db.flush()
 
     if fail_count > 0:
-        background_tasks.add_task(_clear_login_failures_bg, client_ip, oauth_rate_key)
+        clear_login_failures(db, client_ip, oauth_rate_key, commit=False)
+    record_login_attempt(
+        db,
+        ip_address=client_ip,
+        email=user.email,
+        status_value="success",
+        auth_method="google_oauth",
+        user=user,
+        identifier=clean_email,
+        failure_reason=None,
+        user_agent=user_agent,
+        rate_limit_key=oauth_rate_key,
+        rate_limit_active=False,
+        commit=True,
+    )
     token = create_access_token(user_id=user.id, role=user.role)
     set_auth_cookie(response, token)
     request.state.auth_user_id = user.id
