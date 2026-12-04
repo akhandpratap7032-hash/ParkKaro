@@ -24,16 +24,19 @@ def normalize_email(email: str) -> str:
 
 
 def normalize_phone_lookup(phone: str | None) -> str | None:
-    """Normalize an Indian or E.164 mobile string to canonical E.164 form, or None if invalid."""
+    """Normalize an Indian (+91/0/91/10-digit) or E.164 mobile string to canonical E.164 form."""
     raw = (phone or "").strip()
     if not raw:
         return None
-    compact = re.sub(r"[\s().-]+", "", raw)
+    cleaned = re.sub(r"^tel:\s*", "", raw, flags=re.IGNORECASE)
+    compact = re.sub(r"[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+", "", cleaned)
+    if not compact:
+        return None
     if compact.startswith("00"):
         compact = "+" + compact[2:]
     if compact.startswith("+"):
         if compact.startswith("+91"):
-            national = compact[3:]
+            national = compact[3:].lstrip("0")
             return f"+91{national}" if _INDIAN_MOBILE_RE.match(national) else None
         return compact if _E164_PHONE_RE.match(compact) else None
     digits = compact
@@ -41,11 +44,32 @@ def normalize_phone_lookup(phone: str | None) -> str | None:
         return None
     if len(digits) == 10 and _INDIAN_MOBILE_RE.match(digits):
         return f"+91{digits}"
-    if len(digits) == 11 and digits.startswith("0") and _INDIAN_MOBILE_RE.match(digits[1:]):
-        return f"+91{digits[1:]}"
-    if len(digits) == 12 and digits.startswith("91") and _INDIAN_MOBILE_RE.match(digits[2:]):
-        return f"+91{digits[2:]}"
+    if digits.startswith("0"):
+        stripped = digits.lstrip("0")
+        if len(stripped) == 10 and _INDIAN_MOBILE_RE.match(stripped):
+            return f"+91{stripped}"
+    if digits.startswith("91"):
+        national = digits[2:].lstrip("0")
+        if len(national) == 10 and _INDIAN_MOBILE_RE.match(national):
+            return f"+91{national}"
     return None
+
+
+def phone_lookup_variants(phone: str | None) -> list[str]:
+    """Return canonical E.164 and legacy format variants for DB lookup and matching."""
+    norm = normalize_phone_lookup(phone)
+    raw = (phone or "").strip()
+    if not norm:
+        return [raw] if raw else []
+    variants = [norm]
+    if norm.startswith("+91") and len(norm) == 13:
+        nat = norm[3:]
+        variants.extend([nat, f"0{nat}", f"91{nat}", f"+91 {nat}"])
+    else:
+        variants.append(norm.lstrip("+"))
+    if raw and raw not in variants:
+        variants.append(raw)
+    return variants
 
 
 def validate_phone_number(phone: str | None, *, required: bool = False) -> str | None:

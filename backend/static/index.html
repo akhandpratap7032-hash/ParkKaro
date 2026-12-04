@@ -631,7 +631,9 @@
               <input
                 type="tel"
                 id="bookingPhoneInput"
-                placeholder="+91 98765 43210"
+                oninput="handleBookingPhoneTyping(this.value)"
+                onkeydown="if (event.key === 'Enter') { event.preventDefault(); handleBookingSendPhoneOtp(); }"
+                placeholder="9876543210 or +91 98765 43210"
                 class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-xs font-semibold text-[#111827]"
               />
               <button
@@ -650,6 +652,7 @@
                 id="bookingPhoneOtpInput"
                 maxlength="8"
                 inputmode="numeric"
+                onkeydown="if (event.key === 'Enter') { event.preventDefault(); handleBookingVerifyPhoneOtp(); }"
                 placeholder="Enter SMS OTP"
                 class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#FFCA20] text-center font-mono text-sm font-black tracking-widest text-[#111827]"
               />
@@ -2015,16 +2018,51 @@
     }
 
     function _validateBookingPhoneClient(raw) {
-      const compact = (raw || '').trim().replace(/[\s().-]+/g, '').replace(/^00/, '+');
+      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
       if (!compact) return null;
       if (compact.startsWith('+')) {
-        if (compact.startsWith('+91')) return /^\+91[6-9]\d{9}$/.test(compact) ? compact : null;
+        if (compact.startsWith('+91')) {
+          const nat = compact.slice(3).replace(/^0+/, '');
+          return /^[6-9]\d{9}$/.test(nat) ? `+91${nat}` : null;
+        }
         return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
       }
+      if (!/^\d+$/.test(compact)) return null;
       if (/^[6-9]\d{9}$/.test(compact)) return `+91${compact}`;
-      if (/^0[6-9]\d{9}$/.test(compact)) return `+91${compact.slice(1)}`;
-      if (/^91[6-9]\d{9}$/.test(compact)) return `+91${compact.slice(2)}`;
+      if (compact.startsWith('0')) {
+        const stripped = compact.replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(stripped)) return `+91${stripped}`;
+      }
+      if (compact.startsWith('91')) {
+        const nat = compact.slice(2).replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(nat)) return `+91${nat}`;
+      }
       return null;
+    }
+
+    function handleBookingPhoneTyping(val) {
+      const msgEl = document.getElementById('bookingPhoneMsg');
+      if (!msgEl) return;
+      const trimmed = (val || '').trim();
+      if (!trimmed) {
+        delete msgEl.dataset.customMsg;
+        msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
+        msgEl.innerText = "Enter mobile with +91 or normal 10-digit number — auto-detected cleanly.";
+        return;
+      }
+      const norm = _validateBookingPhoneClient(trimmed);
+      if (norm) {
+        msgEl.dataset.customMsg = '1';
+        msgEl.className = "text-[11px] text-[#1C4178] font-semibold leading-snug";
+        msgEl.innerText = norm.startsWith('+91')
+          ? `🇮🇳 Identified India (+91): ${norm} — click Send OTP to verify.`
+          : `🌐 Identified number: ${norm} — click Send OTP to verify.`;
+      } else {
+        delete msgEl.dataset.customMsg;
+        msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
+        msgEl.innerText = "Enter 10-digit mobile (e.g. 9876543210) or with country code (+91...).";
+      }
     }
 
     function _validateBookingVehicleClient(raw) {
@@ -2167,7 +2205,8 @@
       if (errorDiv) errorDiv.classList.add('hidden');
 
       const raw = (phoneInput.value || '').trim();
-      if (!_validateBookingPhoneClient(raw)) {
+      const normPhone = _validateBookingPhoneClient(raw);
+      if (!normPhone) {
         msgEl.dataset.customMsg = '1';
         msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
         msgEl.innerText = "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
@@ -2182,7 +2221,7 @@
           method: 'POST',
           headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: raw }),
+          body: JSON.stringify({ phone_number: normPhone }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.status === 401) {
@@ -2227,6 +2266,7 @@
       if (errorDiv) errorDiv.classList.add('hidden');
 
       const rawPhone = (phoneInput.value || '').trim();
+      const normPhone = _validateBookingPhoneClient(rawPhone);
       const otp = (otpInput.value || '').trim();
       if (!/^\d{4,8}$/.test(otp)) {
         msgEl.dataset.customMsg = '1';
@@ -2243,7 +2283,7 @@
           method: 'POST',
           headers: _bookingAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: rawPhone || null, otp_code: otp }),
+          body: JSON.stringify({ phone_number: normPhone || rawPhone || null, otp_code: otp }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Invalid SMS OTP code");

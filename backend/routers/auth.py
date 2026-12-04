@@ -25,6 +25,7 @@ from auth.security import (
     dummy_password_check,
     hash_password,
     normalize_phone_lookup,
+    phone_lookup_variants,
     record_failed_login,
     set_auth_cookie,
     validate_email_format,
@@ -152,11 +153,8 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
     if clean_name == "":
         clean_name = None
 
-    phone_filters = []
-    if clean_phone:
-        phone_filters.append(User.phone_number == clean_phone)
-        if clean_phone.startswith("+91"):
-            phone_filters.append(User.phone_number == clean_phone[3:])
+    phone_variants = set(phone_lookup_variants(clean_phone)) if clean_phone else set()
+    phone_filters = [User.phone_number.in_(list(phone_variants))] if phone_variants else []
 
     existing = db.query(User).filter(
         or_(
@@ -173,7 +171,7 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
                 else "An unverified account with this email already exists. Open Verify Code to enter your OTP or resend it."
             )
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
-        if clean_phone and existing.phone_number in {clean_phone, clean_phone[3:]}:
+        if clean_phone and existing.phone_number in phone_variants:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="An account with this phone number already exists.",
@@ -404,15 +402,10 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
 
     check_login_rate_limit(db, client_ip, clean_ident)
 
-    norm_phone = normalize_phone_lookup(raw_ident)
-    phone_candidates = [
-        User.email == clean_ident,
-        User.phone_number == raw_ident.strip(),
-    ]
-    if norm_phone:
-        phone_candidates.append(User.phone_number == norm_phone)
-        if norm_phone.startswith("+91"):
-            phone_candidates.append(User.phone_number == norm_phone[3:])
+    lookup_variants = phone_lookup_variants(raw_ident)
+    phone_candidates = [User.email == clean_ident]
+    if lookup_variants:
+        phone_candidates.append(User.phone_number.in_(lookup_variants))
 
     user = db.query(User).filter(or_(*phone_candidates)).first()
 
@@ -648,17 +641,15 @@ def phone_verification_status(current_user: User = Depends(auth)):
 def update_phone_number(payload: PhoneUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(auth)):
     """Validate and save a driver's Indian (+91) or E.164 phone number."""
     clean_phone = validate_phone_number(payload.phone_number, required=True)
-    duplicate_filters = [User.phone_number == clean_phone]
-    if clean_phone.startswith("+91"):
-        duplicate_filters.append(User.phone_number == clean_phone[3:])
-    duplicate = db.query(User).filter(User.id != current_user.id, or_(*duplicate_filters)).first()
+    variants = phone_lookup_variants(clean_phone)
+    duplicate = db.query(User).filter(User.id != current_user.id, User.phone_number.in_(variants)).first()
     if duplicate:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This phone number is already linked to another ParkKaro account.",
         )
 
-    changed = current_user.phone_number != clean_phone
+    changed = normalize_phone_lookup(current_user.phone_number) != clean_phone
     current_user.phone_number = clean_phone
     if changed:
         current_user.is_phone_verified = False
@@ -697,17 +688,20 @@ def send_phone_otp(
 ):
     """Send a 6-digit SMS verification OTP to the authenticated user's validated phone number."""
     target_phone = validate_phone_number(payload.phone_number or current_user.phone_number, required=True)
-    duplicate_filters = [User.phone_number == target_phone]
-    if target_phone.startswith("+91"):
-        duplicate_filters.append(User.phone_number == target_phone[3:])
-    duplicate = db.query(User).filter(User.id != current_user.id, or_(*duplicate_filters)).first()
+    target_variants = phone_lookup_variants(target_phone)
+    duplicate = db.query(User).filter(User.id != current_user.id, User.phone_number.in_(target_variants)).first()
     if duplicate:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This phone number is already linked to another ParkKaro account.",
         )
 
-    if current_user.phone_number == target_phone and getattr(current_user, "is_phone_verified", False):
+    same_number = normalize_phone_lookup(current_user.phone_number) == target_phone
+    if same_number and getattr(current_user, "is_phone_verified", False):
+        if current_user.phone_number != target_phone:
+            current_user.phone_number = target_phone
+            db.commit()
+            db.refresh(current_user)
         return _build_auth_response(
             current_user,
             status_value="phone_already_verified",
@@ -718,7 +712,7 @@ def send_phone_otp(
     sms_rate_key = f"sms:{current_user.id}"
     check_login_rate_limit(db, client_ip, sms_rate_key)
 
-    if current_user.phone_number == target_phone:
+    if same_number:
         wait_sec = _resend_wait_seconds(getattr(current_user, "phone_verification_expires_at", None))
         if wait_sec > 0 and getattr(current_user, "phone_verification_code", None):
             raise HTTPException(
@@ -777,7 +771,8 @@ def verify_phone_otp(
 
     if payload.phone_number:
         requested_phone = validate_phone_number(payload.phone_number, required=True)
-        if current_user.phone_number and requested_phone != current_user.phone_number:
+        existing_norm = normalize_phone_lookup(current_user.phone_number) if current_user.phone_number else None
+        if existing_norm and requested_phone != existing_norm:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Entered phone number does not match the number the OTP was sent to. Request a new code.",

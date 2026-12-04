@@ -119,9 +119,10 @@
             <label for="loginIdentifier" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email or Phone Number</label>
             <div class="relative">
               <i data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5"></i>
-              <input type="text" id="loginIdentifier" required placeholder="Enter your email or phone number"
+              <input type="text" id="loginIdentifier" required oninput="_updateIdentHint(this.value, 'loginIdentHint')" placeholder="Enter your email or mobile (+91 or 10-digit)"
                 class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
             </div>
+            <p id="loginIdentHint" class="hidden text-[11px] font-semibold text-[#1C4178] mt-1"></p>
           </div>
 
           <div>
@@ -171,12 +172,13 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="signupPhone" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Phone Number (+91)</label>
+              <label for="signupPhone" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Phone Number</label>
               <div class="relative">
                 <i data-lucide="phone" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
-                <input type="tel" id="signupPhone" placeholder="+91 98765 43210"
+                <input type="tel" id="signupPhone" oninput="_updatePhoneFieldHint(this.value, 'signupPhoneHint')" placeholder="9876543210 or +91..."
                   class="input-field w-full pl-10 pr-3 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
               </div>
+              <p id="signupPhoneHint" class="hidden text-[11px] font-semibold text-[#1C4178] mt-1"></p>
             </div>
             <div>
               <label for="signupVehicle" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Vehicle Plate</label>
@@ -410,7 +412,7 @@
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2">
-              <input type="tel" id="profilePhoneInput" placeholder="+91 98765 43210"
+              <input type="tel" id="profilePhoneInput" oninput="_updatePhoneFieldHint(this.value, 'phoneSmsHint', true)" placeholder="9876543210 or +91 98765 43210"
                 class="input-field flex-1 px-3 py-2 rounded-xl text-xs font-semibold text-[#111827]">
               <button type="button" id="savePhoneBtn" onclick="handleSavePhone()"
                 class="px-3.5 py-2 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-[#111827] font-bold text-xs rounded-xl transition-all shrink-0">
@@ -599,12 +601,61 @@
     }
 
     function _validatePhoneClient(raw) {
-      const cleaned = (raw || '').trim().replace(/[\s().-]+/g, '');
-      if (!cleaned) return '';
-      if (/^(\+?91|0)?[6-9]\d{9}$/.test(cleaned) || /^\+[1-9]\d{7,14}$/.test(cleaned)) {
-        return raw.trim();
+      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
+      if (!trimmed) return '';
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      if (!compact) return '';
+      if (compact.startsWith('+')) {
+        if (compact.startsWith('+91')) {
+          const nat = compact.slice(3).replace(/^0+/, '');
+          return /^[6-9]\d{9}$/.test(nat) ? `+91${nat}` : null;
+        }
+        return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
+      }
+      if (!/^\d+$/.test(compact)) return null;
+      if (/^[6-9]\d{9}$/.test(compact)) return `+91${compact}`;
+      if (compact.startsWith('0')) {
+        const stripped = compact.replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(stripped)) return `+91${stripped}`;
+      }
+      if (compact.startsWith('91')) {
+        const nat = compact.slice(2).replace(/^0+/, '');
+        if (/^[6-9]\d{9}$/.test(nat)) return `+91${nat}`;
       }
       return null;
+    }
+
+    function _updatePhoneFieldHint(val, hintId, alwaysShow = false) {
+      const el = document.getElementById(hintId);
+      if (!el) return;
+      const norm = _validatePhoneClient(val);
+      if (norm && norm !== '') {
+        el.innerText = norm.startsWith('+91') ? `🇮🇳 Identified India (+91): ${norm}` : `🌐 Identified mobile: ${norm}`;
+        el.classList.remove('hidden');
+      } else if (!alwaysShow) {
+        el.classList.add('hidden');
+        el.innerText = '';
+      } else {
+        el.innerText = "Add a 10-digit Indian mobile (or +91...) to verify your number.";
+      }
+    }
+
+    function _updateIdentHint(val, hintId) {
+      const el = document.getElementById(hintId);
+      if (!el) return;
+      const trimmed = (val || '').trim();
+      if (!trimmed || trimmed.includes('@')) {
+        el.classList.add('hidden');
+        el.innerText = '';
+        return;
+      }
+      const norm = _validatePhoneClient(trimmed);
+      if (norm && norm !== '') {
+        el.innerText = norm.startsWith('+91') ? `🇮🇳 Mobile identified: ${norm}` : `🌐 Mobile identified: ${norm}`;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
     }
 
     // 1. SIGNUP
@@ -612,7 +663,8 @@
       e.preventDefault();
       hideAlert();
       const rawPhone = document.getElementById('signupPhone').value.trim();
-      if (rawPhone && _validatePhoneClient(rawPhone) === null) {
+      const normPhone = rawPhone ? _validatePhoneClient(rawPhone) : '';
+      if (rawPhone && normPhone === null) {
         showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
         return;
       }
@@ -624,7 +676,7 @@
       const payload = {
         full_name: document.getElementById('signupName').value,
         email: document.getElementById('signupEmail').value.trim(),
-        phone_number: rawPhone || null,
+        phone_number: normPhone || null,
         vehicle_number: document.getElementById('signupVehicle').value || null,
         password: document.getElementById('signupPassword').value
       };
@@ -742,8 +794,10 @@
       btn.disabled = true;
       btn.innerText = "Signing in...";
 
+      const rawIdent = document.getElementById('loginIdentifier').value.trim();
+      const identPhone = (!rawIdent.includes('@')) ? _validatePhoneClient(rawIdent) : '';
       const payload = {
-        email_or_phone: document.getElementById('loginIdentifier').value.trim(),
+        email_or_phone: identPhone || rawIdent,
         password: document.getElementById('loginPassword').value
       };
 
@@ -921,7 +975,8 @@
     async function handleSavePhone() {
       hideAlert();
       const raw = document.getElementById('profilePhoneInput').value.trim();
-      if (!raw || _validatePhoneClient(raw) === null) {
+      const normPhone = _validatePhoneClient(raw);
+      if (!raw || !normPhone) {
         showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
         return;
       }
@@ -933,7 +988,7 @@
           method: 'PUT',
           headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: raw })
+          body: JSON.stringify({ phone_number: normPhone })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Could not save phone number");
@@ -951,7 +1006,8 @@
     async function handleSendPhoneOtp() {
       hideAlert();
       const raw = document.getElementById('profilePhoneInput').value.trim();
-      if (!raw || _validatePhoneClient(raw) === null) {
+      const normPhone = _validatePhoneClient(raw);
+      if (!raw || !normPhone) {
         showAlert("Enter a valid 10-digit Indian mobile number (starting with 6-9) or E.164 format (+91...).", "error");
         return;
       }
@@ -963,7 +1019,7 @@
           method: 'POST',
           headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: raw })
+          body: JSON.stringify({ phone_number: normPhone })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
@@ -987,9 +1043,10 @@
     async function handleVerifyPhoneOtp() {
       hideAlert();
       const rawPhone = document.getElementById('profilePhoneInput').value.trim();
+      const normPhone = _validatePhoneClient(rawPhone);
       const otp = document.getElementById('phoneOtpCode').value.trim();
-      if (!/^\d{6}$/.test(otp)) {
-        showAlert("Enter the 6-digit numeric SMS OTP code.", "error");
+      if (!/^\d{4,8}$/.test(otp)) {
+        showAlert("Enter the numeric SMS OTP code.", "error");
         return;
       }
       const btn = document.getElementById('verifyPhoneOtpBtn');
@@ -1000,7 +1057,7 @@
           method: 'POST',
           headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'include',
-          body: JSON.stringify({ phone_number: rawPhone || null, otp_code: otp })
+          body: JSON.stringify({ phone_number: normPhone || rawPhone || null, otp_code: otp })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Phone verification failed");
