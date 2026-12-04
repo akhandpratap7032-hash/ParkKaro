@@ -341,7 +341,7 @@
           onfocus="openCityDropdown({ showAll: true })"
           onclick="openCityDropdown({ showAll: true })"
           oninput="handleCityInput(this.value)"
-          placeholder="e.g. Indore, Chandigarh, Goa, Panaji"
+          placeholder="City or area"
           class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:outline-none pr-1"
         />
         <button
@@ -470,7 +470,7 @@
   <main id="mapViewContainer" class="flex-1 flex flex-col lg:flex-row w-full max-w-[1440px] mx-auto overflow-hidden">
 
     <!-- LEFT SIDEBAR: SORT TABS + SCROLLABLE PARKING CARDS -->
-    <aside class="w-full lg:w-[370px] xl:w-[400px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#E5E7EB] flex flex-col lg:h-[calc(100vh-134px)] min-h-[380px]">
+    <aside class="w-full lg:w-[370px] xl:w-[400px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#E5E7EB] flex flex-col max-h-[540px] lg:max-h-none lg:h-[calc(100vh-134px)] min-h-[380px]">
       <!-- 3-Tab Sort Switcher -->
       <div class="grid grid-cols-3 border-b border-[#E5E7EB] bg-white shrink-0 px-2">
         <button type="button" id="sortClosestBtn" onclick="setSortBy('closest')"
@@ -1282,7 +1282,7 @@
       const km = Number(kmVal) || 0;
       if (km <= 0.35) return `${Math.max(1, Math.round(km * 12))} min walk`;
       if (km <= 50) return `~${Math.max(2, Math.round(km * 2.4))} min drive`;
-      return `${Math.round(km)} km away`;
+      return '';
     }
 
     function getActiveAnchor() {
@@ -1775,6 +1775,7 @@
         ? `₹${topSpot.price_per_hour}/hr`
         : (topSpot.is_paid ? 'PAID' : 'FREE');
 
+      const topEta = formatEta(topDist);
       const heroCardHtml = `
         <div onclick="focusSpot(${topSpot.id})"
           class="p-2.5 rounded-xl bg-[#FFF8DC]/80 hover:bg-[#FFF8DC] border border-[#FFCA20] cursor-pointer transition-all shadow-xs">
@@ -1782,7 +1783,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-1.5 py-0.5 rounded bg-[#1C4178] text-[#FFCA20] text-[9px] font-black uppercase tracking-wider">#1 Best Match</span>
-                <span class="text-[11px] font-mono font-extrabold text-emerald-700">${formatDistance(topDist)} · ${formatEta(topDist)}</span>
+                <span class="text-[11px] font-mono font-extrabold text-emerald-700">${formatDistance(topDist)}${topEta ? ` · ${topEta}` : ''}</span>
               </div>
               <h4 class="text-xs sm:text-[13px] font-extrabold text-[#111827] truncate mt-1">${escapeHtml(topSpot.name)}</h4>
               <p class="text-[10px] text-[#5A6270] truncate">${escapeHtml(topSpot.city)} · ${topSpot.available_car_slots} Car / ${topSpot.available_bike_slots} Bike Free · <strong class="text-[#111827]">${rateLabel}</strong></p>
@@ -2107,7 +2108,7 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">${escapeHtml(spot.city)}</span>
-                  <span class="text-[10px] font-mono font-bold ${cardAnchor.isUser ? 'text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded' : 'text-slate-500'}">· ${formatDistance(cardDistKm)}</span>
+                  <span class="text-[10px] font-mono font-bold ${cardAnchor.isUser ? 'text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded' : 'text-slate-500'}">${cardAnchor.isUser ? '' : '· '}${formatDistance(cardDistKm)}</span>
                 </div>
                 <h3 class="text-[15px] font-extrabold text-[#111827] leading-snug group-hover:text-[#1C4178] transition-colors">${escapeHtml(spot.name)}</h3>
               </div>
@@ -2493,7 +2494,8 @@
       document.getElementById('bottomCardAddress').innerText = spot.address || 'Central City Area';
 
       const distKm = parseFloat(calcDistanceKm(userLocation.lat, userLocation.lng, spot.latitude, spot.longitude));
-      document.getElementById('bottomCardDistance').innerText = `📍 ${formatDistance(distKm)} · ${formatEta(distKm)}`;
+      const etaLabel = formatEta(distKm);
+      document.getElementById('bottomCardDistance').innerText = etaLabel ? `📍 ${formatDistance(distKm)} · ${etaLabel}` : `📍 ${formatDistance(distKm)} away`;
 
       const diffElem = document.getElementById('bottomCardDifficulty');
       if (spot.rule_type === 'NO_PARKING') {
@@ -2873,7 +2875,7 @@
 
     function _validateBookingPhoneClient(raw) {
       const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
-      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
       if (!compact) return null;
       if (compact.startsWith('+')) {
         if (compact.startsWith('+91')) {
@@ -2895,6 +2897,31 @@
       return null;
     }
 
+    function _explainBookingPhoneError(raw) {
+      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
+      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
+      if (!compact) return "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
+      if (compact.startsWith('+91')) {
+        const nat = compact.slice(3).replace(/^0+/, '');
+        if (/^\d+$/.test(nat) && nat.length !== 10) {
+          return `Enter 10 digits after +91 (you entered ${nat.length} digits).`;
+        }
+        return "10-digit Indian mobile numbers after +91 must start with 6-9.";
+      }
+      if (compact.startsWith('+')) {
+        return "Enter a valid E.164 international mobile number (e.g. +919876543210).";
+      }
+      if (/^\d+$/.test(compact)) {
+        if (compact.length === 10 && !/^[6-9]/.test(compact)) {
+          return "10-digit Indian mobile numbers must start with 6, 7, 8, or 9 (or prefix +countrycode...).";
+        }
+        if (compact.length !== 10) {
+          return `You entered ${compact.length} digits. Enter a 10-digit Indian mobile (starting 6-9) or +countrycode...`;
+        }
+      }
+      return "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
+    }
+
     function handleBookingPhoneTyping(val) {
       const msgEl = document.getElementById('bookingPhoneMsg');
       if (!msgEl) return;
@@ -2913,9 +2940,16 @@
           ? `🇮🇳 Identified India (+91): ${norm} — click Send OTP to verify.`
           : `🌐 Identified number: ${norm} — click Send OTP to verify.`;
       } else {
-        delete msgEl.dataset.customMsg;
-        msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
-        msgEl.innerText = "Enter 10-digit mobile (e.g. 9876543210) or with country code (+91...).";
+        const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '');
+        if (/^\d{1,9}$/.test(compact)) {
+          delete msgEl.dataset.customMsg;
+          msgEl.className = "text-[11px] text-[#5A6270] leading-snug";
+          msgEl.innerText = `Enter 10-digit mobile (${compact.length}/10 digits) or with country code (+91...).`;
+        } else {
+          msgEl.dataset.customMsg = '1';
+          msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
+          msgEl.innerText = _explainBookingPhoneError(trimmed);
+        }
       }
     }
 
@@ -3160,7 +3194,7 @@
       if (!normPhone) {
         msgEl.dataset.customMsg = '1';
         msgEl.className = "text-[11px] text-rose-700 font-semibold leading-snug";
-        msgEl.innerText = "Enter a valid 10-digit Indian mobile number (starting 6-9) or E.164 format (+91...).";
+        msgEl.innerText = _explainBookingPhoneError(raw);
         phoneInput.focus();
         return;
       }
