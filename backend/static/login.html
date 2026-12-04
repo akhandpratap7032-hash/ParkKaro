@@ -320,6 +320,10 @@
           provider: 'google',
           options: {
             redirectTo: `${window.location.origin}/login${nextSuffix}`,
+            scopes: 'openid email profile',
+            queryParams: {
+              prompt: 'select_account',
+            },
           },
         });
         if (error) throw new Error(error.message);

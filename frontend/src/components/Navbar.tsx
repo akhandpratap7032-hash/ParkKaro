@@ -4,7 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { UserCircle } from "lucide-react";
 import { fetchMe, getBackendOrigin } from "@/lib/api";
+import { extractAvatarUrl } from "@/lib/avatar";
+import { supabase } from "@/lib/supabaseClient";
 import { AuthUser } from "@/types";
+import UserMenuDropdown from "@/components/UserMenuDropdown";
 
 interface NavbarProps {
   selectedCity?: string;
@@ -19,15 +22,37 @@ export default function Navbar({ onSelectCity }: NavbarProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
+    let active = true;
     setBackendOrigin(getBackendOrigin());
-    fetchMe()
-      .then((me) => setUser(me))
-      .catch(() => setUser(null));
-  }, []);
 
-  const firstName = user?.full_name ? user.full_name.trim().split(" ")[0] : "";
-  const accountHref = user ? (user.role === "developer" ? "/dev-dashboard" : "/dashboard") : "/login";
-  const accountLabel = user ? firstName || (user.role === "developer" ? "Dev Panel" : "Account") : "Sign In";
+    const loadAuthUser = async () => {
+      try {
+        const me = await fetchMe();
+        if (!active) return;
+        if (!me) {
+          setUser(null);
+          return;
+        }
+        let avatarUrl = extractAvatarUrl(me);
+        if (!avatarUrl) {
+          const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+          if (data?.user && data.user.email?.toLowerCase() === me.email.toLowerCase()) {
+            avatarUrl = extractAvatarUrl(data.user);
+          }
+        }
+        if (active) {
+          setUser({ ...me, avatar_url: avatarUrl });
+        }
+      } catch {
+        if (active) setUser(null);
+      }
+    };
+
+    loadAuthUser();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white border-b border-[#E5E7EB]">
@@ -59,13 +84,17 @@ export default function Navbar({ onSelectCity }: NavbarProps) {
             </a>
           </nav>
 
-          <Link
-            href={accountHref}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors shrink-0"
-          >
-            <UserCircle className="w-4 h-4 text-emerald-700" />
-            <span className="truncate max-w-[110px]">{accountLabel}</span>
-          </Link>
+          {user ? (
+            <UserMenuDropdown user={user} onLoggedOut={() => setUser(null)} />
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors shrink-0"
+            >
+              <UserCircle className="w-4 h-4 text-emerald-700" />
+              <span className="truncate max-w-[110px]">Sign In</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>

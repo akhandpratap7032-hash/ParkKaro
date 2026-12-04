@@ -1,10 +1,26 @@
 """Server-side verification of Supabase OAuth user tokens for Google Sign-In."""
 
+from typing import Optional
+from urllib.parse import urlparse
+
 from fastapi import HTTPException, status
 import httpx
 
 from auth.security import validate_email_format
 from config import settings
+
+
+def _sanitize_avatar_url(raw_url: object) -> Optional[str]:
+    """Return a validated HTTP(S) avatar URL up to 1024 chars, or None."""
+    if not isinstance(raw_url, str):
+        return None
+    cleaned = raw_url.strip()
+    if not cleaned or len(cleaned) > 1024:
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("https", "http") or not parsed.netloc:
+        return None
+    return cleaned
 
 
 def verify_supabase_oauth_token(access_token: str) -> dict:
@@ -67,8 +83,12 @@ def verify_supabase_oauth_token(access_token: str) -> dict:
         )
 
     raw_name = (user_meta.get("full_name") or user_meta.get("name") or "").strip()
+    avatar_url = _sanitize_avatar_url(user_meta.get("avatar_url")) or _sanitize_avatar_url(
+        user_meta.get("picture")
+    )
     return {
         "email": clean_email,
         "full_name": raw_name[:120] if raw_name else None,
+        "avatar_url": avatar_url,
         "provider_id": data.get("id"),
     }

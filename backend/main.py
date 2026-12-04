@@ -43,6 +43,7 @@ def _ensure_schema_ready() -> None:
         "active_bookings": {"is_checked_in", "check_in_time", "user_id", "vehicle_number"},
         "parking_spots": {"occupied_car_slots", "occupied_bike_slots", "last_occupancy_update"},
         "users": {
+            "avatar_url",
             "phone_number",
             "vehicle_number",
             "is_verified",
@@ -112,6 +113,7 @@ def _ensure_schema_ready() -> None:
         if need_alter_users:
             conn.execute(text(
                 "ALTER TABLE users "
+                "ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(1024), "
                 "ADD COLUMN IF NOT EXISTS phone_number VARCHAR(30), "
                 "ADD COLUMN IF NOT EXISTS vehicle_number VARCHAR(30), "
                 "ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE, "

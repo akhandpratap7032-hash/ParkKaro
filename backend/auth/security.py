@@ -2,10 +2,11 @@
 
 from datetime import datetime, timedelta, timezone
 import re
+from typing import Optional
 
 import bcrypt
 import jwt
-from fastapi import HTTPException, Response, status
+from fastapi import HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from config import settings
@@ -181,25 +182,37 @@ def decode_access_token(token: str) -> dict:
         raise ValueError("Invalid or expired session token") from exc
 
 
-def set_auth_cookie(response: Response, token: str) -> None:
+def _should_use_secure_cookie(request: Optional[Request] = None) -> bool:
+    """Use Secure cookies whenever configured, relaxing only for plain HTTP on localhost/127.0.0.1."""
+    if not settings.cookie_secure:
+        return False
+    if request is not None:
+        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "").strip().lower()
+        host = (request.url.hostname or "").strip().lower()
+        if proto == "http" and host in ("localhost", "127.0.0.1"):
+            return False
+    return True
+
+
+def set_auth_cookie(response: Response, token: str, request: Optional[Request] = None) -> None:
     """Attach the session token strictly as an HttpOnly, SameSite, Secure cookie."""
     response.set_cookie(
         key=settings.cookie_name,
         value=token,
         httponly=True,
-        secure=settings.cookie_secure,
+        secure=_should_use_secure_cookie(request),
         samesite=settings.cookie_samesite,
         max_age=settings.jwt_expire_minutes * 60,
         path="/",
     )
 
 
-def clear_auth_cookie(response: Response) -> None:
+def clear_auth_cookie(response: Response, request: Optional[Request] = None) -> None:
     """Clear the authentication cookie on logout."""
     response.delete_cookie(
         key=settings.cookie_name,
         httponly=True,
-        secure=settings.cookie_secure,
+        secure=_should_use_secure_cookie(request),
         samesite=settings.cookie_samesite,
         path="/",
     )

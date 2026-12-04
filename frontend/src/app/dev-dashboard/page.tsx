@@ -3,20 +3,20 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { DevDbStatus, DevLogsResponse, DevServerHealth, DevUsersResponse } from "@/types";
+import { AuthUser, DevDbStatus, DevLogsResponse, DevServerHealth, DevUsersResponse } from "@/types";
 import {
   fetchDevDbStatus,
   fetchDevHealth,
   fetchDevLogs,
   fetchDevUsers,
   fetchMe,
-  logout,
   toggleDevUserStatus,
 } from "@/lib/api";
+import UserMenuDropdown from "@/components/UserMenuDropdown";
 
 export default function DevDashboardPage() {
   const router = useRouter();
-  const [email, setEmail] = useState<string>("");
+  const [meUser, setMeUser] = useState<AuthUser | null>(null);
   const [dbStatus, setDbStatus] = useState<DevDbStatus | null>(null);
   const [health, setHealth] = useState<DevServerHealth | null>(null);
   const [usersData, setUsersData] = useState<DevUsersResponse | null>(null);
@@ -35,7 +35,7 @@ export default function DevDashboardPage() {
         router.replace("/dashboard");
         return;
       }
-      setEmail(me.email);
+      setMeUser(me);
 
       const [db, h, u] = await Promise.all([fetchDevDbStatus(), fetchDevHealth(), fetchDevUsers()]);
       const l = await fetchDevLogs(level || undefined);
@@ -59,11 +59,6 @@ export default function DevDashboardPage() {
     await loadAll();
   };
 
-  const handleLogout = async () => {
-    await logout();
-    router.replace("/login");
-  };
-
   if (!ready) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-xs font-bold text-slate-500">
@@ -85,16 +80,13 @@ export default function DevDashboardPage() {
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs font-bold">
-            <span className="hidden sm:inline text-blue-100">{email}</span>
             <Link href="/dashboard" className="px-3 py-1.5 rounded-xl bg-white/15">
               User View
             </Link>
             <Link href="/" className="px-3 py-1.5 rounded-xl bg-white/15">
               Live Map
             </Link>
-            <button onClick={handleLogout} className="px-3 py-1.5 rounded-xl bg-rose-500 text-white">
-              Sign Out
-            </button>
+            {meUser && <UserMenuDropdown user={meUser} tone="dark" />}
           </div>
         </div>
       </header>

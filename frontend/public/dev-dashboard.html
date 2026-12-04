@@ -26,6 +26,7 @@
         </span>
       </div>
       <div class="flex items-center gap-2 text-xs font-bold">
+        <span id="devAvatarWrap" class="hidden sm:inline-flex items-center"></span>
         <span id="devEmailLabel" class="hidden sm:inline text-blue-100 font-mono"></span>
         <a id="devGuardShortcut" href="/attendant" class="hidden px-3 py-1.5 rounded-xl bg-[#FFCA20] text-[#111827] font-extrabold">Guard Portal</a>
         <a href="/dashboard" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">User View</a>
@@ -119,6 +120,28 @@
         return false;
       }
       document.getElementById('devEmailLabel').innerText = me.email;
+      const devAvatarWrap = document.getElementById('devAvatarWrap');
+      if (devAvatarWrap) {
+        devAvatarWrap.innerHTML = '';
+        const initials = ((me.full_name || me.email || 'D').trim()[0] || 'D').toUpperCase();
+        const makeFallback = () => {
+          const span = document.createElement('span');
+          span.className = 'w-7 h-7 rounded-full bg-[#FFCA20] text-[#111827] inline-flex items-center justify-center font-black text-xs';
+          span.textContent = initials;
+          return span;
+        };
+        if (typeof me.avatar_url === 'string' && /^https?:\/\/.+/i.test(me.avatar_url.trim())) {
+          const img = document.createElement('img');
+          img.src = me.avatar_url.trim();
+          img.alt = `${me.full_name || me.email} profile picture`;
+          img.referrerPolicy = 'no-referrer';
+          img.className = 'w-7 h-7 rounded-full object-cover border border-white/30';
+          img.onerror = () => { devAvatarWrap.innerHTML = ''; devAvatarWrap.appendChild(makeFallback()); };
+          devAvatarWrap.appendChild(img);
+        } else {
+          devAvatarWrap.appendChild(makeFallback());
+        }
+      }
       const guardBtn = document.getElementById('devGuardShortcut');
       if (guardBtn) {
         guardBtn.classList.toggle('hidden', !Boolean(me.can_access_guard_portal));

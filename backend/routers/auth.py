@@ -100,6 +100,7 @@ def _build_auth_response(
         id=user.id,
         email=user.email,
         full_name=user.full_name,
+        avatar_url=getattr(user, "avatar_url", None),
         phone_number=user.phone_number,
         vehicle_number=user.vehicle_number,
         role=user.role,
@@ -212,7 +213,7 @@ def signup(payload: SignupRequest, request: Request, response: Response, db: Ses
             detail=f"Database error during registration: {str(exc)}",
         )
 
-    clear_auth_cookie(response)
+    clear_auth_cookie(response, request=request)
     user_out = UserOut.from_orm(new_user)
     return AuthResponse(
         id=new_user.id,
@@ -269,7 +270,7 @@ def verify_account(data: UserVerify, request: Request, response: Response, db: S
     if user.is_verified:
         clear_login_failures(db, client_ip, verify_rate_key)
         token = create_access_token(user_id=user.id, role=user.role)
-        set_auth_cookie(response, token)
+        set_auth_cookie(response, token, request=request)
         return _build_auth_response(
             user,
             status_value="already_verified",
@@ -309,7 +310,7 @@ def verify_account(data: UserVerify, request: Request, response: Response, db: S
         )
 
     token = create_access_token(user_id=user.id, role=user.role)
-    set_auth_cookie(response, token)
+    set_auth_cookie(response, token, request=request)
     request.state.auth_user_id = user.id
     request.state.auth_user_role = user.role
 
@@ -381,6 +382,7 @@ def resend_verification_code(payload: ResendCodeRequest, request: Request, db: S
         id=user.id,
         email=user.email,
         full_name=user.full_name,
+        avatar_url=getattr(user, "avatar_url", None),
         phone_number=user.phone_number,
         vehicle_number=user.vehicle_number,
         role=user.role,
@@ -442,7 +444,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         db.commit()
 
     if not user.is_verified:
-        clear_auth_cookie(response)
+        clear_auth_cookie(response, request=request)
         aware_exp = _utc_aware(getattr(user, "verification_expires_at", None))
         is_expired = not aware_exp or datetime.now(timezone.utc) > aware_exp
         cooldown_active = _resend_wait_seconds(aware_exp) > 0
@@ -484,7 +486,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
 
     clear_login_failures(db, client_ip, clean_ident)
     token = create_access_token(user_id=user.id, role=user.role)
-    set_auth_cookie(response, token)
+    set_auth_cookie(response, token, request=request)
     request.state.auth_user_id = user.id
     request.state.auth_user_role = user.role
 
@@ -614,12 +616,13 @@ def reset_password(payload: ResetPasswordRequest, request: Request, response: Re
     clear_login_failures(db, client_ip, reset_rate_key)
     clear_login_failures(db, client_ip, f"forgot:{clean_email}")
     clear_login_failures(db, client_ip, clean_email)
-    clear_auth_cookie(response)
+    clear_auth_cookie(response, request=request)
 
     return AuthResponse(
         id=user.id,
         email=user.email,
         full_name=user.full_name,
+        avatar_url=getattr(user, "avatar_url", None),
         phone_number=user.phone_number,
         vehicle_number=user.vehicle_number,
         role=user.role,
@@ -843,9 +846,9 @@ def verify_phone_otp(
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
     """Clear the HttpOnly session cookie."""
-    clear_auth_cookie(response)
+    clear_auth_cookie(response, request=request)
     return {"message": "Logged out successfully"}
 
 
@@ -909,6 +912,10 @@ def oauth_supabase_login(
         if not user.full_name and identity.get("full_name"):
             user.full_name = identity["full_name"]
             changed = True
+        incoming_avatar = identity.get("avatar_url")
+        if incoming_avatar and user.avatar_url != incoming_avatar:
+            user.avatar_url = incoming_avatar
+            changed = True
         if changed:
             db.commit()
             db.refresh(user)
@@ -917,6 +924,7 @@ def oauth_supabase_login(
         user = User(
             email=clean_email,
             full_name=identity.get("full_name"),
+            avatar_url=identity.get("avatar_url"),
             phone_number=None,
             vehicle_number=None,
             password_hash=hash_password(secrets.token_urlsafe(32)),
@@ -932,7 +940,7 @@ def oauth_supabase_login(
 
     clear_login_failures(db, client_ip, oauth_rate_key)
     token = create_access_token(user_id=user.id, role=user.role)
-    set_auth_cookie(response, token)
+    set_auth_cookie(response, token, request=request)
     request.state.auth_user_id = user.id
     request.state.auth_user_role = user.role
 

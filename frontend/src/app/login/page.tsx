@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
@@ -42,6 +42,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const oauthProcessingRef = useRef(false);
 
   const redirectByRole = useCallback(
     (role: string) => {
@@ -53,33 +54,64 @@ export default function LoginPage() {
   useEffect(() => {
     setBackendOrigin(getBackendOrigin());
     let active = true;
-    const init = async () => {
+
+    const completeOAuthSession = async (accessToken: string) => {
+      if (oauthProcessingRef.current) return;
+      oauthProcessingRef.current = true;
       try {
-        const params = new URLSearchParams(window.location.search);
-        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-        const oauthError = params.get("error_description") || hashParams.get("error_description");
-        if (oauthError && active) {
-          setError(oauthError);
-        }
-
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (session?.access_token) {
-          if (active) setGoogleLoading(true);
-          const user = await loginWithSupabaseOAuth(session.access_token);
-          await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-          window.history.replaceState({}, document.title, window.location.pathname);
-          if (active) redirectByRole(user.role);
-          return;
-        }
+        if (active) setGoogleLoading(true);
+        const user = await loginWithSupabaseOAuth(accessToken);
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+        window.history.replaceState({}, document.title, window.location.pathname);
+        redirectByRole(user.role);
       } catch (err: unknown) {
+        oauthProcessingRef.current = false;
         await supabase.auth.signOut({ scope: "local" }).catch(() => {});
         if (active) {
           setError(err instanceof Error ? err.message : "Google sign-in failed");
           setGoogleLoading(false);
         }
+      }
+    };
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.access_token) {
+        completeOAuthSession(session.access_token);
+      }
+    });
+
+    const init = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const oauthError = params.get("error_description") || hashParams.get("error_description");
+      if (oauthError && active) {
+        setError(oauthError);
+      }
+
+      const hasCallback =
+        params.has("code") ||
+        hashParams.has("access_token") ||
+        window.location.hash.includes("access_token=");
+
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (session?.access_token) {
+          await completeOAuthSession(session.access_token);
+          return;
+        }
+      } catch (err: unknown) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Google sign-in failed");
+          setGoogleLoading(false);
+        }
+        return;
+      }
+
+      if (hasCallback) {
+        if (active) setGoogleLoading(true);
         return;
       }
 
@@ -93,6 +125,7 @@ export default function LoginPage() {
     init();
     return () => {
       active = false;
+      authListener.subscription.unsubscribe();
     };
   }, [redirectByRole]);
 
@@ -117,6 +150,10 @@ export default function LoginPage() {
         provider: "google",
         options: {
           redirectTo: `${window.location.origin}/login`,
+          scopes: "openid email profile",
+          queryParams: {
+            prompt: "select_account",
+          },
         },
       });
       if (oauthErr) throw new Error(oauthErr.message);

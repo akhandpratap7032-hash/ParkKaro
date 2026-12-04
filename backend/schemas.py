@@ -237,6 +237,7 @@ class UserOut(BaseModel):
     id: int
     email: str
     full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     phone_number: Optional[str] = None
     vehicle_number: Optional[str] = None
     role: str = "user"
@@ -254,6 +255,7 @@ class AuthUserOut(BaseModel):
     id: int
     email: str
     full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     phone_number: Optional[str] = None
     vehicle_number: Optional[str] = None
     role: str = "user"
@@ -271,6 +273,7 @@ class AuthResponse(BaseModel):
     id: Optional[int] = None
     email: Optional[str] = None
     full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     phone_number: Optional[str] = None
     vehicle_number: Optional[str] = None
     role: str = "user"

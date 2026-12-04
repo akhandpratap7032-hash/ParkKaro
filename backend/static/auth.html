@@ -385,7 +385,7 @@
 
         <!-- Success Profile Card (When Logged In) -->
         <div id="loggedInCard" class="hidden text-center py-2 space-y-4">
-          <div class="w-16 h-16 rounded-full bg-emerald-100 border-2 border-emerald-300 text-emerald-700 mx-auto flex items-center justify-center shadow-sm">
+          <div id="loggedInAvatarContainer" class="w-16 h-16 rounded-full bg-emerald-100 border-2 border-emerald-300 text-emerald-700 mx-auto flex items-center justify-center shadow-sm overflow-hidden">
             <i data-lucide="check" class="w-8 h-8"></i>
           </div>
           <div>
@@ -1044,6 +1044,7 @@
       document.getElementById('loggedInUserName').innerText = user.full_name || "Driver";
       document.getElementById('loggedInUserEmail').innerText = user.email;
       document.getElementById('loggedInVehicle').innerText = user.vehicle_number ? `Vehicle: ${user.vehicle_number}` : "Vehicle: Not Registered";
+      _renderLoggedInAvatar(user);
       loggedInCard.classList.remove('hidden');
 
       _renderPhoneCardState(user);
@@ -1086,6 +1087,40 @@
       return _supabaseClient;
     }
 
+    function _renderLoggedInAvatar(user) {
+      const container = document.getElementById('loggedInAvatarContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      const rawUrl = user && (user.avatar_url || (user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture)));
+      const cleanedName = ((user && user.full_name) || '').trim();
+      const parts = cleanedName ? cleanedName.split(/\s+/).filter(Boolean) : [];
+      const initials = parts.length >= 2
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : (parts[0] ? parts[0].slice(0, 2).toUpperCase() : ((user && user.email) ? user.email[0].toUpperCase() : 'P'));
+
+      const makeFallback = () => {
+        const span = document.createElement('span');
+        span.className = 'w-full h-full rounded-full bg-[#1C4178] text-[#FFCA20] inline-flex items-center justify-center font-black text-xl';
+        span.textContent = initials;
+        return span;
+      };
+
+      if (typeof rawUrl === 'string' && /^https?:\/\/.+/i.test(rawUrl.trim()) && rawUrl.trim().length <= 1024) {
+        const img = document.createElement('img');
+        img.src = rawUrl.trim();
+        img.alt = `${(user && (user.full_name || user.email)) || 'User'} profile picture`;
+        img.referrerPolicy = 'no-referrer';
+        img.className = 'w-full h-full object-cover';
+        img.onerror = () => {
+          container.innerHTML = '';
+          container.appendChild(makeFallback());
+        };
+        container.appendChild(img);
+      } else {
+        container.appendChild(makeFallback());
+      }
+    }
+
     async function handleGoogleOAuth() {
       hideAlert();
       const btn = document.getElementById('googleOAuthBtn');
@@ -1097,6 +1132,10 @@
           provider: 'google',
           options: {
             redirectTo: `${window.location.origin}/auth${nextSuffix}`,
+            scopes: 'openid email profile',
+            queryParams: {
+              prompt: 'select_account',
+            },
           },
         });
         if (error) throw new Error(error.message);
@@ -1182,7 +1221,7 @@
       try {
         const savedToken = localStorage.getItem('parkkaro_token');
         const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
-        const res = await fetch(`${API_BASE_URL}/api/auth/me`, { credentials: 'include', headers });
+        const res = await fetch(`${API_BASE_URL}/api/auth/me`, { credentials: 'include', cache: 'no-store', headers });
         if (res.ok) {
           const data = await res.json();
           const user = data.user || data;

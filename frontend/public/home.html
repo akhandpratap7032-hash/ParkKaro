@@ -759,7 +759,7 @@
       <!-- Clean Nav Links (No Blog, Careers, Press, Download) -->
       <ul class="nav-links">
         <li><a href="/home" class="active">Home</a></li>
-        <li><a href="/auth">Sign In / Sign Up</a></li>
+        <li id="navAuthItem"><a href="/auth">Sign In / Sign Up</a></li>
         <li id="navGuardPortalItem" style="display:none;"><a href="/attendant" style="font-weight:700;"><span style="background:#FEF08A; color:#854D0E; padding:4px 10px; border-radius:999px; font-size:13px; border:1px solid #FDE047;">Guard Portal</span></a></li>
         <li><a href="#about">About Us</a></li>
         <li><a href="#safety">Safety</a></li>
@@ -1423,7 +1423,7 @@
       try {
         const savedToken = localStorage.getItem('parkkaro_token');
         const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
-        const res = await fetch('/api/auth/me', { credentials: 'include', headers });
+        const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers });
         if (res.ok) {
           window.location.href = targetUrl;
           return;
@@ -1446,19 +1446,112 @@
       }
     });
 
+    function _homeAvatarNode(user, sizePx, fontPx) {
+      const rawUrl = user && (user.avatar_url || (user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture)));
+      const cleaned = ((user && user.full_name) || '').trim();
+      const parts = cleaned ? cleaned.split(/\s+/).filter(Boolean) : [];
+      const initials = parts.length >= 2
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : (parts[0] ? parts[0].slice(0, 2).toUpperCase() : ((user && user.email) ? user.email[0].toUpperCase() : 'P'));
+
+      const makeFallback = () => {
+        const span = document.createElement('span');
+        span.style.cssText = `width:${sizePx}px;height:${sizePx}px;border-radius:9999px;background:#1c4178;color:#ffca20;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:${fontPx}px;flex-shrink:0;`;
+        span.textContent = initials;
+        return span;
+      };
+      if (typeof rawUrl === 'string' && /^https?:\/\/.+/i.test(rawUrl.trim()) && rawUrl.trim().length <= 1024) {
+        const img = document.createElement('img');
+        img.src = rawUrl.trim();
+        img.alt = `${(user && (user.full_name || user.email)) || 'User'} profile picture`;
+        img.referrerPolicy = 'no-referrer';
+        img.style.cssText = `width:${sizePx}px;height:${sizePx}px;border-radius:9999px;object-fit:cover;border:1px solid #e2e8f0;flex-shrink:0;`;
+        img.onerror = () => img.replaceWith(makeFallback());
+        return img;
+      }
+      return makeFallback();
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       const guardItem = document.getElementById('navGuardPortalItem');
-      if (!guardItem) return;
+      const authItem = document.getElementById('navAuthItem');
+      if (!guardItem && !authItem) return;
       try {
         const savedToken = localStorage.getItem('parkkaro_token');
         const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
-        const res = await fetch('/api/auth/me', { credentials: 'include', headers });
+        const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers });
         if (!res.ok) return;
         const me = await res.json();
         const u = me.user || me;
         const allowed = Boolean(me.can_access_guard_portal || (u && u.can_access_guard_portal));
-        if (allowed) {
+        if (allowed && guardItem) {
           guardItem.style.display = '';
+        }
+        if (authItem && u && u.email) {
+          const firstName = u.full_name ? u.full_name.trim().split(/\s+/)[0] : 'Account';
+          authItem.style.position = 'relative';
+          authItem.innerHTML = '';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.cssText = 'display:inline-flex;align-items:center;gap:8px;padding:3px 12px 3px 4px;border-radius:9999px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;font-weight:700;font-size:13px;cursor:pointer;';
+          btn.appendChild(_homeAvatarNode(u, 40, 14));
+          const label = document.createElement('span');
+          label.textContent = firstName;
+          btn.appendChild(label);
+
+          const menu = document.createElement('div');
+          menu.style.cssText = 'display:none;position:absolute;right:0;top:calc(100% + 8px);width:230px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 12px 30px rgba(15,23,42,.12);padding:8px 0;z-index:100;';
+
+          const header = document.createElement('div');
+          header.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 14px 10px;border-bottom:1px solid #f1f5f9;';
+          header.appendChild(_homeAvatarNode(u, 36, 14));
+          const meta = document.createElement('div');
+          meta.style.cssText = 'min-width:0;';
+          const nm = document.createElement('div');
+          nm.style.cssText = 'font-size:13px;font-weight:800;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+          nm.textContent = u.full_name || 'ParkKaro Driver';
+          const em = document.createElement('div');
+          em.style.cssText = 'font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+          em.textContent = u.email;
+          meta.appendChild(nm);
+          meta.appendChild(em);
+          header.appendChild(meta);
+          menu.appendChild(header);
+
+          const addMenuLink = (href, text) => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.textContent = text;
+            a.style.cssText = 'display:block;padding:8px 14px;font-size:13px;font-weight:600;color:#334155;text-decoration:none;';
+            menu.appendChild(a);
+          };
+          addMenuLink('/dashboard', 'Dashboard');
+          addMenuLink('/auth?tab=account', 'Profile');
+          if (u.role === 'developer') addMenuLink('/dev-dashboard', 'Developer Console');
+
+          const outBtn = document.createElement('button');
+          outBtn.type = 'button';
+          outBtn.textContent = 'Sign Out';
+          outBtn.style.cssText = 'display:block;width:100%;text-align:left;padding:8px 14px;margin-top:4px;border:none;border-top:1px solid #f1f5f9;background:transparent;color:#dc2626;font-size:13px;font-weight:700;cursor:pointer;';
+          outBtn.onclick = async () => {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+            localStorage.removeItem('parkkaro_token');
+            localStorage.removeItem('parkkaro_user');
+            window.location.href = '/login';
+          };
+          menu.appendChild(outBtn);
+
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+          };
+          document.addEventListener('click', (e) => {
+            if (!authItem.contains(e.target)) menu.style.display = 'none';
+          });
+
+          authItem.appendChild(btn);
+          authItem.appendChild(menu);
         }
       } catch (_) {}
     });

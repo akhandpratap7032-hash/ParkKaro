@@ -271,11 +271,47 @@
           <a href="/home#contact" class="hidden md:inline-block hover:text-[#111827] transition-colors whitespace-nowrap">Contact Us</a>
         </nav>
 
-        <a id="navAccountLink" href="/auth"
-          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors shrink-0">
-          <i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>
-          <span id="navAccountText" class="truncate max-w-[110px]">Sign In</span>
-        </a>
+        <div id="navAccountWrapper" class="relative shrink-0">
+          <a id="navAccountLink" href="/auth"
+            class="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors shrink-0">
+            <span id="navAccountAvatar" class="inline-flex items-center justify-center shrink-0">
+              <i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>
+            </span>
+            <span id="navAccountText" class="truncate max-w-[110px]">Sign In</span>
+            <i id="navAccountChevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 text-emerald-700"></i>
+          </a>
+          <div id="navAccountDropdown"
+            class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-slate-900">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
+              <div id="navDropdownAvatar" class="shrink-0"></div>
+              <div class="min-w-0">
+                <p id="navDropdownName" class="text-sm font-black text-slate-900 truncate">Driver</p>
+                <p id="navDropdownEmail" class="text-[11px] text-slate-500 truncate"></p>
+              </div>
+            </div>
+            <div class="py-1 text-xs font-semibold">
+              <a href="/dashboard" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
+                <i data-lucide="layout-dashboard" class="w-4 h-4 text-[#1C4178]"></i>
+                <span>Dashboard</span>
+              </a>
+              <a href="/auth?tab=account" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
+                <i data-lucide="user" class="w-4 h-4 text-emerald-600"></i>
+                <span>Profile</span>
+              </a>
+              <a id="navDropdownDevLink" href="/dev-dashboard" class="hidden flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-[#111827]">
+                <i data-lucide="shield-check" class="w-4 h-4 text-[#1C4178]"></i>
+                <span>Developer Console</span>
+              </a>
+            </div>
+            <div class="border-t border-slate-100 pt-1">
+              <button type="button" onclick="handleNavbarLogout()"
+                class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 text-left">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -2045,15 +2081,91 @@
       );
     }
 
+    function _isSafeAvatarUrl(rawUrl) {
+      if (!rawUrl || typeof rawUrl !== 'string') return false;
+      const trimmed = rawUrl.trim();
+      return /^https?:\/\/.+/i.test(trimmed) && trimmed.length <= 1024;
+    }
+
+    function _getAvatarInitials(name, email) {
+      const cleaned = (name || '').trim();
+      if (cleaned) {
+        const parts = cleaned.split(/\s+/).filter(Boolean);
+        if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        return parts[0].slice(0, 2).toUpperCase();
+      }
+      const em = (email || '').trim();
+      return em ? em[0].toUpperCase() : 'P';
+    }
+
+    function _renderAvatarNode(container, user, sizeClass, textClass) {
+      if (!container) return;
+      container.innerHTML = '';
+      const rawUrl = user && (user.avatar_url || (user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture)));
+      const initials = _getAvatarInitials(user && user.full_name, user && user.email);
+      const makeFallback = () => {
+        const span = document.createElement('span');
+        span.className = `${sizeClass} rounded-full bg-[#1C4178] text-[#FFCA20] inline-flex items-center justify-center font-black ${textClass} shrink-0`;
+        span.textContent = initials;
+        return span;
+      };
+      if (_isSafeAvatarUrl(rawUrl)) {
+        const img = document.createElement('img');
+        img.src = rawUrl.trim();
+        img.alt = `${(user && (user.full_name || user.email)) || 'User'} profile picture`;
+        img.referrerPolicy = 'no-referrer';
+        img.className = `${sizeClass} rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0`;
+        img.onerror = () => {
+          container.innerHTML = '';
+          container.appendChild(makeFallback());
+        };
+        container.appendChild(img);
+      } else {
+        container.appendChild(makeFallback());
+      }
+    }
+
+    async function handleNavbarLogout() {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      } catch (_) {}
+      try {
+        localStorage.removeItem('parkkaro_token');
+        localStorage.removeItem('parkkaro_user');
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k);
+        });
+      } catch (_) {}
+      const dropdown = document.getElementById('navAccountDropdown');
+      if (dropdown) dropdown.classList.add('hidden');
+      currentAuthUser = null;
+      applyAuthUserToNavbar(null);
+      window.location.href = '/login';
+    }
+
     function applyAuthUserToNavbar(meData) {
       const link = document.getElementById('navAccountLink');
+      const avatarEl = document.getElementById('navAccountAvatar');
       const txt = document.getElementById('navAccountText');
+      const chevron = document.getElementById('navAccountChevron');
+      const dropdown = document.getElementById('navAccountDropdown');
+      const ddAvatar = document.getElementById('navDropdownAvatar');
+      const ddName = document.getElementById('navDropdownName');
+      const ddEmail = document.getElementById('navDropdownEmail');
+      const ddDevLink = document.getElementById('navDropdownDevLink');
       const guardLink = document.getElementById('navGuardPortalLink');
       if (!meData) {
         if (link && txt) {
           link.href = '/auth';
+          link.onclick = null;
           txt.innerText = 'Sign In';
         }
+        if (avatarEl) {
+          avatarEl.innerHTML = '<i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>';
+          if (window.lucide) lucide.createIcons();
+        }
+        if (chevron) chevron.classList.add('hidden');
+        if (dropdown) dropdown.classList.add('hidden');
         if (guardLink) guardLink.classList.add('hidden');
         return;
       }
@@ -2061,18 +2173,37 @@
       if (link && txt) {
         const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
         link.href = '/auth?tab=account';
+        link.onclick = (e) => {
+          e.preventDefault();
+          if (dropdown) dropdown.classList.toggle('hidden');
+        };
         txt.innerText = firstName || 'Account';
       }
+      _renderAvatarNode(avatarEl, user, 'w-10 h-10', 'text-sm');
+      _renderAvatarNode(ddAvatar, user, 'w-10 h-10', 'text-sm');
+      if (chevron) chevron.classList.remove('hidden');
+      if (ddName) ddName.textContent = user.full_name || 'ParkKaro Driver';
+      if (ddEmail) ddEmail.textContent = user.email || '';
+      if (ddDevLink) ddDevLink.classList.toggle('hidden', user.role !== 'developer');
       if (guardLink) {
         const canGuard = Boolean(meData.can_access_guard_portal || (user && user.can_access_guard_portal));
         guardLink.classList.toggle('hidden', !canGuard);
       }
     }
 
+    document.addEventListener('click', (e) => {
+      const wrapper = document.getElementById('navAccountWrapper');
+      const dropdown = document.getElementById('navAccountDropdown');
+      if (wrapper && dropdown && !wrapper.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+
     async function refreshAuthUser() {
       try {
         const res = await fetch('/api/auth/me', {
           credentials: 'include',
+          cache: 'no-store',
           headers: _bookingAuthHeaders(),
         });
         authChecked = true;

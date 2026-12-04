@@ -4,7 +4,11 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { UserDashboardData } from "@/types";
-import { endOwnBooking, fetchUserDashboard, logout } from "@/lib/api";
+import { endOwnBooking, fetchUserDashboard } from "@/lib/api";
+import { extractAvatarUrl } from "@/lib/avatar";
+import { supabase } from "@/lib/supabaseClient";
+import UserAvatar from "@/components/UserAvatar";
+import UserMenuDropdown from "@/components/UserMenuDropdown";
 
 export default function UserDashboardPage() {
   const router = useRouter();
@@ -14,7 +18,17 @@ export default function UserDashboardPage() {
   const load = async () => {
     try {
       const res = await fetchUserDashboard();
-      setData(res);
+      let avatarUrl = extractAvatarUrl(res.user);
+      if (!avatarUrl) {
+        const { data: supaData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+        if (supaData?.user && supaData.user.email?.toLowerCase() === res.user.email.toLowerCase()) {
+          avatarUrl = extractAvatarUrl(supaData.user);
+        }
+      }
+      setData({
+        ...res,
+        user: { ...res.user, avatar_url: avatarUrl },
+      });
     } catch (err: any) {
       if (err.message === "UNAUTHORIZED") {
         router.replace("/login");
@@ -32,11 +46,6 @@ export default function UserDashboardPage() {
   const handleEnd = async (id: number) => {
     await endOwnBooking(id);
     await load();
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    router.replace("/login");
   };
 
   if (loading || !data) {
@@ -68,25 +77,37 @@ export default function UserDashboardPage() {
             <Link href="/" className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700">
               Live Map
             </Link>
-            <button onClick={handleLogout} className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">
-              Sign Out
-            </button>
+            <UserMenuDropdown user={data.user} />
           </div>
         </div>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-[#1C4178]">Signed in account</p>
-            <h1 className="text-2xl font-black mt-0.5">{data.user.full_name || data.user.email}</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              {data.user.email} • Role: {data.user.role}
-            </p>
+          <div className="flex items-center gap-4">
+            <UserAvatar
+              src={data.user.avatar_url}
+              name={data.user.full_name}
+              email={data.user.email}
+              sizeClass="w-16 h-16"
+              textSizeClass="text-lg"
+            />
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-wider text-[#1C4178]">Signed in account</p>
+              <h1 className="text-2xl font-black mt-0.5">{data.user.full_name || data.user.email}</h1>
+              <p className="text-xs text-slate-500 mt-1">
+                {data.user.email} • Role: {data.user.role}
+              </p>
+            </div>
           </div>
-          <Link href="/" className="px-5 py-2.5 rounded-2xl bg-[#FFCA20] text-[#111827] font-black text-xs shadow-sm">
-            Find &amp; Book Parking
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link href="/profile" className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
+              View Profile
+            </Link>
+            <Link href="/" className="px-5 py-2.5 rounded-2xl bg-[#FFCA20] text-[#111827] font-black text-xs shadow-sm">
+              Find &amp; Book Parking
+            </Link>
+          </div>
         </section>
 
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">

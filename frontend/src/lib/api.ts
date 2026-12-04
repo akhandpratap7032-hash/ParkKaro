@@ -263,14 +263,20 @@ export async function logout(): Promise<void> {
 }
 
 export async function fetchMe(): Promise<AuthUser | null> {
-  const res = await fetch(`${API_BASE_URL}/api/auth/me`, { credentials: "include" });
+  const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+    credentials: "include",
+    cache: "no-store",
+  });
   if (res.status === 401) return null;
   if (!res.ok) throw new Error("Failed to load session");
   return res.json();
 }
 
 export async function fetchUserDashboard(): Promise<UserDashboardData> {
-  const res = await fetch(`${API_BASE_URL}/api/user/dashboard`, { credentials: "include" });
+  const res = await fetch(`${API_BASE_URL}/api/user/dashboard`, {
+    credentials: "include",
+    cache: "no-store",
+  });
   if (res.status === 401) throw new Error("UNAUTHORIZED");
   if (!res.ok) throw new Error("Failed to load user dashboard");
   return res.json();

@@ -73,11 +73,14 @@ export interface UserProfile {
   id: number;
   email: string;
   full_name?: string | null;
+  avatar_url?: string | null;
   phone_number?: string | null;
   vehicle_number?: string | null;
   role: string;
   is_active: boolean;
   is_verified: boolean;
+  is_phone_verified?: boolean;
+  can_access_guard_portal?: boolean;
   created_at?: string | null;
 }
 
@@ -85,11 +88,14 @@ export interface AuthResponse {
   id?: number;
   email?: string;
   full_name?: string | null;
+  avatar_url?: string | null;
   phone_number?: string | null;
   vehicle_number?: string | null;
   role?: string;
   is_active?: boolean;
   is_verified: boolean;
+  is_phone_verified?: boolean;
+  can_access_guard_portal?: boolean;
   created_at?: string | null;
   status?: string;
   message?: string;
@@ -102,11 +108,14 @@ export interface AuthUser {
   id: number;
   email: string;
   full_name?: string | null;
+  avatar_url?: string | null;
   phone_number?: string | null;
   vehicle_number?: string | null;
   role: "user" | "developer" | string;
   is_active: boolean;
   is_verified?: boolean;
+  is_phone_verified?: boolean;
+  can_access_guard_portal?: boolean;
   created_at?: string | null;
 }
 
