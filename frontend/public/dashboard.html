@@ -13,6 +13,11 @@
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; background: #fafbfd; color: #1e2025; }
     .font-mono { font-family: 'JetBrains Mono', monospace; }
+    #dashProfileTooltip { display: none; }
+    #dashProfileWrap:hover:not([data-menu-open="1"]) #dashProfileTooltip,
+    #dashProfileWrap:focus-within:not([data-menu-open="1"]) #dashProfileTooltip {
+      display: block;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -31,11 +36,14 @@
         <a id="devShortcut" href="/dev-dashboard" class="hidden px-3 py-1.5 rounded-xl bg-[#1C4178] text-white">Dev Panel</a>
         <a href="/" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">Live Map</a>
         <div id="dashProfileWrap" class="relative">
-          <button type="button" id="dashProfileBtn" onclick="toggleDashDropdown()" class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-500/70 text-emerald-900 text-xs font-semibold">
+          <button type="button" id="dashProfileBtn" onclick="toggleDashDropdown()" aria-label="Account menu" class="inline-flex items-center justify-center p-0.5 rounded-full hover:ring-4 hover:ring-slate-200/80 focus:outline-none focus:ring-4 focus:ring-[#FFCA20]/50 transition-all shrink-0">
             <span id="dashNavAvatar" class="shrink-0"></span>
-            <span id="dashNavName" class="truncate max-w-[100px]">Account</span>
-            <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
           </button>
+          <div id="dashProfileTooltip" role="tooltip" class="absolute right-0 top-[calc(100%+8px)] rounded-lg bg-[#3C4043] text-white px-3 py-2 shadow-lg pointer-events-none whitespace-nowrap z-50 text-left">
+            <p class="text-xs font-bold leading-snug text-white">ParkKaro Account</p>
+            <p id="dashTooltipName" class="text-xs font-medium leading-snug text-[#BDC1C6]"></p>
+            <p id="dashTooltipEmail" class="text-xs font-normal leading-snug text-[#BDC1C6]"></p>
+          </div>
           <div id="dashProfileDropdown" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-slate-900">
             <div class="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3">
               <div id="dashDropdownAvatar" class="shrink-0"></div>
@@ -156,14 +164,24 @@
     }
 
     function toggleDashDropdown() {
+      const wrap = document.getElementById('dashProfileWrap');
       const dd = document.getElementById('dashProfileDropdown');
-      if (dd) dd.classList.toggle('hidden');
+      if (!dd) return;
+      const opening = dd.classList.contains('hidden');
+      dd.classList.toggle('hidden');
+      if (wrap) {
+        if (opening) wrap.setAttribute('data-menu-open', '1');
+        else wrap.removeAttribute('data-menu-open');
+      }
     }
 
     document.addEventListener('click', (e) => {
       const wrap = document.getElementById('dashProfileWrap');
       const dd = document.getElementById('dashProfileDropdown');
-      if (wrap && dd && !wrap.contains(e.target)) dd.classList.add('hidden');
+      if (wrap && dd && !wrap.contains(e.target)) {
+        dd.classList.add('hidden');
+        wrap.removeAttribute('data-menu-open');
+      }
     });
 
     async function loadDashboard() {
@@ -186,12 +204,17 @@
         try { localStorage.setItem('parkkaro_user', JSON.stringify(u)); } catch (_) {}
       }
       renderAvatar('userAvatarContainer', u, 'w-16 h-16', 'text-xl');
-      renderAvatar('dashNavAvatar', u, 'w-6 h-6', 'text-[10px]');
+      renderAvatar('dashNavAvatar', u, 'w-9 h-9', 'text-xs');
       renderAvatar('dashDropdownAvatar', u, 'w-9 h-9', 'text-xs');
-      const firstName = u.full_name ? u.full_name.trim().split(/\s+/)[0] : '';
-      document.getElementById('dashNavName').innerText = firstName || 'Account';
-      document.getElementById('dashDropdownName').innerText = u.full_name || 'ParkKaro Driver';
+      const dashDisplayName = u.full_name || 'ParkKaro Driver';
+      document.getElementById('dashDropdownName').innerText = dashDisplayName;
       document.getElementById('dashDropdownEmail').innerText = u.email;
+      const dashTtName = document.getElementById('dashTooltipName');
+      const dashTtEmail = document.getElementById('dashTooltipEmail');
+      const dashBtn = document.getElementById('dashProfileBtn');
+      if (dashTtName) dashTtName.innerText = dashDisplayName;
+      if (dashTtEmail) dashTtEmail.innerText = u.email || '';
+      if (dashBtn) dashBtn.setAttribute('aria-label', `${dashDisplayName} (${u.email || ''}) account menu`);
       document.getElementById('userGreeting').innerText = u.full_name || u.email;
       if (window.lucide) lucide.createIcons();
       document.getElementById('userEmailMeta').innerText = `${u.email} • Role: ${u.role}`;

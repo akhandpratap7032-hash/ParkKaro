@@ -1584,17 +1584,31 @@
           if (window._repositionHomeNavBar) requestAnimationFrame(window._repositionHomeNavBar);
         }
         if (authItem && u && u.email) {
-          const firstName = u.full_name ? u.full_name.trim().split(/\s+/)[0] : 'Account';
+          const displayName = u.full_name || 'ParkKaro Driver';
           authItem.style.position = 'relative';
           authItem.innerHTML = '';
 
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.style.cssText = 'display:inline-flex;align-items:center;gap:8px;padding:3px 12px 3px 4px;border-radius:9999px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;font-weight:700;font-size:13px;cursor:pointer;';
+          btn.setAttribute('aria-label', `${displayName} (${u.email}) account menu`);
+          btn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:2px;border-radius:9999px;border:none;background:transparent;cursor:pointer;transition:box-shadow .15s ease;';
           btn.appendChild(_homeAvatarNode(u, 40, 14));
-          const label = document.createElement('span');
-          label.textContent = firstName;
-          btn.appendChild(label);
+
+          const tooltip = document.createElement('div');
+          tooltip.setAttribute('role', 'tooltip');
+          tooltip.style.cssText = 'display:none;position:absolute;right:0;top:calc(100% + 8px);border-radius:8px;background:#3C4043;color:#ffffff;padding:8px 12px;box-shadow:0 8px 20px rgba(0,0,0,.22);pointer-events:none;white-space:nowrap;z-index:120;text-align:left;';
+          const ttHead = document.createElement('div');
+          ttHead.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;color:#ffffff;';
+          ttHead.textContent = 'ParkKaro Account';
+          const ttName = document.createElement('div');
+          ttName.style.cssText = 'font-size:12px;font-weight:500;line-height:1.35;color:#BDC1C6;';
+          ttName.textContent = displayName;
+          const ttEmail = document.createElement('div');
+          ttEmail.style.cssText = 'font-size:12px;font-weight:400;line-height:1.35;color:#BDC1C6;';
+          ttEmail.textContent = u.email;
+          tooltip.appendChild(ttHead);
+          tooltip.appendChild(ttName);
+          tooltip.appendChild(ttEmail);
 
           const menu = document.createElement('div');
           menu.style.cssText = 'display:none;position:absolute;right:0;top:calc(100% + 8px);width:230px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 12px 30px rgba(15,23,42,.12);padding:8px 0;z-index:100;';
@@ -1606,7 +1620,7 @@
           meta.style.cssText = 'min-width:0;';
           const nm = document.createElement('div');
           nm.style.cssText = 'font-size:13px;font-weight:800;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-          nm.textContent = u.full_name || 'ParkKaro Driver';
+          nm.textContent = displayName;
           const em = document.createElement('div');
           em.style.cssText = 'font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
           em.textContent = u.email;
@@ -1638,15 +1652,31 @@
           };
           menu.appendChild(outBtn);
 
+          const showTooltipIfClosed = () => {
+            btn.style.boxShadow = '0 0 0 4px rgba(148,163,184,0.22)';
+            if (menu.style.display === 'none') tooltip.style.display = 'block';
+          };
+          const hideTooltip = () => {
+            btn.style.boxShadow = 'none';
+            tooltip.style.display = 'none';
+          };
+          btn.addEventListener('mouseenter', showTooltipIfClosed);
+          btn.addEventListener('focus', showTooltipIfClosed);
+          btn.addEventListener('mouseleave', hideTooltip);
+          btn.addEventListener('blur', hideTooltip);
+
           btn.onclick = (e) => {
             e.stopPropagation();
-            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+            const opening = menu.style.display === 'none';
+            menu.style.display = opening ? 'block' : 'none';
+            if (opening) tooltip.style.display = 'none';
           };
           document.addEventListener('click', (e) => {
             if (!authItem.contains(e.target)) menu.style.display = 'none';
           });
 
           authItem.appendChild(btn);
+          authItem.appendChild(tooltip);
           authItem.appendChild(menu);
         }
       } catch (_) {}
