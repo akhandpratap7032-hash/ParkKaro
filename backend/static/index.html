@@ -710,14 +710,16 @@
       <span id="statBikeSlots" class="sr-only">0</span>
       <span id="statDangerZones" class="sr-only">0</span>
 
-      <!-- Smart Nearby Parking Suggestions Panel (Pinned & Collapsible inside Left Panel) -->
-      <div id="nearbySuggestionsPanel"
-        class="shrink-0 border-b border-[#E5E7EB] bg-gradient-to-b from-[#FFFDF3] to-white px-3 sm:px-4 py-2">
-        <!-- Rendered dynamically by renderNearbySuggestions() -->
-      </div>
+      <!-- Scrollable Sidebar Body: Nearby Suggestions + Parking Cards -->
+      <div id="sidebarScrollContainer"
+        class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#FAFBFC]"
+        style="-webkit-overflow-scrolling: touch; touch-action: pan-y;">
+        <!-- Smart Nearby Parking Suggestions Panel (Collapsible, scrolls smoothly with list) -->
+        <div id="nearbySuggestionsPanel"
+          class="border-b border-[#E5E7EB] bg-gradient-to-b from-[#FFFDF3] to-white px-3 sm:px-4 py-2">
+          <!-- Rendered dynamically by renderNearbySuggestions() -->
+        </div>
 
-      <!-- Independently Scrollable Parking Cards -->
-      <div id="sidebarScrollContainer" class="flex-1 min-h-0 overflow-y-auto bg-[#FAFBFC]">
         <div id="spotsContainer" class="p-3 sm:p-4 space-y-3">
           <!-- Rendered dynamically -->
         </div>
@@ -1817,6 +1819,9 @@
       locationErrorMsg = '';
       selectedSpot = null;
       currentSortBy = 'closest';
+      if (options.flyTo !== false) {
+        isNearbyPanelCollapsed = false;
+      }
 
       if (options.resetCityIfNeeded !== false && currentCityFilter !== 'All') {
         const cityAnchor = CITY_ANCHORS[currentCityFilter];
@@ -1846,6 +1851,12 @@
       }
 
       renderUI();
+      if (options.flyTo !== false) {
+        const scrollWrap = document.getElementById('sidebarScrollContainer');
+        if (scrollWrap) {
+          scrollWrap.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
       await fetchNearbySuggestions({ fitNearbyOnLoad: options.flyTo !== false });
     }
 
