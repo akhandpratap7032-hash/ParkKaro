@@ -194,6 +194,31 @@ export default function LoginPage() {
     }
   };
 
+function normalizeLoginIdentifier(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes("@") || /[a-zA-Z]/.test(trimmed.replace(/^tel:\s*/i, ""))) {
+    return trimmed;
+  }
+  const compact = trimmed
+    .replace(/^tel:\s*/i, "")
+    .replace(/[\s().\-/]+/g, "")
+    .replace(/^00/, "+");
+  if (/^[6-9]\d{9}$/.test(compact)) return `+91${compact}`;
+  if (compact.startsWith("+91")) {
+    const nat = compact.slice(3).replace(/^0+/, "");
+    if (/^[6-9]\d{9}$/.test(nat)) return `+91${nat}`;
+  }
+  if (compact.startsWith("0")) {
+    const stripped = compact.replace(/^0+/, "");
+    if (/^[6-9]\d{9}$/.test(stripped)) return `+91${stripped}`;
+  }
+  if (compact.startsWith("91")) {
+    const nat = compact.slice(2).replace(/^0+/, "");
+    if (/^[6-9]\d{9}$/.test(nat)) return `+91${nat}`;
+  }
+  return trimmed;
+}
+
   const handleSignInOrSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -218,7 +243,9 @@ export default function LoginPage() {
         return;
       }
 
-      const user = await login({ email_or_phone: identifier.trim(), password });
+      const cleanIdentifier = normalizeLoginIdentifier(identifier);
+      if (cleanIdentifier !== identifier) setIdentifier(cleanIdentifier);
+      const user = await login({ email_or_phone: cleanIdentifier, password });
       if (user.is_verified === false && user.role !== "developer") {
         const targetEmail = user.email || identifier.trim();
         setVerifyEmail(targetEmail);
@@ -454,7 +481,7 @@ export default function LoginPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-[#1E2025] mb-1.5">
-                      {mode === "signup" ? "Email Address" : "Email or Phone Number"}
+                      {mode === "signup" ? "Email Address" : "Email or Number"}
                     </label>
                     <div className="relative">
                       {mode === "signup" ? (
@@ -467,7 +494,13 @@ export default function LoginPage() {
                         required
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder={mode === "signup" ? "name@example.com" : "Enter your email or phone number"}
+                        onBlur={() => {
+                          if (mode !== "signup") {
+                            const norm = normalizeLoginIdentifier(identifier);
+                            if (norm !== identifier) setIdentifier(norm);
+                          }
+                        }}
+                        placeholder={mode === "signup" ? "name@example.com" : "name@example.com or +91 9876543210"}
                         className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#ECEEF0] border border-[#E2E5E9] text-sm font-medium text-[#111827] placeholder:text-slate-400 focus:bg-white focus:border-[#111827] focus:outline-none focus:ring-2 focus:ring-[#FFCA20]/60"
                       />
                     </div>
