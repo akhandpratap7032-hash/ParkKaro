@@ -183,19 +183,52 @@
     }
 
     .leaflet-control-attribution {
-      background: rgba(255, 255, 255, 0.85) !important;
+      background: rgba(255, 255, 255, 0.58) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       color: #475569 !important;
       font-size: 10px !important;
       border-radius: 8px 0 0 0 !important;
       padding: 2px 8px !important;
-      border-top: 1px solid #e2e8f0 !important;
-      border-left: 1px solid #e2e8f0 !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.6) !important;
+      border-left: 1px solid rgba(255, 255, 255, 0.6) !important;
     }
 
     .leaflet-control-attribution a {
       color: #1c4178 !important;
       font-weight: 600;
       text-decoration: none !important;
+    }
+
+    /* Frosted Translucent Glass Map Controls */
+    .map-glass-control {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(12px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .map-glass-control:hover {
+      background: rgba(255, 255, 255, 0.74);
+    }
+
+    .map-glass-active-navy {
+      background: rgba(28, 65, 120, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .map-glass-active-gps {
+      background: rgba(37, 99, 235, 0.82);
+      backdrop-filter: blur(12px) saturate(150%);
+      -webkit-backdrop-filter: blur(12px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.28);
+    }
+
+    .map-glass-btn-hover:hover {
+      background: rgba(255, 255, 255, 0.52);
     }
 
     /* High-Contrast Speech-Bubble Map Markers */
@@ -697,14 +730,14 @@
 
       <!-- Floating Button to Reopen Collapsed Left Side Panel -->
       <button type="button" id="reopenLeftPanelBtn" onclick="toggleLeftSidePanel(true)"
-        class="hidden absolute top-4 left-4 z-[420] bg-white hover:bg-[#FFF8DC] border border-slate-200 hover:border-[#FFCA20] text-[#111827] px-3 py-2 rounded-xl shadow-md flex items-center gap-2 text-xs font-extrabold transition-all cursor-pointer">
+        class="hidden absolute top-4 left-4 z-[420] map-glass-control text-[#111827] px-3 py-2 rounded-xl flex items-center gap-2 text-xs font-extrabold transition-all cursor-pointer">
         <i data-lucide="panel-left-open" class="w-4 h-4 text-[#1C4178]"></i>
         <span>Spots (<span id="reopenPanelCount">0</span>)</span>
       </button>
 
       <!-- Pin Selection Helper Banner (visible only while Drop Pin mode is active) -->
       <div id="mapPinBanner"
-        class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-[410] bg-[#1C4178] text-white px-4 py-2 rounded-full shadow-lg border border-[#FFCA20] flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+        class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-[410] bg-[#1C4178]/80 backdrop-blur-md text-white px-4 py-2 rounded-full shadow-lg border border-[#FFCA20]/80 flex items-center gap-2 text-xs font-bold whitespace-nowrap">
         <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#FFCA20] animate-bounce"></i>
         <span>Tap anywhere on the map to set your location</span>
         <button type="button" onclick="togglePinSelectMode(false)"
@@ -712,22 +745,22 @@
       </div>
 
       <!-- Top-Right Clean Layer & Pin Toggle: Pin | Street | Satellite -->
-      <div
-        class="absolute top-4 right-4 z-[400] bg-white rounded-xl border border-slate-200 shadow-md p-1 flex items-center gap-1">
+      <div id="mapControlsBar"
+        class="absolute top-4 right-4 z-[400] map-glass-control rounded-xl p-1 flex items-center gap-1 transition-all">
         <button id="mapPinModeBtn" type="button" onclick="togglePinSelectMode()"
-          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:bg-[#FFF8DC] hover:text-[#111827]"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#111827] hover:bg-[#FFCA20]/75"
           title="Tap anywhere on the map to find parking near that spot">
           <i data-lucide="crosshair" class="w-3.5 h-3.5 text-[#1C4178]"></i>
           <span class="hidden sm:inline">Drop Pin</span>
         </button>
-        <div class="w-px h-4 bg-slate-200"></div>
+        <div class="w-px h-4 bg-slate-900/15"></div>
         <button id="mapLayerStreetBtn" type="button" onclick="switchMapLayer('street')"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm">
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 map-glass-active-navy text-white shadow-sm">
           <i data-lucide="map" class="w-3.5 h-3.5"></i>
           <span>Street</span>
         </button>
         <button id="mapLayerSatelliteBtn" type="button" onclick="switchMapLayer('satellite')"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:text-[#111827]">
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#111827] map-glass-btn-hover">
           <i data-lucide="satellite" class="w-3.5 h-3.5"></i>
           <span>Satellite</span>
         </button>
@@ -736,20 +769,20 @@
       <!-- Bottom-Right My Location + Stacked Zoom Controls (+ / -) -->
       <div class="absolute bottom-24 right-3 z-[400]">
         <button id="mapLocateBtn" type="button" onclick="requestUserLocation({ manual: true, flyToOnFirstFix: true })"
-          class="w-9 h-9 bg-white hover:bg-[#FFF8DC] active:bg-[#FFCA20] border border-slate-200 rounded-xl shadow-md text-[#1C4178] flex items-center justify-center transition-colors"
+          class="w-9 h-9 map-glass-control rounded-xl text-[#1C4178] flex items-center justify-center transition-all"
           title="Use my live GPS location" aria-label="Use my live GPS location">
           <i data-lucide="locate-fixed" class="w-4 h-4"></i>
         </button>
       </div>
-      <div
-        class="absolute bottom-3 right-3 z-[400] bg-white border border-slate-200 rounded-xl shadow-md overflow-hidden flex flex-col divide-y divide-slate-200">
+      <div id="mapZoomControls"
+        class="absolute bottom-3 right-3 z-[400] map-glass-control rounded-xl overflow-hidden flex flex-col divide-y divide-slate-900/10 transition-all">
         <button type="button" onclick="leafletMap && leafletMap.zoomIn()"
-          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors"
+          class="w-9 h-9 map-glass-btn-hover active:bg-white/75 text-[#111827] flex items-center justify-center transition-colors"
           title="Zoom in" aria-label="Zoom in">
           <i data-lucide="plus" class="w-4 h-4"></i>
         </button>
         <button type="button" onclick="leafletMap && leafletMap.zoomOut()"
-          class="w-9 h-9 hover:bg-slate-50 active:bg-slate-100 text-[#111827] flex items-center justify-center transition-colors"
+          class="w-9 h-9 map-glass-btn-hover active:bg-white/75 text-[#111827] flex items-center justify-center transition-colors"
           title="Zoom out" aria-label="Zoom out">
           <i data-lucide="minus" class="w-4 h-4"></i>
         </button>
@@ -1386,13 +1419,13 @@
       const satBtn = document.getElementById('mapLayerSatelliteBtn');
       if (streetBtn) {
         streetBtn.className = mode === 'street'
-          ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm'
-          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:text-[#111827]';
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 map-glass-active-navy text-white shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#111827] map-glass-btn-hover';
       }
       if (satBtn) {
         satBtn.className = mode === 'satellite'
-          ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1C4178] text-white shadow-sm'
-          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:text-[#111827]';
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 map-glass-active-navy text-white shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#111827] map-glass-btn-hover';
       }
 
       if (!leafletMap) return;
@@ -1604,10 +1637,11 @@
         icon.classList.toggle('text-[#1C4178]', !(isLocatingUser || (userLocation.isActive && userLocation.source === 'gps')));
       }
       if (mapBtn) {
-        mapBtn.classList.toggle('bg-blue-600', userLocation.isActive && userLocation.source === 'gps');
-        mapBtn.classList.toggle('text-white', userLocation.isActive && userLocation.source === 'gps');
-        mapBtn.classList.toggle('bg-white', !(userLocation.isActive && userLocation.source === 'gps'));
-        mapBtn.classList.toggle('text-[#1C4178]', !(userLocation.isActive && userLocation.source === 'gps'));
+        const gpsActive = Boolean(userLocation.isActive && userLocation.source === 'gps');
+        mapBtn.classList.toggle('map-glass-active-gps', gpsActive);
+        mapBtn.classList.toggle('text-white', gpsActive);
+        mapBtn.classList.toggle('map-glass-control', !gpsActive);
+        mapBtn.classList.toggle('text-[#1C4178]', !gpsActive);
       }
     }
 
@@ -1620,8 +1654,8 @@
       if (banner) banner.classList.toggle('hidden', !pinSelectMode);
       if (pinBtn) {
         pinBtn.className = pinSelectMode
-          ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FFCA20] text-[#111827] shadow-sm'
-          : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#374151] hover:bg-[#FFF8DC] hover:text-[#111827]';
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FFCA20]/85 backdrop-blur-sm text-[#111827] shadow-sm'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-[#111827] hover:bg-[#FFCA20]/75';
       }
       if (mapEl) {
         mapEl.style.cursor = pinSelectMode ? 'crosshair' : '';
