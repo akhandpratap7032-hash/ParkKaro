@@ -119,16 +119,13 @@
         <!-- 1. LOGIN FORM (Default) -->
         <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
           <div>
-            <label for="loginIdentifier" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email or Number</label>
+            <label for="loginIdentifier" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email Address</label>
             <div class="relative">
-              <i data-lucide="user-check" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5"></i>
-              <input type="text" id="loginIdentifier" required
-                oninput="_updateIdentHint(this.value, 'loginIdentHint')"
-                onblur="_formatLoginIdentInput(this, 'loginIdentHint')"
-                placeholder="name@example.com or +91 9876543210"
+              <i data-lucide="mail" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5"></i>
+              <input type="email" id="loginIdentifier" required autocomplete="email"
+                placeholder="name@example.com"
                 class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400">
             </div>
-            <p id="loginIdentHint" class="hidden text-[11px] font-semibold text-[#1C4178] mt-1"></p>
           </div>
 
           <div>
@@ -671,45 +668,6 @@
       }
     }
 
-    function _updateIdentHint(val, hintId) {
-      const el = document.getElementById(hintId);
-      if (!el) return;
-      const trimmed = (val || '').trim();
-      if (!trimmed || trimmed.includes('@') || /[a-zA-Z]/.test(trimmed.replace(/^tel:\s*/i, ''))) {
-        el.classList.add('hidden');
-        el.innerText = '';
-        return;
-      }
-      const norm = _validatePhoneClient(trimmed);
-      if (norm && norm !== '') {
-        el.className = "text-[11px] font-semibold text-emerald-700 mt-1";
-        el.innerText = norm.startsWith('+91') ? `🇮🇳 +91 format: ${norm}` : `🌐 Number format: ${norm}`;
-        el.classList.remove('hidden');
-      } else {
-        const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u2010-\u2015\u2212\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '');
-        if (/^\d{1,9}$/.test(compact)) {
-          el.className = "text-[11px] font-semibold text-slate-500 mt-1";
-          el.innerText = `Enter 10 digits for +91 format (${compact.length}/10)`;
-          el.classList.remove('hidden');
-        } else {
-          el.className = "text-[11px] font-semibold text-[#1C4178] mt-1";
-          el.innerText = "Use email or +91 10-digit number (e.g. +919876543210)";
-          el.classList.remove('hidden');
-        }
-      }
-    }
-
-    function _formatLoginIdentInput(inputEl, hintId) {
-      if (!inputEl) return;
-      const raw = (inputEl.value || '').trim();
-      if (!raw || raw.includes('@') || /[a-zA-Z]/.test(raw.replace(/^tel:\s*/i, ''))) return;
-      const norm = _validatePhoneClient(raw);
-      if (norm && norm !== '') {
-        inputEl.value = norm;
-        _updateIdentHint(norm, hintId);
-      }
-    }
-
     // 1. SIGNUP
     async function handleSignup(e) {
       e.preventDefault();
@@ -847,11 +805,16 @@
       btn.innerText = "Signing in...";
 
       const identInput = document.getElementById('loginIdentifier');
-      const rawIdent = identInput.value.trim();
-      const identPhone = (!rawIdent.includes('@')) ? _validatePhoneClient(rawIdent) : '';
-      if (identPhone) identInput.value = identPhone;
+      const cleanEmail = identInput.value.trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        showAlert("Please enter your registered email address.", "error");
+        btn.disabled = false;
+        btn.innerHTML = `<span>SIGN IN</span>`;
+        lucide.createIcons();
+        return;
+      }
       const payload = {
-        email_or_phone: identPhone || rawIdent,
+        email: cleanEmail,
         password: document.getElementById('loginPassword').value
       };
 
@@ -867,7 +830,7 @@
 
         if (!data.is_verified) {
           if (window.ParkKaroSession) ParkKaroSession.clearCurrentTabOnly();
-          const targetEmail = (data.user && data.user.email) || payload.email_or_phone;
+          const targetEmail = (data.user && data.user.email) || payload.email;
           document.getElementById('verifyEmail').value = targetEmail;
           document.getElementById('verifyCode').value = '';
           document.getElementById('verifyHintText').innerText =

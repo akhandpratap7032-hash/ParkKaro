@@ -27,7 +27,6 @@ from auth.security import (
     dummy_password_check,
     hash_password,
     normalize_phone_lookup,
-    phone_lookup_variants,
     prune_expired_login_attempts_if_due,
     record_failed_login,
     record_login_attempt,
@@ -564,9 +563,15 @@ def login(
     response: Response,
     db: Session = Depends(get_db),
 ):
-    """Verify credentials against Supabase, enforce rate limit & email verification, and issue HttpOnly JWT cookie."""
-    raw_ident = payload.email_or_phone or payload.email or ""
+    """Verify email credentials against Supabase, enforce rate limit & email verification, and issue HttpOnly JWT cookie."""
+    raw_ident = payload.email or payload.email_or_phone or ""
     clean_ident = raw_ident.strip().lower()
+    if not clean_ident or "@" not in clean_ident:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Please sign in using your registered email address.",
+        )
+
     client_ip = extract_client_ip(request)
     user_agent = extract_user_agent(request)
 
@@ -575,40 +580,11 @@ def login(
         client_ip,
         clean_ident,
         auth_method="password",
-        identifier=raw_ident.strip(),
+        identifier=clean_ident,
         user_agent=user_agent,
     )
 
-    lookup_variants = phone_lookup_variants(raw_ident)
     user = db.query(User).filter(User.email == clean_ident).first()
-    password_ok: Optional[bool] = None
-
-    if not user and lookup_variants:
-        phone_candidates = (
-            db.query(User)
-            .filter(User.phone_number.in_(lookup_variants))
-            .order_by(User.is_phone_verified.desc(), User.is_verified.desc(), User.id.asc())
-            .all()
-        )
-        if phone_candidates:
-            matched_active = None
-            matched_disabled = None
-            for cand in phone_candidates:
-                if verify_password(payload.password, cand.password_hash):
-                    if cand.is_active:
-                        matched_active = cand
-                        break
-                    if matched_disabled is None:
-                        matched_disabled = cand
-            if matched_active is not None:
-                user = matched_active
-                password_ok = True
-            elif matched_disabled is not None:
-                user = matched_disabled
-                password_ok = True
-            else:
-                user = phone_candidates[0]
-                password_ok = False
 
     if not user:
         dummy_password_check(payload.password)
@@ -616,9 +592,9 @@ def login(
             db,
             client_ip,
             clean_ident,
-            identifier=raw_ident.strip(),
+            identifier=clean_ident,
             auth_method="password",
-            failure_reason="Unknown email or phone number",
+            failure_reason="Unknown email address",
             user_agent=user_agent,
             rate_limit_key=clean_ident,
         )
@@ -628,8 +604,7 @@ def login(
             detail="Invalid credentials",
         )
 
-    if password_ok is None:
-        password_ok = verify_password(payload.password, user.password_hash)
+    password_ok = verify_password(payload.password, user.password_hash)
     if not password_ok or not user.is_active:
         record_failed_login(
             db,

@@ -100,16 +100,13 @@
           </div>
 
           <div>
-            <label id="identifierLabel" for="emailInput" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email or Number</label>
+            <label id="identifierLabel" for="emailInput" class="block text-xs font-semibold text-[#1E2025] mb-1.5">Email Address</label>
             <div class="relative">
-              <i id="identifierIcon" data-lucide="user-check" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
-              <input id="emailInput" type="text" required autocomplete="username"
-                oninput="updateLoginIdentHint(this.value)"
-                onblur="formatLoginIdentToPlus91(this)"
-                placeholder="name@example.com or +91 9876543210"
+              <i id="identifierIcon" data-lucide="mail" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input id="emailInput" type="email" required autocomplete="email"
+                placeholder="name@example.com"
                 class="input-field w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-[#111827] placeholder:text-slate-400" />
             </div>
-            <p id="loginIdentHint" class="hidden text-[11px] font-semibold text-[#1C4178] mt-1"></p>
           </div>
 
           <div>
@@ -219,12 +216,12 @@
       const identInput = document.getElementById('emailInput');
       const identLabel = document.getElementById('identifierLabel');
       const identIcon = document.getElementById('identifierIcon');
-      identLabel.innerText = isSignup ? 'Email Address' : 'Email or Number';
-      identInput.type = isSignup ? 'email' : 'text';
-      identInput.autocomplete = isSignup ? 'email' : 'username';
-      identInput.placeholder = isSignup ? 'name@example.com' : 'name@example.com or +91 9876543210';
+      identLabel.innerText = 'Email Address';
+      identInput.type = 'email';
+      identInput.autocomplete = 'email';
+      identInput.placeholder = 'name@example.com';
       if (identIcon) {
-        identIcon.setAttribute('data-lucide', isSignup ? 'mail' : 'user-check');
+        identIcon.setAttribute('data-lucide', 'mail');
         if (window.lucide) lucide.createIcons();
       }
 
@@ -239,70 +236,6 @@
         ? 'py-3.5 text-sm font-bold text-[#111827] border-b-2 border-[#111827] -mb-px transition-colors text-center'
         : 'py-3.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] border-b-2 border-transparent -mb-px transition-colors text-center';
       document.getElementById('authError').classList.add('hidden');
-      updateLoginIdentHint(identInput.value);
-    }
-
-    function _normalizePhoneClient(raw) {
-      const trimmed = (raw || '').trim().replace(/^tel:\s*/i, '');
-      const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '').replace(/^00/, '+');
-      if (!compact) return null;
-      if (compact.startsWith('+')) {
-        if (compact.startsWith('+91')) {
-          const nat = compact.slice(3).replace(/^0+/, '');
-          return /^[6-9]\d{9}$/.test(nat) ? `+91${nat}` : null;
-        }
-        return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
-      }
-      if (!/^\d+$/.test(compact)) return null;
-      if (/^[6-9]\d{9}$/.test(compact)) return `+91${compact}`;
-      if (compact.startsWith('0')) {
-        const stripped = compact.replace(/^0+/, '');
-        if (/^[6-9]\d{9}$/.test(stripped)) return `+91${stripped}`;
-      }
-      if (compact.startsWith('91')) {
-        const nat = compact.slice(2).replace(/^0+/, '');
-        if (/^[6-9]\d{9}$/.test(nat)) return `+91${nat}`;
-      }
-      return null;
-    }
-
-    function updateLoginIdentHint(val) {
-      const el = document.getElementById('loginIdentHint');
-      if (!el) return;
-      const trimmed = (val || '').trim();
-      if (authMode === 'signup' || !trimmed || trimmed.includes('@') || /[a-zA-Z]/.test(trimmed.replace(/^tel:\s*/i, ''))) {
-        el.classList.add('hidden');
-        el.innerText = '';
-        return;
-      }
-      const norm = _normalizePhoneClient(trimmed);
-      if (norm) {
-        el.className = "text-[11px] font-semibold text-emerald-700 mt-1";
-        el.innerText = norm.startsWith('+91') ? `🇮🇳 +91 format: ${norm}` : `🌐 Number format: ${norm}`;
-        el.classList.remove('hidden');
-      } else {
-        const compact = trimmed.replace(/[\s().\-/\u00A0\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, '');
-        if (/^\d{1,9}$/.test(compact)) {
-          el.className = "text-[11px] font-semibold text-slate-500 mt-1";
-          el.innerText = `Enter 10 digits for +91 format (${compact.length}/10)`;
-          el.classList.remove('hidden');
-        } else {
-          el.className = "text-[11px] font-semibold text-[#1C4178] mt-1";
-          el.innerText = "Use email or +91 10-digit number (e.g. +919876543210)";
-          el.classList.remove('hidden');
-        }
-      }
-    }
-
-    function formatLoginIdentToPlus91(inputEl) {
-      if (!inputEl || authMode === 'signup') return;
-      const raw = (inputEl.value || '').trim();
-      if (!raw || raw.includes('@') || /[a-zA-Z]/.test(raw.replace(/^tel:\s*/i, ''))) return;
-      const norm = _normalizePhoneClient(raw);
-      if (norm) {
-        inputEl.value = norm;
-        updateLoginIdentHint(norm);
-      }
     }
 
     async function handleAuthSubmit(e) {
@@ -312,18 +245,14 @@
       errBox.classList.add('hidden');
       btn.disabled = true;
 
-      const identEl = document.getElementById('emailInput');
-      const rawIdentifier = identEl.value.trim();
-      const identPhone = (authMode !== 'signup' && !rawIdentifier.includes('@')) ? _normalizePhoneClient(rawIdentifier) : null;
-      if (identPhone) identEl.value = identPhone;
-      const identifier = identPhone || rawIdentifier;
+      const email = document.getElementById('emailInput').value.trim().toLowerCase();
       const password = document.getElementById('passwordInput').value;
       const fullName = document.getElementById('fullNameInput').value.trim();
 
       const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
       const payload = authMode === 'signup'
-        ? { email: identifier, password, full_name: fullName || null }
-        : { email_or_phone: identifier, password };
+        ? { email, password, full_name: fullName || null }
+        : { email, password };
 
       try {
         const res = await fetch(endpoint, {
@@ -338,7 +267,7 @@
         }
         if (!data.is_verified && data.role !== 'developer') {
           const nextSuffix = safeLoginNext ? `&next=${encodeURIComponent(safeLoginNext)}` : '';
-          const targetEmail = (data.user && data.user.email) || identifier;
+          const targetEmail = (data.user && data.user.email) || email;
           window.location.href = `/auth?tab=verify&email=${encodeURIComponent(targetEmail)}${nextSuffix}`;
           return;
         }
