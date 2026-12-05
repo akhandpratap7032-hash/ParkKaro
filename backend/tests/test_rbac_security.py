@@ -469,13 +469,13 @@ class RBACSecurityTestSuite(unittest.TestCase):
         )
         self.assertEqual(r_anon.status_code, 401)
 
-        # 2. Authenticated user with unverified phone -> 403
+        # 2. Authenticated user without any phone fails -> 422, invalid phone fails -> 422
         dev_c = self._new_client()
         self.assertEqual(
             dev_c.post("/api/auth/login", json={"email": self.dev_email, "password": self.dev_password}).status_code,
             200,
         )
-        r_unverified_phone = dev_c.post(
+        r_missing_phone = dev_c.post(
             "/api/bookings",
             json={
                 "spot_id": bookable["id"],
@@ -485,24 +485,30 @@ class RBACSecurityTestSuite(unittest.TestCase):
                 "duration_hours": 1,
             },
         )
-        self.assertEqual(r_unverified_phone.status_code, 403)
+        self.assertEqual(r_missing_phone.status_code, 422)
 
-        # 3. Verify phone via OTP mock, verify empty vehicle fails -> 422, valid vehicle succeeds -> 201
+        r_bad_phone = dev_c.post(
+            "/api/bookings",
+            json={
+                "spot_id": bookable["id"],
+                "user_name": "Dev Driver",
+                "vehicle_type": "car",
+                "vehicle_number": "MP09AB1234",
+                "phone_number": "92362387089",
+                "duration_hours": 1,
+            },
+        )
+        self.assertEqual(r_bad_phone.status_code, 422)
+
+        # 3. Direct phone entry works without OTP verification; empty vehicle still fails -> 422, valid phone+vehicle succeeds -> 201
         test_phone = f"93{int(self.run_tag, 16) % 100000000:08d}"
-        with patch("routers.auth.is_sms_configured", return_value=True), \
-             patch("routers.auth.send_phone_verification_sms", return_value="webhook") as mock_sms:
-            otp_send = dev_c.post("/api/auth/phone/send-otp", json={"phone_number": test_phone})
-            self.assertEqual(otp_send.status_code, 200, otp_send.text)
-            sent_code = mock_sms.call_args.kwargs["code"]
-            otp_ver = dev_c.post("/api/auth/phone/verify-otp", json={"phone_number": test_phone, "otp_code": sent_code})
-            self.assertEqual(otp_ver.status_code, 200, otp_ver.text)
-
         r_no_vehicle = dev_c.post(
             "/api/bookings",
             json={
                 "spot_id": bookable["id"],
                 "user_name": "Dev Driver",
                 "vehicle_type": "car",
+                "phone_number": test_phone,
                 "duration_hours": 1,
             },
         )
@@ -515,11 +521,13 @@ class RBACSecurityTestSuite(unittest.TestCase):
                 "user_name": "Dev Driver",
                 "vehicle_type": "car",
                 "vehicle_number": "mp09 ab 9999",
+                "phone_number": test_phone,
                 "duration_hours": 1,
             },
         )
         self.assertEqual(r_ok.status_code, 201, r_ok.text)
         self.assertEqual(r_ok.json()["vehicle_number"], "MP09 AB 9999")
+        self.assertEqual(r_ok.json()["phone_number"], f"+91{test_phone}")
         self.created_booking_ids.append(r_ok.json()["id"])
         dev_c.post(f"/api/user/bookings/{r_ok.json()['id']}/end")
 

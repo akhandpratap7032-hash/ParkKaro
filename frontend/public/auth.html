@@ -402,12 +402,12 @@
             <p id="loggedInVehicle" class="text-xs font-bold text-[#1C4178] mt-1">Vehicle: MP09 AB 1234</p>
           </div>
 
-          <!-- Mobile Number & Optional SMS OTP Verification -->
+          <!-- Mobile Number -->
           <div id="phoneVerifySection" class="text-left rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-black text-[#111827] flex items-center gap-1.5">
                 <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#1C4178]"></i>
-                <span>Phone Verification</span>
+                <span>Mobile Number</span>
               </span>
               <span id="phoneStatusBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-200 text-slate-700">
                 Not Added
@@ -418,30 +418,13 @@
               <input type="tel" id="profilePhoneInput" oninput="_updatePhoneFieldHint(this.value, 'phoneSmsHint', true)" placeholder="9876543210 or +91 98765 43210"
                 class="input-field flex-1 px-3 py-2 rounded-xl text-xs font-semibold text-[#111827]">
               <button type="button" id="savePhoneBtn" onclick="handleSavePhone()"
-                class="px-3.5 py-2 bg-white hover:bg-slate-100 border border-[#E2E5E9] text-[#111827] font-bold text-xs rounded-xl transition-all shrink-0">
+                class="px-3.5 py-2 bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-xs rounded-xl transition-all shrink-0">
                 Save Number
               </button>
             </div>
 
-            <button type="button" id="sendPhoneOtpBtn" onclick="handleSendPhoneOtp()"
-              class="w-full py-2.5 px-3 bg-[#111827] hover:bg-[#1F2937] text-white font-bold text-[11px] uppercase tracking-wider rounded-full transition-all flex items-center justify-center gap-1.5">
-              <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
-              <span>Send SMS Code to Verify Phone</span>
-            </button>
-
-            <div id="phoneOtpBox" class="hidden space-y-2 pt-1">
-              <div class="flex gap-2">
-                <input type="text" id="phoneOtpCode" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="6-digit SMS code"
-                  class="input-field flex-1 px-3 py-2 rounded-xl text-center font-mono text-sm font-black tracking-widest text-[#111827]">
-                <button type="button" id="verifyPhoneOtpBtn" onclick="handleVerifyPhoneOtp()"
-                  class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] uppercase rounded-xl transition-all shrink-0">
-                  Verify Phone
-                </button>
-              </div>
-            </div>
-
             <p id="phoneSmsHint" class="text-[11px] text-slate-500">
-              Add a 10-digit Indian (+91) or international mobile number to receive booking alerts.
+              Add a 10-digit Indian (+91) or international mobile number for booking alerts.
             </p>
           </div>
 
@@ -659,7 +642,7 @@
       if (!trimmed) {
         if (alwaysShow) {
           el.className = "text-[11px] text-slate-500";
-          el.innerText = "Add a 10-digit Indian mobile (or +91...) to verify your number.";
+          el.innerText = "Add a 10-digit Indian (+91) or international mobile number for booking alerts.";
           el.classList.remove('hidden');
         } else {
           el.classList.add('hidden');
@@ -982,37 +965,20 @@
       }
     }
 
-    function _renderPhoneCardState(user, smsConfigured = null) {
+    function _renderPhoneCardState(user) {
       const badge = document.getElementById('phoneStatusBadge');
       const input = document.getElementById('profilePhoneInput');
-      const sendBtn = document.getElementById('sendPhoneOtpBtn');
-      const otpBox = document.getElementById('phoneOtpBox');
-      const hint = document.getElementById('phoneSmsHint');
 
       if (user && user.phone_number !== undefined) {
         input.value = user.phone_number || '';
       }
 
-      if (user && user.is_phone_verified && user.phone_number) {
+      if (user && user.phone_number) {
         badge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800";
-        badge.innerText = "Phone Verified";
-        sendBtn.classList.add('hidden');
-        otpBox.classList.add('hidden');
-      } else if (user && user.phone_number) {
-        badge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800";
-        badge.innerText = "Unverified";
-        sendBtn.classList.remove('hidden');
+        badge.innerText = "Saved";
       } else {
         badge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-200 text-slate-700";
         badge.innerText = "Not Added";
-        sendBtn.classList.remove('hidden');
-        otpBox.classList.add('hidden');
-      }
-
-      if (smsConfigured === true) {
-        hint.innerText = "SMS verification is available. Click above to verify your number.";
-      } else if (smsConfigured === false) {
-        hint.innerText = "Your phone number is saved. SMS verification is currently unavailable.";
       }
     }
 
@@ -1044,100 +1010,6 @@
       } finally {
         btn.disabled = false;
         btn.innerText = "Save Number";
-      }
-    }
-
-    async function handleSendPhoneOtp() {
-      hideAlert();
-      const raw = document.getElementById('profilePhoneInput').value.trim();
-      const normPhone = _validatePhoneClient(raw);
-      if (!raw || !normPhone) {
-        showAlert(_explainPhoneError(raw), "error");
-        return;
-      }
-      const btn = document.getElementById('sendPhoneOtpBtn');
-      btn.disabled = true;
-      btn.innerText = "Sending SMS OTP...";
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/auth/phone/send-otp`, {
-          method: 'POST',
-          headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
-          credentials: 'include',
-          body: JSON.stringify({ phone_number: normPhone })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.status === 429 && /wait\s+\d+\s*s/i.test(String(data.detail || ''))) {
-          document.getElementById('phoneOtpBox').classList.remove('hidden');
-          document.getElementById('phoneOtpCode').focus();
-          const hintEl = document.getElementById('phoneSmsHint');
-          if (hintEl) {
-            hintEl.className = 'text-[11px] font-semibold text-[#1C4178]';
-            hintEl.innerText = data.detail;
-          }
-          showAlert(data.detail, "info");
-          return;
-        }
-        if (!res.ok) throw new Error(data.detail || "Could not send SMS OTP");
-        if (data.user && window.ParkKaroSession) ParkKaroSession.updateTabUser(data.user);
-        _renderPhoneCardState(data.user || data);
-        if (data.status !== 'phone_already_verified') {
-          document.getElementById('phoneOtpBox').classList.remove('hidden');
-          document.getElementById('phoneOtpCode').value = '';
-          document.getElementById('phoneOtpCode').focus();
-        }
-        const hintEl = document.getElementById('phoneSmsHint');
-        if (hintEl && data.message) {
-          hintEl.className = data.status === 'phone_otp_email_fallback'
-            ? 'text-[11px] font-semibold text-[#1C4178]'
-            : 'text-[11px] font-semibold text-emerald-700';
-          hintEl.innerText = data.message;
-        }
-        showAlert(data.message || "SMS verification code sent.", "info");
-      } catch (err) {
-        const hintEl = document.getElementById('phoneSmsHint');
-        if (hintEl) {
-          hintEl.className = 'text-[11px] font-semibold text-red-600';
-          hintEl.innerText = err.message;
-        }
-        showAlert(err.message, "error");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="message-square" class="w-3.5 h-3.5"></i><span>Send SMS Code to Verify Phone</span>`;
-        lucide.createIcons();
-      }
-    }
-
-    async function handleVerifyPhoneOtp() {
-      hideAlert();
-      const rawPhone = document.getElementById('profilePhoneInput').value.trim();
-      const normPhone = _validatePhoneClient(rawPhone);
-      const otpInput = document.getElementById('phoneOtpCode');
-      const otp = (otpInput.value || '').replace(/[\s-]+/g, '').trim();
-      otpInput.value = otp;
-      if (!/^\d{4,8}$/.test(otp)) {
-        showAlert("Enter the numeric SMS OTP code.", "error");
-        return;
-      }
-      const btn = document.getElementById('verifyPhoneOtpBtn');
-      btn.disabled = true;
-      btn.innerText = "Verifying...";
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/auth/phone/verify-otp`, {
-          method: 'POST',
-          headers: _authFetchHeaders({ 'Content-Type': 'application/json' }),
-          credentials: 'include',
-          body: JSON.stringify({ phone_number: normPhone || rawPhone || null, otp_code: otp })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Phone verification failed");
-        if (data.user && window.ParkKaroSession) ParkKaroSession.updateTabUser(data.user);
-        _renderPhoneCardState(data.user || data);
-        showAlert(data.message || "Phone verified!", "success");
-      } catch (err) {
-        showAlert(err.message, "error");
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "Verify Phone";
       }
     }
 
@@ -1174,18 +1046,7 @@
       loggedInCard.classList.remove('hidden');
 
       _renderPhoneCardState(user);
-      fetch(`${API_BASE_URL}/api/auth/phone/status`, {
-        credentials: 'include',
-        headers: _authFetchHeaders()
-      }).then(r => r.ok ? r.json() : null).then(st => {
-        if (st) {
-          _renderPhoneCardState({ ...user, ...st }, st.sms_configured);
-          if (st.phone_otp_pending && !st.is_phone_verified) {
-            const box = document.getElementById('phoneOtpBox');
-            if (box) box.classList.remove('hidden');
-          }
-        }
-      }).catch(() => {});
+      _updatePhoneFieldHint((user && user.phone_number) || '', 'phoneSmsHint', true);
 
       document.getElementById('authTitle').innerText = "Account Active";
       const subtitle = document.getElementById('authSubtitle');

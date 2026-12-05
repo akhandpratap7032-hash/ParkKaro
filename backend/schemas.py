@@ -57,6 +57,7 @@ class BookingCreate(BaseModel):
     user_name: Optional[str] = Field(None, max_length=50)
     vehicle_type: str = Field("car", pattern="^(car|bike)$")
     vehicle_number: Optional[str] = Field(None, min_length=4, max_length=30)
+    phone_number: Optional[str] = Field(None, max_length=30)
     duration_hours: int = Field(1, ge=1, le=24)
 
 
@@ -68,6 +69,7 @@ class BookingOut(BaseModel):
     user_name: str
     vehicle_type: str
     vehicle_number: Optional[str] = None
+    phone_number: Optional[str] = None
     start_time: datetime
     end_time: datetime
     status: str

@@ -259,10 +259,9 @@
       document.getElementById('userEmailMeta').innerText = `${u.email} • Role: ${u.role}`;
       const phoneMeta = document.getElementById('userPhoneMeta');
       if (u.phone_number) {
-        const phoneState = u.is_phone_verified ? 'Phone Verified' : 'Phone Unverified';
-        phoneMeta.innerHTML = `Phone: <span class="font-mono font-bold text-slate-700">${escapeHtml(u.phone_number)}</span> (${phoneState}) · <a href="/auth" class="text-[#1C4178] font-bold hover:underline">Manage</a>`;
+        phoneMeta.innerHTML = `Phone: <span class="font-mono font-bold text-slate-700">${escapeHtml(u.phone_number)}</span> · <a href="/auth" class="text-[#1C4178] font-bold hover:underline">Manage</a>`;
       } else {
-        phoneMeta.innerHTML = `Phone: Not added · <a href="/auth" class="text-[#1C4178] font-bold hover:underline">Add &amp; Verify Phone</a>`;
+        phoneMeta.innerHTML = `Phone: Not added · <a href="/auth" class="text-[#1C4178] font-bold hover:underline">Add Mobile Number</a>`;
       }
       if (u.role === 'developer') {
         document.getElementById('devShortcut').classList.remove('hidden');

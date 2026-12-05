@@ -6,7 +6,7 @@ import time
 from typing import List, Optional
 
 from auth.dependencies import auth, optional_auth
-from auth.security import validate_vehicle_number
+from auth.security import normalize_phone_lookup, validate_phone_number, validate_vehicle_number
 from database import get_db
 from db_models import ParkingSpot, ActiveBooking, User
 from schemas import BookingCreate, BookingOut, CheckInRequest, CheckInResponse
@@ -70,13 +70,10 @@ def create_booking(
 ):
     """
     Create a live parking booking with Race-Condition Lock (SELECT ... FOR UPDATE).
-    Requires authenticated account, verified phone number, and valid vehicle registration number.
+    Requires authenticated account, valid mobile number, and valid vehicle registration number.
     """
-    if not current_user.phone_number or not getattr(current_user, "is_phone_verified", False):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Phone verification is required before booking a parking slot. Please verify your mobile number with OTP.",
-        )
+    raw_phone = booking_in.phone_number if booking_in.phone_number is not None else current_user.phone_number
+    clean_phone = validate_phone_number(raw_phone, required=True)
 
     raw_vehicle = booking_in.vehicle_number if booking_in.vehicle_number is not None else current_user.vehicle_number
     clean_vehicle = validate_vehicle_number(raw_vehicle, required=True)
@@ -115,12 +112,14 @@ def create_booking(
             detail=f"No {booking_in.vehicle_type} slots available at this location right now."
         )
 
-    # 3. Create active booking and sync latest verified vehicle number onto user profile
+    # 3. Create active booking and sync latest vehicle and mobile number onto user profile
     start_time = now_utc
     end_time = now_utc + timedelta(hours=booking_in.duration_hours)
 
     if current_user.vehicle_number != clean_vehicle:
         current_user.vehicle_number = clean_vehicle
+    if normalize_phone_lookup(current_user.phone_number) != clean_phone:
+        current_user.phone_number = clean_phone
 
     new_booking = ActiveBooking(
         spot_id=spot.id,
@@ -147,6 +146,7 @@ def create_booking(
         user_name=new_booking.user_name,
         vehicle_type=new_booking.vehicle_type,
         vehicle_number=new_booking.vehicle_number,
+        phone_number=current_user.phone_number,
         start_time=new_booking.start_time,
         end_time=new_booking.end_time,
         status=new_booking.status,
@@ -261,6 +261,7 @@ def get_active_bookings(
                 user_name=booking.user_name,
                 vehicle_type=booking.vehicle_type,
                 vehicle_number=booking.vehicle_number,
+                phone_number=current_user.phone_number,
                 start_time=booking.start_time,
                 end_time=booking.end_time,
                 status=booking.status,
